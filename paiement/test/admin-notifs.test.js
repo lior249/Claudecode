@@ -238,7 +238,8 @@ test('remarques compactes : 3 bien visibles, les suivantes en fondu, « Tout aff
     assert.strictEqual((page.match(/class="remarque compacte"/g) || []).length, 6);
     assert.match(page, /Tout afficher \(6\)/);
     const fiche = await (await m.get('/admin/membres/A', { cookie: cookieSession(ADMIN, 'coach') })).text();
-    assert.match(fiche, /Remarques du coach[\s\S]*Tout afficher \(6\)[\s\S]*Statistiques/, 'statistiques juste sous les remarques');
+    assert.match(fiche, /Remarques du coach[\s\S]*Remarque numéro 6[\s\S]*Voir toutes les remarques[\s\S]*Statistiques/, 'la dernière remarque, puis les statistiques');
+    assert.match(await (await m.get('/admin/membres/A/remarques', { cookie: cookieSession(ADMIN, 'coach') })).text(), /Remarque numéro 1[\s\S]*Remarque numéro 6|Remarque numéro 6[\s\S]*Remarque numéro 1/);
   } finally { await m.fermer(); }
 });
 

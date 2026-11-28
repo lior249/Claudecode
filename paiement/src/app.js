@@ -2636,7 +2636,29 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
       recompense: 'Rôle confirmé. Bob le donne et prévient le membre.', precisions: 'Précisions demandées. Bob a prévenu le membre.', rehabiliter: 'Membre réhabilité : Bob lui rend le rôle Elite.',
       declarer: 'Sinistre déclaré. Bob l\'a prévenu.', retirer: 'Sinistres retirés : jours d\'absence rendus sur ses 90 jours.' }[req.query.fait] || req.query.erreur || null;
     res.send(V.pageFiche(config, { espace: espaceDe(lireSession(req, config.secretApp)), vueCoach: true, parcours: p, remarques: parcours.remarques(p.discord_id), choix: choixStrategie(),
-      toutes: Boolean(req.query.toutes), message, ...donneesFiche(p.discord_id) }));
+      toutes: Boolean(req.query.toutes), message, nom: (qProfils.get.get(p.discord_id) || {}).prenom || p.nom || null, ...donneesFiche(p.discord_id) }));
+  });
+  // La fiche (coach) : sa progression, ses vidéos (son compte), toutes ses remarques.
+  const nomEleve = (p) => (qProfils.get.get(p.discord_id) || {}).prenom || p.nom || p.pseudo || null;
+  app.get('/admin/membres/:id/progression', (req, res) => {
+    if (!estAdmin(req, res, `/admin/membres/${encodeURIComponent(req.params.id)}/progression`)) return;
+    const p = ficheDe(req, res); if (!p) return;
+    res.send(V.pageProgression(config, { espace: espaceDe(lireSession(req, config.secretApp)), parcours: p, nom: nomEleve(p), choix: choixStrategie(), ...donneesFiche(p.discord_id) }));
+  });
+  app.get('/admin/membres/:id/videos', (req, res) => {
+    if (!estAdmin(req, res, `/admin/membres/${encodeURIComponent(req.params.id)}/videos`)) return;
+    const p = ficheDe(req, res); if (!p) return;
+    const videos = suivi.videos(p.discord_id).slice().sort((a, b) => String(b.jour).localeCompare(String(a.jour)) || b.id - a.id);
+    const v = req.query.a ? videos.find((x) => String(x.id) === String(req.query.a)) : null;
+    const espace = espaceDe(lireSession(req, config.secretApp));
+    const page = V.pageVideosEleve(config, { espace, parcours: p, nom: nomEleve(p), videos });
+    // « Lui écrire à ce sujet » : le formulaire, prérempli avec la vidéo.
+    res.send(v ? page.replace('<div class="fc">', `<div class="fc">${V.formMessageCoach(`/admin/membres/${encodeURIComponent(p.discord_id)}`, p, { titre: `À propos de ta vidéo du ${jourLisible(v.jour)}`, ouvert: true, id: 'ecrire' })}`) : page);
+  });
+  app.get('/admin/membres/:id/remarques', (req, res) => {
+    if (!estAdmin(req, res, `/admin/membres/${encodeURIComponent(req.params.id)}/remarques`)) return;
+    const p = ficheDe(req, res); if (!p) return;
+    res.send(V.pageRemarquesEleve(config, { espace: espaceDe(lireSession(req, config.secretApp)), parcours: p, nom: nomEleve(p), remarques: parcours.remarques(p.discord_id) }));
   });
   app.post('/admin/membres/:id/remarque', formulaire, (req, res) => {
     if (!estAdmin(req, res, '/admin/membres')) return;

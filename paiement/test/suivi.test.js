@@ -471,7 +471,8 @@ test('réalisations sur la fiche (coach et élève) ; étape 4 : seules les 3 de
     assert.deepStrictEqual(fichiers, ids.slice(1).sort(), 'la plus ancienne vidéo est effacée');
     const fiche = await (await m.get(`/admin/membres/${E1}`, coach)).text();
     assert.match(fiche, /<details class="pl-ecrire" id="remarque"><summary[^>]*>✉️ Envoyer un message<\/summary>/, 'formulaire derrière un bouton');
-    assert.match(fiche, /Réalisations[\s\S]*3 vidéo\(s\)[\s\S]*\/admin\/envois\/\d+\/video[\s\S]*Ça passe \?/);
+    const progression = await (await m.get(`/admin/membres/${E1}/progression`, coach)).text();
+    assert.match(progression, /Réalisations[\s\S]*3 vidéo\(s\)[\s\S]*\/admin\/envois\/\d+\/video[\s\S]*Ça passe \?/);
     assert.match(await (await m.get('/fiche', membre)).text(), /Réalisations[\s\S]*\/parcours\/envois\/\d+\/video/);
     assert.strictEqual((await m.get(`/parcours/envois/${ids[3]}/video`, membre)).status, 200);
     assert.strictEqual((await m.get(`/parcours/envois/${ids[3]}/video`, { cookie: cookieSession('AUTRE', 'x') })).status, 404);

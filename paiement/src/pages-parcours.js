@@ -840,7 +840,102 @@ function blocPositionnement({ p, vueCoach, base, choix, strategie: st }) {
     ${vueCoach ? '' : '<a class="bouton secondaire" href="/revenus" style="margin:12px 0 0">Mon tableau de bord</a>'}</div>` : '';
   return pos + compte + monet;
 }
-function pageFiche(config, { espace, vueCoach, parcours: p, remarques, toutes, message, stats, recompenses = [], sinistre, historique = [], joursAbsence = 0, choix = null, realisations = [], strategie = null }) {
+// Les étapes, avec les noms que le coach utilise.
+const NOMS_ETAPES = { 1: 'Prise en main', 2: 'Positionnement', 3: 'Contenu', 4: 'Publication et suivi', 5: 'GOAT' };
+const STYLE_FICHE = `<style>
+  .fc { display:grid; gap:14px; max-width:760px; } .fc .carte { margin:0; }
+  .fc-profil { display:grid; gap:0; } .fc-profil > div { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:11px 0; border-top:1px solid var(--bord); }
+  .fc-profil > div:first-child { border-top:0; padding-top:2px; } .fc-profil span { color:var(--doux); font-size:13.5px; } .fc-profil b { text-align:right; overflow-wrap:anywhere; }
+  .fc-btn { display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border-radius:999px; border:1px solid #333; background:#151515; color:#fff; font-weight:700; font-size:13.5px; text-decoration:none; }
+  .fc-btn:hover { background:#1f1f1f; } .fc-tete { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 14px; }
+  .fc-etape { padding:14px; border-radius:16px; background:var(--surface); border:1px solid var(--bord); } .fc-etape.actuelle { border-color:var(--lime); }
+</style>`;
+const lienBouton = (href, texte, ext = false) => `<a class="fc-btn" href="${echapper(href)}"${ext ? ' target="_blank" rel="noopener"' : ''}>${texte}</a>`;
+// Le formulaire « Envoyer un message » (coach), replié derrière un bouton ; titre prérempli possible.
+function formMessageCoach(base, p, { titre = '', ouvert = false, id = 'remarque' } = {}) {
+  return `<details class="pl-ecrire" id="${id}"${ouvert ? ' open' : ''}><summary class="bouton" style="list-style:none;text-align:center;margin:0 0 14px">✉️ Envoyer un message</summary>
+    <form class="carte" method="post" action="${base}/remarque" style="display:grid;gap:10px">
+    <input name="titre" maxlength="120" required placeholder="Titre (en gras)" aria-label="Titre" value="${echapper(titre)}">
+    ${barreMiseEnForme(`texte-${id}`)}<textarea id="texte-${id}" name="texte" required placeholder="Ton message. Sélectionne un mot puis G, I ou S pour le mettre en forme."></textarea>
+    ${zoneImages()}
+    <button class="bouton" type="submit" style="margin-top:0">Envoyer à ${echapper(p.pseudo || 'cet élève')}</button>
+    <p class="doux petit" style="margin:0">Il le voit dans ses Remarques du coach, et Bob le prévient.</p></form></details>`;
+}
+// La fiche d'un élève, côté coach : son profil (nom, Discord, temps restant, étape actuelle, niche, compte),
+// sa dernière remarque, ses statistiques ; le détail est sur des pages à part (progression, vidéos, remarques).
+function pageFicheCoach(config, { espace, parcours: p, nom, remarques = [], message, stats, recompenses = [], sinistre, historique = [], joursAbsence = 0, choix = null, strategie = null }) {
+  const base = `/admin/membres/${encodeURIComponent(p.discord_id)}`;
+  const reste = Math.ceil((new Date(p.fin_le).getTime() - Date.now()) / 864e5);
+  const aConfirmer = recompenses.some((r) => !r.confirme_le);
+  const derniere = remarques[0];
+  return page(`Fiche de ${nom || p.pseudo || p.discord_id}`, `${STYLE_FICHE}
+  <a class="retour" href="/admin/eleves"><span aria-hidden="true">‹</span> Élèves</a>
+  <div class="titre-page"><div><p class="etiquette">Fiche Elite</p><h1>${echapper(nom || p.pseudo || p.discord_id)}</h1></div></div>
+  ${message ? `<p class="message-ok">${echapper(message)}</p>` : ''}
+  <div class="fc">
+  ${formMessageCoach(base, p)}<script>if (location.hash === '#remarque') document.getElementById('remarque').open = true;</script>
+  ${sinistre ? blocSinistres({ vueCoach: true, base, p, sinistre, historique, joursAbsence }) : ''}
+  ${aConfirmer ? blocRecompenses(base, recompenses) : ''}
+  <div class="carte"><h2>Profil</h2><div class="fc-profil">
+    <div><span>Nom</span><b>${echapper(nom || p.nom || '—')}</b></div>
+    <div><span>Discord</span><b>${echapper(p.pseudo || '—')}<br><small class="doux">${echapper(p.discord_id)}</small></b></div>
+    <div><span>Temps restant</span><b>${reste > 0 ? `${reste} jour${reste > 1 ? 's' : ''}` : 'Terminé'}<br><small class="doux">fin le ${echapper(formatDate(p.fin_le))}</small></b></div>
+    <div><span>Étape actuelle</span>${lienBouton(`${base}/progression`, `${p.etape >= 5 ? 'GOAT' : `Étape ${p.etape} · ${NOMS_ETAPES[p.etape]}`} ›`)}</div>
+    <div><span>Niche</span><b>${echapper(p.niche || '—')}${p.pays_cible ? `<br><small class="doux">${echapper(p.pays_cible)}</small>` : ''}</b></div>
+    <div><span>Compte TikTok</span>${p.compte_tiktok ? lienBouton(`${base}/videos`, 'Voir le compte ›') : '<b>—</b>'}</div>
+  </div></div>
+  ${blocPositionnement({ p, vueCoach: true, base, choix, strategie })}
+  <div class="carte" id="remarques"><div class="envoi-tete"><h2>Remarques du coach</h2><span class="doux petit">${remarques.length} au total</span></div>
+    ${derniere ? remarque(derniere) : '<p class="doux" style="margin:8px 0 0">Pas encore de remarque.</p>'}
+    ${remarques.length > 1 ? `<a class="bouton secondaire" href="${base}/remarques" style="margin:12px 0 0">Voir toutes les remarques</a>` : ''}</div>
+  ${p.etape >= 4 && stats ? `${blocObjectifs(stats, { lien: `${base}/profil`, texteLien: 'Voir son tableau de bord' })}${blocStats(stats)}`
+    : '<div class="carte"><h2>Statistiques</h2><p class="doux" style="margin:0">Elles s\'afficheront à partir de l\'étape 4.</p></div>'}
+  ${aConfirmer ? '' : blocRecompenses(base, recompenses)}
+  ${sinistre ? '' : blocSinistres({ vueCoach: true, base, p, sinistre, historique, joursAbsence })}
+  </div>`, espace, 'membres');
+}
+// Progression : l'étape actuelle en haut, puis les étapes validées, de la plus grande à la plus petite.
+function pageProgression(config, { espace, parcours: p, nom, realisations = [], choix = null, strategie = null }) {
+  const base = `/admin/membres/${encodeURIComponent(p.discord_id)}`;
+  const etapes = [];
+  for (let n = Math.min(p.etape, 5); n >= 1; n -= 1) {
+    const actuelle = n === p.etape;
+    const le = p[`etape${n}_le`];
+    const reals = realisations.filter((x) => x.etape === n);
+    etapes.push(`<div class="fc-etape${actuelle ? ' actuelle' : ''}"><div class="envoi-tete"><h2 style="margin:0">Étape ${n} · ${NOMS_ETAPES[n]}</h2>
+      ${actuelle ? '<span class="etat" data-etat="attente">En cours</span>' : `<span class="etat" data-etat="valide">${ICONE.ok}${le ? `Validée le ${echapper(formatDate(le))}` : 'Validée'}</span>`}</div>
+      ${n === 2 ? `<div style="margin-top:10px">${blocPositionnement({ p, vueCoach: true, base, choix, strategie })}</div>` : ''}
+      ${reals.length ? `<div style="margin-top:10px">${blocRealisations(reals, { vueCoach: true })}</div>` : ''}</div>`);
+  }
+  return page(`Progression de ${nom || p.pseudo}`, `${STYLE_FICHE}<a class="retour" href="${base}"><span aria-hidden="true">‹</span> ${echapper(nom || p.pseudo || 'Fiche')}</a>
+  <div class="titre-page"><div><p class="etiquette">Progression</p><h1>${echapper(nom || p.pseudo || p.discord_id)}</h1></div></div>
+  <div class="fc">${frise(p.etape)}${etapes.join('')}
+  ${p.etapes_forcees ? `<p class="doux petit" style="margin:0">Passée(s) par toi : étape(s) ${echapper(JSON.parse(p.etapes_forcees).join(', '))}.</p>` : ''}
+  ${p.etape < 5 ? `<a class="bouton secondaire" href="/admin/eleves?eleve=${encodeURIComponent(p.discord_id)}" style="margin:0">Changer d'étape</a>` : ''}</div>`, espace, 'membres');
+}
+// Son compte : le lien du compte TikTok, puis toutes ses vidéos déclarées (de la plus récente à la plus ancienne).
+function pageVideosEleve(config, { espace, parcours: p, nom, videos = [] }) {
+  const base = `/admin/membres/${encodeURIComponent(p.discord_id)}`;
+  return page(`Vidéos de ${nom || p.pseudo}`, `${STYLE_FICHE}${STYLE_E4}<a class="retour" href="${base}"><span aria-hidden="true">‹</span> ${echapper(nom || p.pseudo || 'Fiche')}</a>
+  <div class="titre-page"><div><p class="etiquette">Son compte</p><h1>${echapper(nom || p.pseudo || p.discord_id)}</h1></div><span class="doux petit">${videos.length} vidéo(s)</span></div>
+  <div class="fc">
+  ${p.compte_tiktok ? `<div class="carte"><div class="envoi-tete"><h2 style="margin:0">Compte TikTok</h2>${lienBouton(/^https?:/.test(p.compte_tiktok) ? p.compte_tiktok : `https://www.tiktok.com/@${String(p.compte_tiktok).replace(/^@/, '')}`, 'Ouvrir le compte ↗', true)}</div>
+    <p class="doux petit" style="margin:8px 0 0;overflow-wrap:anywhere">${echapper(p.compte_tiktok)}</p></div>` : ''}
+  <div class="e4-videos">${videos.map((v, i) => `<div class="e4-video" style="grid-template-columns:auto minmax(0, 1fr)"><span class="n">${videos.length - i}</span>
+    <span class="qui"><b>Vidéo du ${echapper(jourLisible(v.jour))}</b>${v.res_vues !== null && v.res_vues !== undefined ? `<small>${Number(v.res_vues).toLocaleString('fr-FR')} vues · ${dollars(v.res_revenus || 0)}</small>` : '<small>Résultats pas encore donnés</small>'}
+      <span class="actions" style="flex-wrap:wrap;margin-top:6px">${lienBouton(v.lien, 'Voir la vidéo ↗', true)}${lienBouton(`${base}/videos?a=${v.id}#ecrire`, '✉️ Lui écrire à ce sujet')}</span></span></div>`).join('') || '<p class="doux">Aucune vidéo déclarée.</p>'}</div>
+  </div>`, espace, 'membres');
+}
+// Toutes ses remarques (coach), avec le formulaire d'envoi.
+function pageRemarquesEleve(config, { espace, parcours: p, nom, remarques = [] }) {
+  const base = `/admin/membres/${encodeURIComponent(p.discord_id)}`;
+  return page(`Remarques de ${nom || p.pseudo}`, `${STYLE_FICHE}<a class="retour" href="${base}"><span aria-hidden="true">‹</span> ${echapper(nom || p.pseudo || 'Fiche')}</a>
+  <div class="titre-page"><div><p class="etiquette">Remarques du coach</p><h1>${echapper(nom || p.pseudo || p.discord_id)}</h1></div><span class="doux petit">${remarques.length} au total</span></div>
+  <div class="fc">${formMessageCoach(base, p)}<div class="carte">${remarques.length ? listeRemarques(remarques, { toutes: true }) : '<p class="doux" style="margin:0">Pas encore de remarque.</p>'}</div></div>`, espace, 'membres');
+}
+
+function pageFiche(config, { espace, vueCoach, parcours: p, remarques, toutes, message, stats, recompenses = [], sinistre, historique = [], joursAbsence = 0, choix = null, realisations = [], strategie = null, nom = null }) {
+  if (vueCoach) return pageFicheCoach(config, { espace, parcours: p, nom, remarques, message, stats, recompenses, sinistre, historique, joursAbsence, choix, strategie });
   // Ce qui attend une décision du coach (sinistre, rôle à confirmer) passe en haut de la colonne.
   const aConfirmer = recompenses.some((r) => !r.confirme_le);
   const base = vueCoach ? `/admin/membres/${encodeURIComponent(p.discord_id)}` : '/fiche';
@@ -1753,4 +1848,4 @@ function pageProfil(config, { espace, parcours: p, tableau, stats, recompenses =
   </div>`, espace, vueCoach ? 'membres' : vuePublique ? 'classement' : 'profil', null, SCRIPT_TABLEAU);
 }
 
-module.exports = { pageSpots, pageMesVideos, pageArchivesTraiter, blocStats, STYLE_ETAPES, SCRIPT_ETAPES, valeurObjectif, blocHeatmap, STYLE_HEATMAP, SCRIPT_HEATMAP, barreMiseEnForme, texteSimple, zoneImages, pageResultatVideo, pageResultatCoach, listeRemarques, texteRicheAnnonce: (t) => texteRiche(t), fenetreAFaire, page, remarque, SCRIPT_TABLEAU, dollars, ETAPES, pageProfil, blocTableau, pageParcours, pageEtape1, pageEtape2, pageEtape3, pageEtape4, pageCompteRendu, pageSinistre, pageCompteRenduCoach, pageFiche, pageATraiter, pageEnvoi, delai, frise, texteRiche };
+module.exports = { pageProgression, pageVideosEleve, pageRemarquesEleve, formMessageCoach, pageSpots, pageMesVideos, pageArchivesTraiter, blocStats, STYLE_ETAPES, SCRIPT_ETAPES, valeurObjectif, blocHeatmap, STYLE_HEATMAP, SCRIPT_HEATMAP, barreMiseEnForme, texteSimple, zoneImages, pageResultatVideo, pageResultatCoach, listeRemarques, texteRicheAnnonce: (t) => texteRiche(t), fenetreAFaire, page, remarque, SCRIPT_TABLEAU, dollars, ETAPES, pageProfil, blocTableau, pageParcours, pageEtape1, pageEtape2, pageEtape3, pageEtape4, pageCompteRendu, pageSinistre, pageCompteRenduCoach, pageFiche, pageATraiter, pageEnvoi, delai, frise, texteRiche };

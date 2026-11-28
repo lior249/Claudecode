@@ -179,3 +179,21 @@ test('alerte : 3 vidéos de suite sous 500 vues (résultats validés) → « Dem
     assert.strictEqual((await (await m.get('/api/celebrations', membre)).json()).aide, null, 'une seule fois');
   } finally { await m.fermer(); }
 });
+
+test('fiche (coach) : profil, « Voir le compte » → toutes ses vidéos (la plus récente d\'abord), « Lui écrire à ce sujet » prérempli', async () => {
+  const m = await monter();
+  try {
+    m.parcours.assurer(E1, { pseudo: 'awa_27' }); m.parcours.changerEtape(E1, 4);
+    m.db.prepare("UPDATE parcours SET niche = 'Foot', compte_tiktok = 'https://www.tiktok.com/@awa' WHERE discord_id = ?").run(E1);
+    const pub = m.db.prepare('INSERT INTO publications (discord_id, jour, lien, cree_le) VALUES (?, ?, ?, ?)');
+    pub.run(E1, '2026-11-20', 'https://www.tiktok.com/@awa/video/1', new Date().toISOString());
+    pub.run(E1, '2026-11-22', 'https://www.tiktok.com/@awa/video/2', new Date().toISOString());
+    const coach = { cookie: cookieSession(ADMIN, 'coach') };
+    const fiche = await (await m.get(`/admin/membres/${E1}`, coach)).text();
+    assert.match(fiche, /Profil[\s\S]*Nom[\s\S]*Discord[\s\S]*awa_27[\s\S]*Temps restant[\s\S]*Étape actuelle[\s\S]*Niche[\s\S]*Foot[\s\S]*Compte TikTok[\s\S]*\/videos"[^>]*>Voir le compte/);
+    const v = await (await m.get(`/admin/membres/${E1}/videos`, coach)).text();
+    assert.match(v, /Ouvrir le compte[\s\S]*Vidéo du dimanche 22 novembre[\s\S]*Voir la vidéo[\s\S]*Lui écrire à ce sujet[\s\S]*Vidéo du vendredi 20 novembre/);
+    const id = m.db.prepare("SELECT id FROM publications WHERE jour = '2026-11-20'").get().id;
+    assert.match(await (await m.get(`/admin/membres/${E1}/videos?a=${id}`, coach)).text(), /<details class="pl-ecrire" id="ecrire" open>[\s\S]*value="À propos de ta vidéo du vendredi 20 novembre"/);
+  } finally { await m.fermer(); }
+});

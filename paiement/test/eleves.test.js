@@ -60,8 +60,9 @@ test('tableau des élèves : colonnes 1 à 4 et GOAT, passer de 1 à 4 avec conf
     await attendre();
     assert.deepStrictEqual(appels.map((a) => [a[0].discord_id, a[1]]), [[E1, 4]]);
     assert.match(await (await m.get('/parcours', { cookie: cookieSession(E1, 'awa_27') })).text(), /Choisis tes 3 heures/, 'il commence l\'étape 4');
-    const fiche = await (await m.get(`/admin/membres/${E1}`, { cookie: coach })).text();
-    assert.match(fiche, /Passée\(s\) par toi : étape\(s\) 1, 2, 3/);
+    const fiche = await (await m.get(`/admin/membres/${E1}/progression`, { cookie: coach })).text();
+    assert.match(fiche, /Étape 4 · Publication et suivi[\s\S]*En cours[\s\S]*Étape 3 · Contenu[\s\S]*Étape 2 · Positionnement[\s\S]*Étape 1 · Prise en main[\s\S]*Passée\(s\) par toi : étape\(s\) 1, 2, 3/);
+    assert.match(await (await m.get(`/admin/membres/${E1}`, { cookie: coach })).text(), /Étape actuelle[\s\S]*\/progression"[^>]*>Étape 4 · Publication et suivi/);
     assert.ok(fiche.includes(`/admin/eleves?eleve=${E1}`), 'Changer d\'étape depuis la fiche');
 
     // Retour en arrière (correction) : sans message au membre.
