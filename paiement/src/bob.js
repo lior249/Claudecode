@@ -764,6 +764,14 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
           autre: 'Invalidé. L\'élève reçoit ta raison et un coaching exceptionnel à replanifier.' }[r.validation.raison];
       return i.update({ content: `${contenu}\n\n**${libelle}**`, components: [] });
     }
+    // « J'ai déjà posté une vidéo » : vrai seulement s'il a déclaré une vidéo ce jour-là.
+    if (i.isButton() && i.customId.startsWith('poste:')) {
+      const [, id, jour] = i.customId.split(':');
+      if (i.user.id !== id) return i.reply({ content: 'Ce bouton n\'est pas pour toi.', flags: MessageFlags.Ephemeral });
+      const n = suivi ? suivi.publications(id, jour).length : 0;
+      if (n) return i.update({ content: `${String(i.message.content || '').split('\n\n**')[0]}\n\n**✅ C'est noté : tu as déclaré ${n} vidéo${n > 1 ? 's' : ''} aujourd'hui.**`, components: [] });
+      return i.reply({ content: 'Tu n\'as pas encore déclaré de vidéo aujourd\'hui. Une fois ta vidéo publiée, déclare-la sur le site (Étape 4 › Déclarer une vidéo).', flags: MessageFlags.Ephemeral });
+    }
     if (i.isButton() && i.customId.startsWith('recompense:')) {
       if (!estAdmin) return i.reply({ content: 'Réservé à l\'admin.', flags: MessageFlags.Ephemeral });
       const [, role, id] = i.customId.split(':');
@@ -1753,8 +1761,12 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
         const avecBoutonsDe = (texte, boutons) => avecBoutons(ch ? `🏁 **Challenge ${ch.titre}** · ${texte.replace(/^\*\*(.+?)\*\*/, '$1')}\nPoste tes résultats et ton update pour gagner des places au classement.` : texte,
           ch ? [...boutons, { label: 'Le challenge', url: lien(`/evenements/${ch.id}`) }] : boutons);
         if (r.type === 'creation') contenu = avecBoutonsDe('**C\'est l\'heure de créer ta vidéo du jour.** Le montage prend 1 h maximum.', [{ label: 'Étape 4', url: lien('/parcours/etape-4') }]);
-        if (r.type === 'publication' && !suivi.publications(p.discord_id, r.jour).length) {
-          contenu = avecBoutonsDe('**C\'est l\'heure de publier.** Une fois ta vidéo en ligne, colle son lien sur le site, c\'est tout.', [{ label: 'Déclarer ma vidéo', url: lien('/parcours/etape-4') }]);
+        // À l'heure de publication : toujours un rappel ; « J'ai déjà posté une vidéo » vérifie qu'elle est bien déclarée.
+        if (r.type === 'publication') {
+          const base = avecBoutonsDe('**C\'est l\'heure de publier.** Une fois ta vidéo en ligne, déclare-la sur le site.', [{ label: 'Déclarer ma vidéo', url: lien('/parcours/etape-4') }]);
+          const ligne = (base.components || [])[0];
+          if (ligne && ligne.components && ligne.components.length < 5) ligne.addComponents(new ButtonBuilder().setCustomId(`poste:${p.discord_id}:${r.jour}`).setLabel('J\'ai déjà posté une vidéo').setStyle(ButtonStyle.Success));
+          contenu = base;
         }
         if (r.type === 'compte-rendu') {
           // À son heure de résultats : les vidéos de plus de 24 h à remplir, et l'update du compte du jour.

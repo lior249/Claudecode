@@ -223,7 +223,17 @@ test('rappels quotidiens à l\'heure du membre (création, publication, compte r
     assert.match(vers()[1][1], /créer ta vidéo du jour/);
     now = new Date('2026-12-02T15:05:00Z'); await bob.rappelsQuotidiens();
     assert.match(vers()[2][1], /heure de publier/);
+    // « J'ai déjà posté une vidéo » : vérifié (pas encore déclarée → non ; déclarée → c'est noté).
+    const idPoste = vers()[2][2].flatMap((r) => r.components.map((b) => b.data.custom_id)).find((x) => x && x.startsWith('poste:'));
+    assert.strictEqual(idPoste, `poste:${E1}:2026-12-02`);
+    const rep = [];
+    const clic = () => bob.surInteraction({ isButton: () => true, isChatInputCommand: () => false, customId: idPoste, user: { id: E1 }, message: { content: 'C\'est l\'heure de publier.' },
+      reply: async (o) => rep.push(['reply', o.content]), update: async (o) => rep.push(['update', o.content]) });
+    await clic();
+    assert.match(rep[0][1], /pas encore déclaré de vidéo aujourd'hui/);
     m.suivi.declarer(E1, { liens: ['https://www.tiktok.com/@awa/video/1'], capture: 'capture.png' });
+    await clic();
+    assert.match(rep[1][1], /C'est noté : tu as déclaré 1 vidéo aujourd'hui/);
     assert.strictEqual(m.suivi.publications(E1, '2026-12-02').length, 1, 'déclarée le 2 décembre, heure de New York');
     now = new Date('2026-12-02T16:05:00Z'); await bob.rappelsQuotidiens();
     assert.strictEqual(vers().length, 4);
