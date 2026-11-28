@@ -50,7 +50,7 @@ test('/aide : assistant, envoi au coach, À traiter, réponse', async () => {
     // L'élève voit sa demande dans « Mes dernières demandes ».
     assert.match(await (await m.get('/aide', membre)).text(), /Mes dernières demandes[\s\S]*Vues/);
     // Le lien depuis la section Progresser de l'étape 4.
-    assert.match(await (await m.get('/parcours/etape-4', membre)).text(), /Bloqué \? Demander de l.{1,6}aide/);
+    assert.match(await (await m.get('/parcours/etape-4/avis', membre)).text(), /Bloqué \? Demander de l.{1,6}aide/);
   } finally { await m.fermer(); }
 });
 

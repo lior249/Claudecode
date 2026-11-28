@@ -97,7 +97,7 @@ test('étape 4 : heures, déclaration, compte rendu, décision du coach, objecti
     assert.match(await pasTiktok.text(), /pas un lien TikTok/);
     const decl = await m.poster('/parcours/etape-4/publication', { liens: `${lien1}\n${lien2}`, capture: img.nom }, { cookie: membre });
     assert.strictEqual(decl.headers.get('location'), '/parcours/etape-4?ok=publication');
-    assert.match(await (await m.get('/parcours/etape-4', { cookie: membre })).text(), /2 vidéo\(s\) déclarée\(s\)/);
+    assert.match(await (await m.get('/parcours/etape-4', { cookie: membre })).text(), /Tu as déclaré <b>2 vidéos<\/b> aujourd'hui[\s\S]*Déclarer une vidéo[\s\S]*Mes vidéos postées récemment/);
     // Une vidéo ne se déclare qu'une fois (même avec des ?paramètres en plus dans le lien).
     const double = await m.poster('/parcours/etape-4/publication', { liens: `${lien1}?is_from_webapp=1` }, { cookie: membre });
     assert.strictEqual(double.status, 400);
@@ -394,8 +394,8 @@ test('étape 4 : faire relire une vidéo avant de publier (facultatif, 3 en atte
     m.db.prepare("UPDATE parcours SET niche = 'Test', positionnement_le = '2026-01-01', positionnement_valide_le = '2026-01-01' WHERE etape >= 4").run();
     const membre = { cookie: cookieSession(E1, 'awa_27') };
     const coach = { cookie: cookieSession(ADMIN, 'coach') };
-    const page = await (await m.get('/parcours/etape-4', membre)).text();
-    assert.match(page, /Progresser[\s\S]*Améliorer ton hook[\s\S]*Regarder la leçon[\s\S]*\+ Ajouter une remarque[\s\S]*\+ Coller le script de la vidéo/);
+    const page = await (await m.get('/parcours/etape-4/avis', membre)).text();
+    assert.match(page, /Spot 1[\s\S]*\+ Ajouter une remarque[\s\S]*\+ Coller le script de la vidéo[\s\S]*Spot 2[\s\S]*Spot 3[\s\S]*Progresser[\s\S]*Améliorer ton hook[\s\S]*Regarder la leçon/);
     const envoyer = async (corps) => fetch(`${m.base}/api/parcours/envoi`, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: membre.cookie }, body: JSON.stringify(corps) });
     const video = async (id) => fetch(`${m.base}/api/parcours/envoi/${id}/video`, { method: 'POST', headers: { 'Content-Type': 'video/mp4', cookie: membre.cookie }, body: Buffer.from('0000') });
     const ids = [];
@@ -410,10 +410,10 @@ test('étape 4 : faire relire une vidéo avant de publier (facultatif, 3 en atte
     // « J'ai regardé » : la leçon est cochée.
     await m.poster('/parcours/etape-4/tuto', { axe: 'hook' }, membre);
     assert.deepStrictEqual(JSON.parse(m.parcours.get(E1).tutos_vus), ['hook']);
-    assert.match(await (await m.get('/parcours/etape-4', membre)).text(), /Améliorer ton hook<\/h3><span class="etat" data-etat="valide">/);
+    assert.match(await (await m.get('/parcours/etape-4/avis', membre)).text(), /Améliorer ton hook<\/h3><span class="etat" data-etat="valide">/);
     const quatre = await envoyer({ emplacement: 'avis' });
     assert.strictEqual(quatre.status, 400);
-    assert.match((await quatre.json()).erreur, /déjà 3 vidéos en attente/);
+    assert.match((await quatre.json()).erreur, /3 spots sont pris : libère un spot/);
     // Le coach : dans À traiter, avec la remarque et le script ; « Prête à publier » ou « À retravailler » (sans délai).
     assert.match(await (await m.get('/admin/a-traiter', coach)).text(), /data-filtre="avis"[\s\S]*Vidéo à relire avant publication · script joint/);
     const envoi = await (await m.get(`/admin/envois/${ids[0]}`, coach)).text();
@@ -424,9 +424,12 @@ test('étape 4 : faire relire une vidéo avant de publier (facultatif, 3 en atte
     assert.strictEqual(s.etat, 'corriger');
     assert.strictEqual(s.corriger_avant, null, 'pas de délai à l\'étape 4');
     assert.strictEqual(m.parcours.get(E1).etape, 4);
-    // Une place s'est libérée : il peut en envoyer une autre.
+    assert.match(await (await m.get('/parcours/etape-4/avis', membre)).text(), /À retravailler[\s\S]*Accroche trop longue[\s\S]*Libérer ce spot/);
+    // Les spots restent pris tant qu'il ne les libère pas ; il libère le premier, puis en envoie une autre.
+    assert.strictEqual((await envoyer({ emplacement: 'avis' })).status, 400);
+    assert.match((await m.poster(`/parcours/etape-4/avis/${ids[0]}/liberer`, {}, membre)).headers.get('location'), /fait=libere/);
+    assert.strictEqual(m.parcours.soumission(ids[0]), null, 'supprimée de la base');
     assert.ok((await (await envoyer({ emplacement: 'avis' })).json()).id);
-    assert.match(await (await m.get('/parcours/etape-4', membre)).text(), /À retravailler[\s\S]*Accroche trop longue/);
     // Le coach est prévenu des actions de l'élève (compte TikTok, publication).
     await m.poster('/parcours/etape-4/compte', { compte: '@awa' }, membre);
     assert.ok(appels.some(([n, , t]) => n === 'activiteEleve' && /compte TikTok/.test(t)));
@@ -450,12 +453,15 @@ test('réalisations sur la fiche (coach et élève) ; étape 4 : seules les 3 de
       return r.id;
     };
     const ids = [];
-    for (let k = 0; k < 4; k++) ids.push(await envoyer());
+    for (let k = 0; k < 3; k++) ids.push(await envoyer());
+    // 3 spots pris : il libère le plus ancien (vidéo et ligne supprimées), puis envoie la 4e.
+    await m.poster(`/parcours/etape-4/avis/${ids[0]}/liberer`, {}, membre);
+    ids.push(await envoyer());
     const fichiers = m.parcours.soumissions(E1, 4).filter((s) => s.fichier).map((s) => s.id).sort();
     assert.deepStrictEqual(fichiers, ids.slice(1).sort(), 'la plus ancienne vidéo est effacée');
     const fiche = await (await m.get(`/admin/membres/${E1}`, coach)).text();
     assert.match(fiche, /<details class="pl-ecrire" id="remarque"><summary[^>]*>✉️ Envoyer un message<\/summary>/, 'formulaire derrière un bouton');
-    assert.match(fiche, /Réalisations[\s\S]*4 vidéo\(s\)[\s\S]*\/admin\/envois\/\d+\/video[\s\S]*Ça passe \?/);
+    assert.match(fiche, /Réalisations[\s\S]*3 vidéo\(s\)[\s\S]*\/admin\/envois\/\d+\/video[\s\S]*Ça passe \?/);
     assert.match(await (await m.get('/fiche', membre)).text(), /Réalisations[\s\S]*\/parcours\/envois\/\d+\/video/);
     assert.strictEqual((await m.get(`/parcours/envois/${ids[3]}/video`, membre)).status, 200);
     assert.strictEqual((await m.get(`/parcours/envois/${ids[3]}/video`, { cookie: cookieSession('AUTRE', 'x') })).status, 404);

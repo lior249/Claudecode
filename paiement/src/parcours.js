@@ -108,6 +108,18 @@ function creerParcours({ db, config, maintenant = () => new Date() }) {
   }
 
   const api = {
+    // Étape 4 : libérer un spot (ou tous) : la vidéo à faire juger est supprimée, avec son fichier.
+    libererSpot(discordId, id) {
+      const s = db.prepare("SELECT * FROM soumissions WHERE id = ? AND discord_id = ? AND etape = 4").get(Number(id), discordId);
+      if (!s) return { erreur: 'Spot introuvable.' };
+      supprimerFichier(s);
+      db.prepare('DELETE FROM soumissions WHERE id = ?').run(s.id);
+      return { ok: true };
+    },
+    libererTousLesSpots(discordId) {
+      for (const s of q.soumissionsEtape.all(discordId, 4)) { supprimerFichier(s); db.prepare('DELETE FROM soumissions WHERE id = ?').run(s.id); }
+      return { ok: true };
+    },
     DELAIS,
     EMPLACEMENTS,
     dossierImages,
@@ -141,7 +153,7 @@ function creerParcours({ db, config, maintenant = () => new Date() }) {
         const mes = q.soumissionsEtape.all(discordId, 4);
         const existante = mes.find((x) => x.emplacement === emplacement);
         if (!existante || existante.etat !== 'brouillon') {
-          if (mes.filter((x) => x.etat === 'attente').length >= MAX_AVIS_ATTENTE) return { erreur: `Tu as déjà ${MAX_AVIS_ATTENTE} vidéos en attente de l'avis du coach : attends sa réponse.` };
+          if (mes.filter((x) => x.etat !== 'brouillon').length >= MAX_AVIS_ATTENTE) return { erreur: `Tes ${MAX_AVIS_ATTENTE} spots sont pris : libère un spot pour envoyer une autre vidéo.` };
           if (emplacement !== 'avis' && existante && existante.etat === 'valide') return { erreur: 'Déjà validée.' };
           if (emplacement === 'avis') {
             const brouillon = mes.find((x) => x.etat === 'brouillon');

@@ -14,7 +14,7 @@ const K = require('./pages-eleves');
 const A = require('./pages-accueil');
 const T = require('./pages-classement');
 const { creerParcours } = require('./parcours');
-const { creerSuivi, QUESTIONS, jourLisible } = require('./suivi');
+const { creerSuivi, QUESTIONS, jourLisible, heureDans } = require('./suivi');
 const { creerSinistres } = require('./sinistres');
 const { creerAccesManuels } = require('./acces-manuels');
 const { creerCommunaute } = require('./communaute');
@@ -1485,8 +1485,43 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     return V.pageEtape4(config, { ...commun, aujourdhui: x.p.fuseau ? jour : null, publications: suivi.publications(id, jour), videos: suivi.videos(id).slice(0, 21),
       aFaire: suivi.comptesRendusAFaire(id), updateDuJour: suivi.compteRendu(id, jour), stats: suivi.stats(id), message,
       avis: parcours.soumissions(id, 4).slice().sort((a, b) => String(b.cree_le).localeCompare(String(a.cree_le))), remarquesDe, maxMo, formation: config.formation,
-      preuves: parcours.preuvesDues(id) });
+      preuves: parcours.preuvesDues(id), prochainUpdate: prochainUpdateDe(x.p) });
   }
+  // Le prochain update : la prochaine fois qu'arrive l'heure de résultats de l'élève (à son heure locale).
+  function prochainUpdateDe(p) {
+    if (!p.fuseau || !p.heure_compte_rendu) return null;
+    const min = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+    const now = new Date();
+    let ecart = (min(p.heure_compte_rendu) - min(heureDans(p.fuseau, now)) + 1440) % 1440;
+    if (ecart === 0) ecart = 1440;
+    return new Date(now.getTime() + ecart * 60000 - now.getUTCSeconds() * 1000).toISOString();
+  }
+  // « Se faire juger » : les 3 spots ; libérer un spot (ou tous) ; toutes les vidéos déclarées.
+  app.get('/parcours/etape-4/avis', (req, res) => {
+    const x = membreParcours(req, res, '/parcours/etape-4/avis');
+    if (!x) return;
+    if (x.p.etape < 4) return res.redirect(303, '/parcours');
+    const fait = { libere: 'Spot libéré.', tous: 'Les spots sont libérés.' }[req.query.fait];
+    res.send(V.pageSpots(config, { espace: x.espace, parcours: x.p, avis: parcours.soumissions(x.session.id, 4).slice().sort((a, b) => String(a.cree_le).localeCompare(String(b.cree_le))),
+      remarquesDe, maxMo, formation: config.formation, message: fait ? { texte: fait } : req.query.erreur ? { erreur: true, texte: String(req.query.erreur).slice(0, 200) } : null }));
+  });
+  app.post('/parcours/etape-4/avis/liberer-tout', formulaire, (req, res) => {
+    const x = membreParcours(req, res, '/parcours/etape-4/avis');
+    if (!x) return;
+    parcours.libererTousLesSpots(x.session.id);
+    res.redirect(303, '/parcours/etape-4/avis?fait=tous');
+  });
+  app.post('/parcours/etape-4/avis/:id/liberer', formulaire, (req, res) => {
+    const x = membreParcours(req, res, '/parcours/etape-4/avis');
+    if (!x) return;
+    const r = parcours.libererSpot(x.session.id, req.params.id);
+    res.redirect(303, r.erreur ? `/parcours/etape-4/avis?erreur=${encodeURIComponent(r.erreur)}` : '/parcours/etape-4/avis?fait=libere');
+  });
+  app.get('/parcours/etape-4/videos', (req, res) => {
+    const x = membreParcours(req, res, '/parcours/etape-4/videos');
+    if (!x) return;
+    res.send(V.pageMesVideos(config, { espace: x.espace, videos: suivi.videos(x.session.id) }));
+  });
   // Une image n'est acceptée que si ce membre l'a lui-même envoyée.
   const imageDe = (nom, discordId) => (nom && parcours.imageDuMembre(String(nom), discordId) ? String(nom) : null);
   app.post('/parcours/etape-4/heures', formulaire, (req, res) => {
