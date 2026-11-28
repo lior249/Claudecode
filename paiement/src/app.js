@@ -1482,10 +1482,18 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
   function pageEtape4(x, commun, message) {
     const id = x.session.id;
     const jour = suivi.aujourdhui(x.p);
-    return V.pageEtape4(config, { ...commun, aujourdhui: x.p.fuseau ? jour : null, publications: suivi.publications(id, jour), videos: suivi.videos(id).slice(0, 21),
+    return V.pageEtape4(config, { ...commun, aujourdhui: x.p.fuseau ? jour : null, publications: suivi.publications(id, jour), videos: suivi.videos(id).slice(0, 21).map((v) => ({ ...v, updateLe: updateDeLaVideo(x.p, v) })),
       aFaire: suivi.comptesRendusAFaire(id), updateDuJour: suivi.compteRendu(id, jour), stats: suivi.stats(id), message,
       avis: parcours.soumissions(id, 4).slice().sort((a, b) => String(b.cree_le).localeCompare(String(a.cree_le))), remarquesDe, maxMo, formation: config.formation,
       preuves: parcours.preuvesDues(id), prochainUpdate: prochainUpdateDe(x.p) });
+  }
+  // L'update d'une vidéo : à l'heure de résultats de l'élève, au moins 24 h après sa publication.
+  function updateDeLaVideo(p, v) {
+    const pret = Date.parse(v.cree_le) + 24 * 3600 * 1000;
+    if (!p.fuseau || !p.heure_compte_rendu) return new Date(pret).toISOString();
+    const min = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+    const ecart = (min(p.heure_compte_rendu) - min(heureDans(p.fuseau, new Date(pret))) + 1440) % 1440;
+    return new Date(pret + ecart * 60000 - (pret % 60000)).toISOString();
   }
   // Le prochain update : la prochaine fois qu'arrive l'heure de résultats de l'élève (à son heure locale).
   function prochainUpdateDe(p) {
@@ -2806,7 +2814,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     return parcours.tous().map((p) => ({
       id: p.discord_id, nom: p.nom || p.pseudo || p.discord_id, pseudo: p.pseudo, etape: p.etape,
       jour: Math.min(90, Math.max(1, Math.floor((maintenant - new Date(p.entree_le)) / 864e5) + 1)),
-      compte: p.compte_tiktok, niche: p.niche, methode: p.methode_texte, pays: p.pays_cible || p.pays, niveau: p.niveau, paysCible: p.pays_cible,
+      compte: p.compte_tiktok, niche: p.niche, methode: p.methode_texte, pays: p.pays_cible || p.pays, niveau: p.niveau, paysCible: p.pays_cible, heures: Boolean(p.heure_creation),
       // Plus il a rempli (niveau, positionnement, compte, vidéos, revenus), plus il monte dans sa colonne.
       score: [p.niveau, p.niche, p.methode_texte, p.pays_cible, p.positionnement_valide_le, p.compte_tiktok, p.compte_valide_le, p.etape3_le].filter(Boolean).length,
       sinistre: Boolean(p.sinistre_depuis), sinistres: p.sinistres || 0, retard: retards.has(p.discord_id), aTraiter: compte[p.discord_id] || 0,
@@ -2839,6 +2847,19 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
   // Les choix proposés au coach : niches et méthodes publiques, les 8 pays.
   const choixStrategie = () => ({ niches: ressources.liste('niche', { coach: true }).filter((r) => r.etat === 'public').map((r) => ({ id: r.id, titre: r.titre, categorie: r.categorie })),
     methodes: ressources.liste('methode', { coach: true }).filter((r) => r.etat === 'public').map((r) => ({ id: r.id, titre: RS.titreDe(r) })), pays: ressources.PAYS, drapeaux: ressources.DRAPEAUX });
+  // « Incomplet » : demander à l'élève de compléter ses informations (une remarque du coach ; Bob le prévient).
+  app.post('/admin/eleves/:id/demander-infos', json, (req, res) => {
+    if (!estAdmin(req, res, '/admin/eleves')) return;
+    const p = parcours.get(String(req.params.id));
+    if (!p) return res.status(404).json({ erreur: 'Élève introuvable.' });
+    const manque = [p.etape >= 3 && !p.niche ? 'Ta niche' : null, p.etape >= 4 && !p.compte_tiktok ? 'Le lien de ton compte TikTok' : null,
+      p.etape >= 4 && !p.heure_creation ? 'Tes 3 heures (création, publication, résultats)' : null].filter(Boolean);
+    if (!manque.length) return res.json({ ok: true, rien: true });
+    const r = messages.envoyer({ titre: 'Informations à compléter', texte: `Il te manque les informations suivantes :\n${manque.map((x) => `- ${x}`).join('\n')}\nComplète-les au plus vite pour pouvoir continuer cette étape sans encombre.`, images: [], ids: [p.discord_id] });
+    if (r.erreur) return res.json({ erreur: r.erreur });
+    diffuser(r.envoi, r.remarques);
+    return res.json({ ok: true });
+  });
   app.post('/admin/eleves/:id/infos', json, (req, res) => {
     if (!estAdmin(req, res, '/admin/eleves')) return;
     if (!parcours.get(req.params.id)) { res.status(404).json({ erreur: 'Élève introuvable.' }); return; }

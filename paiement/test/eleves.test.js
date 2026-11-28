@@ -24,7 +24,7 @@ test('tableau des élèves : colonnes 1 à 4 et GOAT, passer de 1 à 4 avec conf
     assert.ok(!m.parcours.get(E1), 'pas encore de parcours');
     const page = await (await m.get('/admin/eleves', { cookie: coach })).text();
     assert.match(page, /Élèves Elite/);
-    for (const t of ['Prise en main', 'Coaching d\'entrée', 'Validation du contenu', 'Publication et suivi', 'GOAT']) assert.ok(page.includes(t.replace("'", '&#39;')) || page.includes(t), t);
+    for (const t of ['Test', 'Contact', 'Positionnement', 'Suivi', 'GOAT']) assert.ok(page.includes(t.replace("'", '&#39;')) || page.includes(t), t);
     assert.match(page, /Awa Sossou/);
     assert.strictEqual(m.parcours.get(E1).etape, 1);
     assert.strictEqual((await m.get('/admin/eleves', { cookie: cookieSession(E1, 'awa_27') })).status, 403);
@@ -61,8 +61,8 @@ test('tableau des élèves : colonnes 1 à 4 et GOAT, passer de 1 à 4 avec conf
     assert.deepStrictEqual(appels.map((a) => [a[0].discord_id, a[1]]), [[E1, 4]]);
     assert.match(await (await m.get('/parcours', { cookie: cookieSession(E1, 'awa_27') })).text(), /Choisis tes 3 heures/, 'il commence l\'étape 4');
     const fiche = await (await m.get(`/admin/membres/${E1}/progression`, { cookie: coach })).text();
-    assert.match(fiche, /Étape 4 · Publication et suivi[\s\S]*En cours[\s\S]*Étape 3 · Contenu[\s\S]*Étape 2 · Positionnement[\s\S]*Étape 1 · Prise en main[\s\S]*Passée\(s\) par toi : étape\(s\) 1, 2, 3/);
-    assert.match(await (await m.get(`/admin/membres/${E1}`, { cookie: coach })).text(), /Étape actuelle[\s\S]*\/progression"[^>]*>Étape 4 · Publication et suivi/);
+    assert.match(fiche, /Étape 4 · Suivi[\s\S]*En cours[\s\S]*Étape 3 · Positionnement[\s\S]*Étape 2 · Contact[\s\S]*Étape 1 · Test[\s\S]*Passée\(s\) par toi : étape\(s\) 1, 2, 3/);
+    assert.match(await (await m.get(`/admin/membres/${E1}`, { cookie: coach })).text(), /Étape actuelle[\s\S]*\/progression"[^>]*>Étape 4 · Suivi/);
     assert.ok(fiche.includes(`/admin/eleves?eleve=${E1}`), 'Changer d\'étape depuis la fiche');
 
     // Retour en arrière (correction) : sans message au membre.
@@ -75,10 +75,7 @@ test('tableau des élèves : colonnes 1 à 4 et GOAT, passer de 1 à 4 avec conf
     m.db.prepare('UPDATE parcours SET etape = 5 WHERE discord_id = ?').run(E1);
     assert.match((await (await deplacer({ etape: 3 })).json()).erreur, /GOAT/);
 
-    // Ses infos : niche, méthode et pays en texte libre (les Ressources sont cachées), validés d'office.
-    const kanban = await (await m.get('/admin/eleves', { cookie: coach })).text();
-    assert.match(kanban, /<input id="i-niche" name="niche"[\s\S]*<input id="i-methode" name="methode"[\s\S]*<input id="i-pays" name="pays"/);
-    assert.doesNotMatch(kanban, /id="i-niveau"|id="i-entree"/, 'plus de niveau ni de date d\'entrée');
+    // Ses infos (route gardée pour le coach) : niche, méthode et pays en texte libre, validés d'office.
     const infos = (corps) => fetch(`${m.base}/admin/eleves/${E1}/infos`, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: coach }, body: JSON.stringify(corps) });
     assert.strictEqual((await infos({ niche: 'Voyages pas chers', methode: 'Carrousel', pays: 'Japon', compte: 'awa.voyage' })).status, 200);
     p = m.parcours.get(E1);
@@ -162,5 +159,20 @@ test('étape 4 : formulaire « Mon compte TikTok » (une question par page) ; m�
     p = m.parcours.get('Y');
     assert.deepStrictEqual([p.compte_methode, p.compte_abonnes_depart], ['nouveau', 0]);
     assert.match(await (await m.get('/admin/membres/Y', { cookie: cookieSession(ADMIN, 'coach') })).text(), /Nouveau compte, créé avec la méthode · 0 abonnés au départ/);
+  } finally { await m.fermer(); }
+});
+
+test('Kanban : seulement le nom ; « Incomplet » s\'il manque des infos → demander à l\'élève de compléter (remarque du coach)', async () => {
+  const m = await monter({ bob: { parcours: new Proxy({}, { get: () => async () => true }) } });
+  try {
+    m.parcours.assurer(E1, { pseudo: 'awa_27' }); m.parcours.changerEtape(E1, 4);
+    const coach = { cookie: cookieSession(ADMIN, 'coach') };
+    const page = await (await m.get('/admin/eleves', coach)).text();
+    assert.match(page, /class="eleve"[\s\S]*class="nom"[\s\S]*class="petit-bouton incomplet"[^>]*>Incomplet/);
+    assert.doesNotMatch(page, /jour \d+ sur 90/, 'plus de texte en trop');
+    const r = await (await fetch(`${m.base}/admin/eleves/${E1}/demander-infos`, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: coach.cookie }, body: '{}' })).json();
+    assert.ok(r.ok);
+    const rem = m.parcours.remarques(E1)[0];
+    assert.match(rem.texte, /Il te manque les informations suivantes[\s\S]*Ta niche[\s\S]*compte TikTok[\s\S]*Complète-les au plus vite/);
   } finally { await m.fermer(); }
 });

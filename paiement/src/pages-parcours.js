@@ -12,10 +12,10 @@ const { aliasCompte } = require('./tiktok');
 const lienTikTok = (l) => (/^https:\/\//.test(l || '') ? `<a href="${echapper(l)}" target="_blank" rel="noopener">${echapper(aliasCompte(l))}</a>` : echapper(l || ''));
 
 const ETAPES = [
-  { n: 1, titre: 'Prise en main', court: 'Prise en main' },
-  { n: 2, titre: 'Coaching d\'entrée', court: 'Coaching' },
-  { n: 3, titre: 'Validation du contenu', court: 'Contenu' },
-  { n: 4, titre: 'Publication et suivi', court: 'Publication' },
+  { n: 1, titre: 'Test', court: 'Test' },
+  { n: 2, titre: 'Contact', court: 'Contact' },
+  { n: 3, titre: 'Positionnement', court: 'Positionnement' },
+  { n: 4, titre: 'Suivi', court: 'Suivi' },
   { n: 5, titre: 'GOAT', court: 'GOAT' },
 ];
 
@@ -28,7 +28,7 @@ const STYLE_PARCOURS = `<style>
   .etapes li[data-etat="fait"] .rond-etape svg { width:16px; height:16px; stroke-width:3; }
   .etapes li[data-etat="encours"] { color:#fff; font-weight:700; }
   .etapes li[data-etat="encours"] .rond-etape { border-color:#fff; color:#fff; box-shadow:0 0 0 4px rgba(255,255,255,.12); }
-  .etapes span.nom { overflow-wrap:anywhere; line-height:1.25; }
+  .etapes span.nom { overflow-wrap:normal; word-break:keep-all; hyphens:none; line-height:1.25; font-size:clamp(10.5px, 2.9vw, 13px); }
   .delai { display:inline-flex; align-items:center; gap:6px; padding:5px 11px; border-radius:999px; font-size:12.5px; font-weight:700; border:1px solid var(--bord-fort); color:#fff; }
   .delai::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
   .delai[data-niveau="urgent"] { color:#f1d38a; border-color:rgba(241,211,138,.45); }
@@ -579,8 +579,8 @@ function pageEtape1(config, { espace, parcours: p, tache, soumissions, remarques
         ${etat === 'attente' && !fini ? `<details><summary>Envoyer une autre version</summary><div style="margin-top:12px">${formVideo(niveau, { etape1: true })}</div></details>` : ''}`;
     return `<div class="carte envoi"><div class="envoi-tete"><h2>Exercice ${niveau}</h2>${etatPuce(etat)}</div>${corps}</div>`;
   };
-  return page('Étape 1 · Prise en main', `
-  ${enTete(1, 'Prise en main', fini ? null : tache && tache.delai)}
+  return page('Étape 1 · Test', `
+  ${enTete(1, 'Test', fini ? null : tache && tache.delai)}
   ${fini ? '<div class="carte"><p class="message-ok" style="margin:0">Étape validée. Tu peux revoir tes exercices et les remarques de ton coach.</p></div>' : ''}
   ${blocVideo(config.offres.elite.wistiaEtape1 || '', 'Étape 1 : ce que tu dois faire')}
   <div class="carte">
@@ -636,8 +636,8 @@ function pageEtape2(config, { espace, parcours: p, tache, entree, libres, messag
       <p class="doux">Un seul coaching, de 30 minutes. Heures affichées à ton heure (<span data-fuseau>GMT</span>).</p>
       ${choixCreneaux(libres)}
     </div>`;
-  return page('Étape 2 · Coaching d\'entrée', `
-  ${enTete(2, 'Coaching d\'entrée', fini || entree ? null : tache && tache.delai)}
+  return page('Étape 2 · Contact', `
+  ${enTete(2, 'Contact', fini || entree ? null : tache && tache.delai)}
   ${message ? `<p class="${message.erreur ? 'erreur-form' : 'message-ok'}">${echapper(message.texte)}</p>` : ''}
   ${blocVideo(config.offres.elite.wistiaEtape2 || '', 'Étape 2 : ton coaching d\'entrée')}
   ${contenu}`, espace, 'parcours');
@@ -740,8 +740,8 @@ function pageEtape3(config, { espace, parcours: p, tache, soumissions, remarques
     }
     return `<div class="carte envoi"><div class="envoi-tete"><h2>Vidéo ${n}</h2>${etatPuce(etat)}</div>${corps}</div>`;
   };
-  return page('Étape 3 · Validation du contenu', `
-  ${enTete(3, 'Validation du contenu', fini ? null : tache && tache.delai)}
+  return page('Étape 3 · Positionnement', `
+  ${enTete(3, 'Positionnement', fini ? null : tache && tache.delai)}
   ${blocVideo(config.offres.elite.wistiaEtape3 || '', 'Étape 3 : tes 3 vidéos')}
   ${strategie ? blocStrategie(strategie) : ''}
   <div class="carte">
@@ -841,13 +841,16 @@ function blocPositionnement({ p, vueCoach, base, choix, strategie: st }) {
   return pos + compte + monet;
 }
 // Les étapes, avec les noms que le coach utilise.
-const NOMS_ETAPES = { 1: 'Prise en main', 2: 'Positionnement', 3: 'Contenu', 4: 'Publication et suivi', 5: 'GOAT' };
+const NOMS_ETAPES = { 1: 'Test', 2: 'Contact', 3: 'Positionnement', 4: 'Suivi', 5: 'GOAT' };
 const STYLE_FICHE = `<style>
-  .fc { display:grid; gap:14px; max-width:760px; } .fc .carte { margin:0; }
+  .fc { display:grid; gap:14px; max-width:980px; } @media (min-width: 960px) { .fc { gap:18px; } } .fc .carte { margin:0; }
   .fc-profil { display:grid; gap:0; } .fc-profil > div { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:11px 0; border-top:1px solid var(--bord); }
   .fc-profil > div:first-child { border-top:0; padding-top:2px; } .fc-profil span { color:var(--doux); font-size:13.5px; } .fc-profil b { text-align:right; overflow-wrap:anywhere; }
-  .fc-btn { display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border-radius:999px; border:1px solid #333; background:#151515; color:#fff; font-weight:700; font-size:13.5px; text-decoration:none; }
+  .fc-btn { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; flex:none; padding:7px 12px; border-radius:999px; border:1px solid #333; background:#151515; color:#fff; font-weight:700; font-size:13.5px; text-decoration:none; }
   .fc-btn:hover { background:#1f1f1f; } .fc-tete { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 14px; }
+  .fc-carres { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; margin-top:8px; width:100%; }
+  .fc-carre { display:grid; place-items:center; min-height:58px; padding:8px; border-radius:14px; font-weight:800; font-size:14px; text-align:center; text-decoration:none; }
+  .fc-carre.blanc { background:#fff; color:#000; } .fc-carre.rouge { background:#d32f2f; color:#fff; }
   .fc-etape { padding:14px; border-radius:16px; background:var(--surface); border:1px solid var(--bord); } .fc-etape.actuelle { border-color:var(--lime); }
 </style>`;
 const lienBouton = (href, texte, ext = false) => `<a class="fc-btn" href="${echapper(href)}"${ext ? ' target="_blank" rel="noopener"' : ''}>${texte}</a>`;
@@ -880,9 +883,9 @@ function pageFicheCoach(config, { espace, parcours: p, nom, remarques = [], mess
     <div><span>Nom</span><b>${echapper(nom || p.nom || '—')}</b></div>
     <div><span>Discord</span><b>${echapper(p.pseudo || '—')}<br><small class="doux">${echapper(p.discord_id)}</small></b></div>
     <div><span>Temps restant</span><b>${reste > 0 ? `${reste} jour${reste > 1 ? 's' : ''}` : 'Terminé'}<br><small class="doux">fin le ${echapper(formatDate(p.fin_le))}</small></b></div>
-    <div><span>Étape actuelle</span>${lienBouton(`${base}/progression`, `${p.etape >= 5 ? 'GOAT' : `Étape ${p.etape} · ${NOMS_ETAPES[p.etape]}`} ›`)}</div>
+    <div><span>Étape actuelle</span>${lienBouton(`${base}/progression`, p.etape >= 5 ? 'GOAT' : `Étape ${p.etape} · ${NOMS_ETAPES[p.etape]}`)}</div>
     <div><span>Niche</span><b>${echapper(p.niche || '—')}${p.pays_cible ? `<br><small class="doux">${echapper(p.pays_cible)}</small>` : ''}</b></div>
-    <div><span>Compte TikTok</span>${p.compte_tiktok ? lienBouton(`${base}/videos`, 'Voir le compte ›') : '<b>—</b>'}</div>
+    <div><span>Compte TikTok</span>${p.compte_tiktok ? lienBouton(`${base}/videos`, 'Voir le compte') : '<b>—</b>'}</div>
   </div></div>
   ${blocPositionnement({ p, vueCoach: true, base, choix, strategie })}
   <div class="carte" id="remarques"><div class="envoi-tete"><h2>Remarques du coach</h2><span class="doux petit">${remarques.length} au total</span></div>
@@ -923,7 +926,7 @@ function pageVideosEleve(config, { espace, parcours: p, nom, videos = [] }) {
     <p class="doux petit" style="margin:8px 0 0;overflow-wrap:anywhere">${echapper(p.compte_tiktok)}</p></div>` : ''}
   <div class="e4-videos">${videos.map((v, i) => `<div class="e4-video" style="grid-template-columns:auto minmax(0, 1fr)"><span class="n">${videos.length - i}</span>
     <span class="qui"><b>Vidéo du ${echapper(jourLisible(v.jour))}</b>${v.res_vues !== null && v.res_vues !== undefined ? `<small>${Number(v.res_vues).toLocaleString('fr-FR')} vues · ${dollars(v.res_revenus || 0)}</small>` : '<small>Résultats pas encore donnés</small>'}
-      <span class="actions" style="flex-wrap:wrap;margin-top:6px">${lienBouton(v.lien, 'Voir la vidéo ↗', true)}${lienBouton(`${base}/videos?a=${v.id}#ecrire`, '✉️ Lui écrire à ce sujet')}</span></span></div>`).join('') || '<p class="doux">Aucune vidéo déclarée.</p>'}</div>
+      <span class="fc-carres"><a class="fc-carre blanc" href="${echapper(v.lien)}" target="_blank" rel="noopener">Visionner</a><a class="fc-carre rouge" href="${base}/videos?a=${v.id}#ecrire">Envoyer remarque</a></span></span></div>`).join('') || '<p class="doux">Aucune vidéo déclarée.</p>'}</div>
   </div>`, espace, 'membres');
 }
 // Toutes ses remarques (coach), avec le formulaire d'envoi.
@@ -939,7 +942,7 @@ function pageFiche(config, { espace, vueCoach, parcours: p, remarques, toutes, m
   // Ce qui attend une décision du coach (sinistre, rôle à confirmer) passe en haut de la colonne.
   const aConfirmer = recompenses.some((r) => !r.confirme_le);
   const base = vueCoach ? `/admin/membres/${encodeURIComponent(p.discord_id)}` : '/fiche';
-  const dates = [['Prise en main', p.etape1_le], ['Coaching d\'entrée', p.etape2_le], ['Validation du contenu', p.etape3_le]]
+  const dates = [['Test', p.etape1_le], ['Contact', p.etape2_le], ['Positionnement', p.etape3_le]]
     .map(([t, le], i) => [t, le ? formatDate(le) : p.etape === i + 1 ? 'en cours' : '—']);
   return page(vueCoach ? `Fiche de ${p.pseudo || p.discord_id}` : 'Ma fiche', `
   ${vueCoach ? '<a class="retour" href="/admin/membres"><span aria-hidden="true">‹</span> Tous les membres</a>' : ''}
@@ -1335,7 +1338,12 @@ const STYLE_E4 = `<style>
   .e4-tuile { display:flex; flex-direction:column; align-items:flex-start; gap:6px; padding:14px; border-radius:18px; background:var(--surface); border:1px solid var(--bord); color:#fff; text-decoration:none; min-width:0; }
   .e4-tuile .etiq { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--doux); font-weight:700; }
   .e4-tuile .e4-go { margin-top:auto; padding-top:6px; color:var(--lime); font-weight:700; font-size:13.5px; }
-  .e4-chrono { font-size:19px; font-variant-numeric:tabular-nums; } .e4-chrono strong { font-weight:800; }
+  /* Même déco que les cartes de l'accueil (profil) : un dégradé de couleur dans le coin. */
+  .e4-maj { background:radial-gradient(120% 120% at 100% 100%, #13240a 0%, transparent 60%), var(--surface); }
+  .e4-feedback { background:radial-gradient(120% 120% at 100% 100%, #3a2205 0%, transparent 60%), var(--surface); }
+  .e4-neutre { color:var(--doux); border-color:#333; background:#151515; }
+  .e4-video .qui .bouton { min-height:34px; padding:6px 12px; font-size:13px; margin:2px 0 0; }
+  .e4-chrono { font-size:19px; font-variant-numeric:tabular-nums; } .e4-chrono strong { font-weight:800; } .etat .e4-chrono { font-size:inherit; }
   .e4-videos { display:grid; gap:8px; }
   .e4-video { display:grid; grid-template-columns:auto minmax(0, 1fr) auto; gap:10px; align-items:center; padding:10px 12px; border-radius:14px; background:#101010; border:1px solid #242424; }
   .e4-video .n { width:26px; height:26px; border-radius:50%; display:grid; place-items:center; background:#1f1f1f; font-weight:800; font-size:12px; }
@@ -1368,8 +1376,8 @@ function pageSpots(config, { espace, parcours: p, avis = [], remarquesDe = () =>
       <form method="post" action="/parcours/etape-4/avis/${sv.id}/liberer" onsubmit="return confirm('Libérer ce spot ? La vidéo et l\\'avis du coach seront supprimés.')" style="margin-top:auto"><button class="bouton secondaire" type="submit">Libérer ce spot</button></form></div>`; };
   const vide = (i) => `<div class="e4-spot vide"><b>Spot ${i + 1}</b><span class="doux petit">Libre : envoie une vidéo avant de la publier.</span>${formVideo('avis', { libelle: 'Choisir la vidéo', ajouts: true })}</div>`;
   const cases = [0, 1, 2].map((i) => (spots[i] ? plein(spots[i]) : vide(i))).join('');
-  return page('Se faire juger', `${STYLE_E4}<a class="retour" href="/parcours/etape-4"><span aria-hidden="true">‹</span> Étape 4</a>
-  <div class="titre-page"><div><p class="etiquette">Étape 4</p><h1>Se faire juger</h1></div><span class="doux petit">${spots.length} / 3 spots</span></div>
+  return page('Feedback', `${STYLE_E4}<a class="retour" href="/parcours/etape-4"><span aria-hidden="true">‹</span> Étape 4</a>
+  <div class="titre-page"><div><p class="etiquette">Étape 4</p><h1>Feedback</h1></div><span class="doux petit">${spots.length} / 3 spots</span></div>
   ${message ? `<p class="${message.erreur ? 'erreur-form' : 'message-ok'}">${echapper(message.texte)}</p>` : ''}
   <p class="doux" style="margin:0 0 12px">Envoie une vidéo à ton coach <b>avant de la publier</b> : il te dit si elle est prête ou quoi améliorer. 3 spots ; quand ils sont pris, libère-en un.</p>
   <div class="e4-spots">${cases}</div>
@@ -1437,19 +1445,26 @@ function pageEtape4(config, { espace, parcours: p, tache, aujourdhui, publicatio
   // Aujourd'hui : « Déclarer une vidéo », le prochain update (décompte) et les 3 dernières vidéos ;
   // à côté, deux tuiles : l'update du compte et « Se faire juger » (les 3 spots).
   const spots = avis.filter((sv) => sv.etat !== 'brouillon');
-  const ligneVideo = (v, i) => `<div class="e4-video"><span class="n">${i + 1}</span><span class="qui"><b>Vidéo du ${echapper(jourLisible(v.jour))}</b>
-      ${v.res_vues !== null && v.res_vues !== undefined ? `<small>${Number(v.res_vues).toLocaleString('fr-FR')} vues · ${dollars(v.res_revenus || 0)}</small>` : ''}${etatVideo(v)}</span>
-      <span class="actions"><a class="bouton secondaire" href="${echapper(v.lien)}" target="_blank" rel="noopener">Voir</a>
-      ${v.pret ? `<a class="bouton${!v.res_etat || v.res_etat === 'corriger' ? '' : ' secondaire'}" href="/parcours/videos/${v.id}">${!v.res_etat ? 'Résultats' : v.res_etat === 'corriger' ? 'Corriger' : 'Update'}</a>` : ''}</span></div>`;
+  const quand = (jour) => { if (!aujourdhui) return jourLisible(jour); const ecart = Math.round((Date.parse(`${aujourdhui}T12:00:00Z`) - Date.parse(`${jour}T12:00:00Z`)) / 864e5);
+    return ecart === 0 ? 'Aujourd\'hui' : ecart === 1 ? 'Hier' : jour.split('-').reverse().join('/'); };
+  const majVideo = (v) => {
+    if (v.res_etat === 'corriger') return `<a class="bouton" href="/parcours/videos/${v.id}">Corriger l'update</a>`;
+    if (v.res_etat) return '<span class="etat e4-neutre">Update faite</span>';
+    if (v.updateLe && Date.parse(v.updateLe) > Date.now()) return `<span class="etat" data-etat="attente">Update dans : <b class="e4-chrono" data-cible="${echapper(v.updateLe)}"><strong>…</strong></b></span>`;
+    return `<a class="bouton vert" href="/parcours/videos/${v.id}">Faire l'update maintenant</a>`;
+  };
+  const ligneVideo = (v, i) => `<div class="e4-video"><span class="n">${i + 1}</span><span class="qui"><b>${echapper(quand(v.jour))}</b>
+      ${v.res_vues !== null && v.res_vues !== undefined ? `<small>${Number(v.res_vues).toLocaleString('fr-FR')} vues · ${dollars(v.res_revenus || 0)}</small>` : ''}${majVideo(v)}</span>
+      <span class="actions"><a class="bouton secondaire" href="${echapper(v.lien)}" target="_blank" rel="noopener">Voir</a></span></div>`;
   const corps = !p.compte_tiktok && p.compte_livraison_le ? attenteLivraison : !p.compte_tiktok ? formCompte : !p.heure_creation ? `${etatCompte}<div class="carte">${formHeures(p, { routine: f.routine })}</div>` : `${etatCompte}
   <div class="e4-tuiles">
-    <a class="e4-tuile" href="${aFaire.length ? `/parcours/compte-rendu/${echapper(aFaire[0].jour)}` : aujourdhui ? `/parcours/compte-rendu/${echapper(aujourdhui)}` : '#'}">
+    <a class="e4-tuile e4-maj" href="${aFaire.length ? `/parcours/compte-rendu/${echapper(aFaire[0].jour)}` : aujourdhui ? `/parcours/compte-rendu/${echapper(aujourdhui)}` : '#'}">
       <span class="etiq">Update du compte</span>
       ${updateDuJour ? etatPuce(updateDuJour.etat) : aFaire.length ? '<span class="etat" data-etat="corriger">À faire</span>' : '<span class="etat" data-etat="attente">Ce soir</span>'}
       <span class="doux petit">Prochain update dans</span>${prochainUpdate ? `<b class="ev-decompte e4-chrono" data-cible="${echapper(prochainUpdate)}"><strong>…</strong></b>` : `<b class="e4-chrono">${echapper(p.heure_compte_rendu || '')}</b>`}
       <span class="e4-go">${aFaire.length ? 'Faire l\'update' : 'Ouvrir'} ›</span></a>
-    <a class="e4-tuile" href="/parcours/etape-4/avis">
-      <span class="etiq">Se faire juger</span>
+    <a class="e4-tuile e4-feedback" href="/parcours/etape-4/avis">
+      <span class="etiq">Feedback</span>
       <span class="etat" data-etat="${spots.length >= 3 ? 'corriger' : 'valide'}">${spots.length} / 3 spots</span>
       <span class="doux petit">Envoie une vidéo à ton coach avant de la publier : il te dit quoi améliorer.</span>
       <span class="e4-go">Mes spots ›</span></a>
@@ -1458,7 +1473,7 @@ function pageEtape4(config, { espace, parcours: p, tache, aujourdhui, publicatio
     <div class="envoi-tete"><h2>Aujourd'hui</h2>${publications.length ? `<span class="etat" data-etat="valide">${ICONE.ok}${publications.length} déclarée${publications.length > 1 ? 's' : ''}</span>` : '<span class="etat" data-etat="attente">À déclarer</span>'}</div>
     <p style="margin:8px 0 12px">${publications.length ? `Tu as déclaré <b>${publications.length} vidéo${publications.length > 1 ? 's' : ''}</b> aujourd'hui.` : 'Au moins une vidéo par jour : après l\'avoir publiée, déclare-la ici.'}</p>
     <button class="bouton" type="button" data-ouvrir="declarer" style="margin:0">Déclarer une vidéo</button>
-    <h3 style="margin:18px 0 8px;font-size:15px">Mes vidéos postées récemment</h3>
+    <h3 style="margin:18px 0 8px;font-size:15px">Dernier post</h3>
     ${videos.length ? `<div class="e4-videos">${videos.slice(0, 3).map(ligneVideo).join('')}</div>${videos.length > 3 ? '<a class="bouton secondaire" href="/parcours/etape-4/videos" style="margin:10px 0 0">Toutes mes vidéos</a>' : ''}`
     : '<p class="doux" style="margin:0">Pas encore de vidéo déclarée.</p>'}
   </div>
@@ -1472,8 +1487,8 @@ function pageEtape4(config, { espace, parcours: p, tache, aujourdhui, publicatio
     <div class="recap" style="grid-template-columns:repeat(3,1fr)"><div><b>${echapper(p.heure_creation)}</b><span>création</span></div><div><b>${echapper(p.heure_publication)}</b><span>publication</span></div><div><b>${echapper(p.heure_compte_rendu)}</b><span>résultats</span></div></div>
     <details style="margin-top:12px"><summary>Modifier mes heures</summary><div style="margin-top:12px">${formHeures(p, { titre: '', routine: (formation || {}).routine })}</div></details></div>
   ${blocObjectifs(stats, { lien: '/revenus' })}`;
-  return page('Étape 4 · Publication et suivi', `
-  <div class="titre-page"><div><p class="etiquette">Étape 4 sur 4${aujourdhui ? ` · ${echapper(jourLisible(aujourdhui))}` : ''}</p><h1>Publication et suivi</h1></div>${delai(tache && tache.delai)}</div>
+  return page('Étape 4 · Suivi', `
+  <div class="titre-page"><div><p class="etiquette">Étape 4 sur 4${aujourdhui ? ` · ${echapper(jourLisible(aujourdhui))}` : ''}</p><h1>Suivi</h1></div>${delai(tache && tache.delai)}</div>
   ${frise(Math.min(p.etape, 5))}
   ${message ? `<p class="${message.erreur ? 'erreur-form' : 'message-ok'}">${echapper(message.texte)}</p>` : ''}
   ${blocMonetisation(p, formation || {})}${blocPreuves(p, preuves)}

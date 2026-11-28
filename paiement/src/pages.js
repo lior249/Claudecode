@@ -392,7 +392,7 @@ const ICONES_NAV = {
 const STYLE_ESPACE = `
   body.espace-body { background:var(--fond); }
   .espace { min-height:100vh; }
-  main.espace-contenu { max-width:1120px; margin:0 auto; padding:20px 20px 56px; }
+  main.espace-contenu { max-width:1480px; margin:0 auto; padding:20px 20px 56px; }
   /* Barre du bas (élèves, sur téléphone) : Classement, Remarques, Rappels, Profil. */
   .barre-bas { position:fixed; z-index:25; left:0; right:0; bottom:0; display:grid; grid-template-columns:repeat(4, 1fr); padding:8px 6px calc(8px + env(safe-area-inset-bottom));
     background:rgba(10,10,10,.94); border-top:1px solid #1d1d1d; backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
@@ -518,7 +518,7 @@ const STYLE_ESPACE = `
     .espace { display:grid; grid-template-columns:264px minmax(0, 1fr); }
     .sidebar { position:sticky; left:0; height:100vh; }
     .sb-voile, .topbar { display:none !important; }
-    main.espace-contenu { padding:36px 44px 64px; }
+    main.espace-contenu { padding:40px 56px 72px; }
     main.espace-contenu h1 { font-size:28px; }
   }
 `;

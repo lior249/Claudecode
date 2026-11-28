@@ -97,7 +97,7 @@ test('étape 4 : heures, déclaration, compte rendu, décision du coach, objecti
     assert.match(await pasTiktok.text(), /pas un lien TikTok/);
     const decl = await m.poster('/parcours/etape-4/publication', { liens: `${lien1}\n${lien2}`, capture: img.nom }, { cookie: membre });
     assert.strictEqual(decl.headers.get('location'), '/parcours/etape-4?ok=publication');
-    assert.match(await (await m.get('/parcours/etape-4', { cookie: membre })).text(), /Tu as déclaré <b>2 vidéos<\/b> aujourd'hui[\s\S]*Déclarer une vidéo[\s\S]*Mes vidéos postées récemment/);
+    assert.match(await (await m.get('/parcours/etape-4', { cookie: membre })).text(), /Tu as déclaré <b>2 vidéos<\/b> aujourd'hui[\s\S]*Déclarer une vidéo[\s\S]*Dernier post[\s\S]*Aujourd.{1,6}hui[\s\S]*Update dans : /);
     // Une vidéo ne se déclare qu'une fois (même avec des ?paramètres en plus dans le lien).
     const double = await m.poster('/parcours/etape-4/publication', { liens: `${lien1}?is_from_webapp=1` }, { cookie: membre });
     assert.strictEqual(double.status, 400);

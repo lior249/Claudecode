@@ -1180,7 +1180,7 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
   }
 
   // ---------- Parcours de l'accompagnement Elite ----------
-  const ETAPES_NOMS = { 1: 'Prise en main', 2: 'Coaching d\'entrée', 3: 'Validation du contenu', 4: 'Publication et suivi', 5: 'GOAT' };
+  const ETAPES_NOMS = { 1: 'Test', 2: 'Contact', 3: 'Positionnement', 4: 'Suivi', 5: 'GOAT' };
   const quoi = (s) => (s.etape === 1 ? `ton exercice ${s.emplacement}` : s.etape === 4 ? 'ta vidéo à relire' : `ta vidéo ${s.emplacement.slice(1)}`);
   const lienCoach = (chemin) => lienPerso(config.discord.adminId, 'coach', chemin);
 

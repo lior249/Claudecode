@@ -10,15 +10,15 @@ const { echapper } = require('./pages');
 const { pageEspace } = require('./pages-espace');
 
 const COLONNES = [
-  { n: 1, titre: 'Prise en main' },
-  { n: 2, titre: 'Coaching d\'entrée' },
-  { n: 3, titre: 'Validation du contenu' },
-  { n: 4, titre: 'Publication et suivi' },
+  { n: 1, titre: 'Test' },
+  { n: 2, titre: 'Contact' },
+  { n: 3, titre: 'Positionnement' },
+  { n: 4, titre: 'Suivi' },
   { n: 5, titre: 'GOAT' },
 ];
 
 const STYLE_KANBAN = `<style>
-  .kanban { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(185px, 1fr); gap:0; overflow-x:auto; padding-bottom:12px;
+  .kanban { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(190px, 1fr); gap:0; overflow-x:auto; padding-bottom:12px;
     scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; }
   @media (max-width: 720px) { .kanban { grid-auto-columns:86%; } }
   .colonne { scroll-snap-align:start; background:transparent; border:0; border-left:1px solid var(--bord); padding:4px 12px 12px; min-height:240px; display:flex; flex-direction:column; gap:10px; }
@@ -43,7 +43,8 @@ const STYLE_KANBAN = `<style>
   .eleve .pastilles .rouge { border-color:#ff3b3b; color:#ff8080; } .eleve .pastilles .orange { border-color:#ff8a00; color:#ffb35c; }
   .eleve .pastilles .or { border-color:#f5c542; color:#f5c542; }
   .eleve .deplacer, .eleve .infos { margin-top:2px; }
-  .eleve .a-completer { border-color:#ff8a00; color:#ffb35c; }
+  .eleve .incomplet { justify-self:start; margin:0; border-color:#ff8a00; color:#ffb35c; }
+  .eleve { padding:14px 14px; } .eleve .nom { font-size:15.5px; }
   .ajout { display:grid; grid-template-columns:1fr auto auto; gap:8px; align-items:end; }
   .ajout .champ { margin:0; } .ajout input { margin:0; }
   @media (max-width: 720px) { .ajout { grid-template-columns:1fr; } }
@@ -60,18 +61,15 @@ const STYLE_KANBAN = `<style>
   .champs-compte { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; } .champs-compte .large { grid-column:1 / -1; } .champs-compte .champ { margin:0; } .champs-compte input, .champs-compte select { margin:0; }
 </style>`;
 
-// Infos à renseigner : le niveau après l'étape 1 ; la niche et le pays à partir de l'étape 3 ; le compte TikTok à partir de l'étape 4.
-const manqueInfos = (e) => (e.etape >= 2 && !e.niveau) || (e.etape >= 4 && (!e.niche || !e.compte));
+// Ce que l'élève doit encore compléter lui-même : sa niche (à partir de l'étape 3), son compte TikTok et ses heures (étape 4).
+const aCompleter = (e) => [e.etape >= 3 && !e.niche ? 'Ta niche' : null, e.etape >= 4 && !e.compte ? 'Le lien de ton compte TikTok' : null,
+  e.etape >= 4 && !e.heures ? 'Tes 3 heures (création, publication, résultats)' : null].filter(Boolean);
+// Une vignette : seulement le nom ; « Incomplet » s'il lui manque des informations.
 function carte(e) {
   const goat = e.etape >= 5;
   return `<article class="eleve" data-id="${echapper(e.id)}" draggable="${goat ? 'false' : 'true'}">
     <a class="nom" href="/admin/membres/${encodeURIComponent(e.id)}">${echapper(e.nom)}</a>
-    <span class="sous">${echapper(e.pseudo || '')}${e.pseudo ? ' · ' : ''}jour ${e.jour} sur 90</span>
-    ${e.tache ? `<span class="tache">${echapper(e.tache)}</span>` : ''}
-    <div class="pastilles">${e.sinistre ? `<span class="rouge">Sinistré ${e.sinistres}/3</span>` : ''}${e.retard ? '<span class="rouge">En retard</span>' : ''}
-      ${e.aTraiter ? `<span class="orange">${e.aTraiter} à traiter</span>` : ''}${e.forcees.length ? `<span>Passé par toi : ${e.forcees.join(', ')}</span>` : ''}
-      ${e.niveau ? `<span>${echapper(e.niveau)}</span>` : ''}${goat ? '<span class="or">GOAT</span>' : ''}</div>
-    ${manqueInfos(e) ? '<button class="petit-bouton infos a-completer" type="button" style="justify-self:start">Compléter</button>' : ''}
+    ${aCompleter(e).length ? '<button class="petit-bouton incomplet" type="button">Incomplet</button>' : ''}
   </article>`;
 }
 // Vue liste : une ligne par élève, triable par plusieurs critères à la fois (dans l'ordre où on les choisit), croissant ou décroissant.
@@ -169,7 +167,7 @@ function pageEleves(config, { espace, eleves, sansDiscord = [], message, erreur,
     .sort((a, b) => remplissage(b) - remplissage(a) || a.nom.localeCompare(b.nom, 'fr'));
   const donnees = {};
   for (const e of eleves) donnees[e.id] = { nom: e.nom, etape: e.etape, compte: e.compte || '', niche: e.niche || '', methode: e.methode || '',
-    pays: e.paysCible || '', niveau: e.niveau || '', manquants: e.manquants };
+    pays: e.paysCible || '', niveau: e.niveau || '', manquants: e.manquants, aCompleter: aCompleter(e) };
   const script = `
 (function () {
   var D = ${JSON.stringify({ eleves: donnees, colonnes: COLONNES }).replace(/</g, '\\u003c')};
@@ -266,29 +264,25 @@ function pageEleves(config, { espace, eleves, sansDiscord = [], message, erreur,
       if (id && D.eleves[id] && D.eleves[id].etape !== n) ouvrir(id, n);
     });
   });
-  // Ses infos : niche, méthode 10K et pays (choisis dans les listes), compte TikTok à partir de l'étape 4.
+  // « Incomplet » : ce qui manque, et « Demander à l'élève de compléter » (une remarque du coach, Bob le prévient).
   var di = document.getElementById('dlg-infos'), infosDe = null;
-  document.querySelectorAll('.eleve .infos').forEach(function (b) {
+  document.querySelectorAll('.eleve .incomplet').forEach(function (b) {
     b.onclick = function () {
       infosDe = b.closest('.eleve').getAttribute('data-id');
       var e = D.eleves[infosDe]; if (!e) return;
       di.querySelector('#i-nom').textContent = e.nom;
-      ['niche', 'methode', 'pays', 'compte'].forEach(function (k) { di.querySelector('[name=' + k + ']').value = e[k] || ''; });
-      // Profil L1 : les niches L2 (commentaire) ne se choisissent pas. Compte TikTok : seulement à partir de l'étape 4.
-      di.querySelector('.i-compte').hidden = e.etape < 4;
+      di.querySelector('#i-liste').innerHTML = e.aCompleter.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
       di.querySelector('#i-erreur').textContent = '';
+      di.querySelector('#i-envoyer').disabled = false; di.querySelector('#i-envoyer').textContent = 'Demander à l’élève de compléter';
       di.showModal();
     };
   });
   di.querySelector('#i-annuler').onclick = function () { di.close(); };
-  di.querySelector('#i-enregistrer').onclick = function () {
-    var b = this, corps = {};
-    ['niche', 'methode', 'pays'].forEach(function (k) { corps[k] = di.querySelector('[name=' + k + ']').value; });
-    if (D.eleves[infosDe].etape >= 4) corps.compte = di.querySelector('[name=compte]').value;
-    b.disabled = true;
-    fetch('/admin/eleves/' + encodeURIComponent(infosDe) + '/infos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) })
+  di.querySelector('#i-envoyer').onclick = function () {
+    var b = this; b.disabled = true;
+    fetch('/admin/eleves/' + encodeURIComponent(infosDe) + '/demander-infos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
       .then(function (r) { return r.json(); })
-      .then(function (d) { if (d.erreur) { di.querySelector('#i-erreur').textContent = d.erreur; b.disabled = false; return; } location.href = '/admin/eleves?fait=infos'; })
+      .then(function (d) { if (d.erreur) { di.querySelector('#i-erreur').textContent = d.erreur; b.disabled = false; return; } b.textContent = 'Demande envoyée ✓'; setTimeout(function () { di.close(); }, 1200); })
       .catch(function () { di.querySelector('#i-erreur').textContent = 'Connexion impossible. Réessaie.'; b.disabled = false; });
   };
 
@@ -314,18 +308,13 @@ function pageEleves(config, { espace, eleves, sansDiscord = [], message, erreur,
   ${sansDiscord.length ? `<div class="carte"><h2>Elite sans compte Discord relié</h2><p class="doux petit" style="margin:0 0 8px">Ils doivent se connecter au site avec leur compte Discord pour apparaître ici.</p>
     ${sansDiscord.map((m) => `<div class="seance"><div><b>${echapper(m.nom)}</b> · <span class="doux petit">${echapper(m.email)}</span></div></div>`).join('')}</div>` : ''}
   <dialog id="dlg-infos" class="fenetre">
-    <h2 style="margin:0 0 10px">Infos de <span id="i-nom"></span></h2>
-    <div class="champs-compte">
-      <div class="champ large"><label for="i-niche">Niche</label><input id="i-niche" name="niche" maxlength="100" placeholder="ex. Faits historiques"></div>
-      <div class="champ large"><label for="i-methode">Méthode 10K</label><input id="i-methode" name="methode" maxlength="100" placeholder="ex. Versus"></div>
-      <div class="champ large"><label for="i-pays">Pays visé</label><input id="i-pays" name="pays" maxlength="60" placeholder="ex. France"></div>
-      <div class="champ large i-compte"><label for="i-compte">Lien du compte TikTok</label><input id="i-compte" name="compte" placeholder="https://www.tiktok.com/@compte"></div>
-    </div>
-    <p class="doux petit" style="margin:0">Ce que tu écris ici est validé d'office.</p>
+    <h2 style="margin:0 0 10px"><span id="i-nom"></span> : informations à compléter</h2>
+    <ul id="i-liste" style="margin:0 0 10px;padding-left:20px;display:grid;gap:4px"></ul>
+    <p class="doux petit" style="margin:0">C'est à l'élève de les compléter. Il reçoit une remarque du coach (et Bob le prévient) : « Il te manque les informations suivantes… »</p>
     <p id="i-erreur" class="erreur-form" style="margin:8px 0 0"></p>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
-      <button id="i-annuler" class="bouton secondaire" type="button" style="margin:0">Annuler</button>
-      <button id="i-enregistrer" class="bouton" type="button" style="margin:0">Enregistrer</button></div>
+    <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:12px">
+      <button id="i-annuler" class="bouton secondaire" type="button" style="margin:0">Fermer</button>
+      <button id="i-envoyer" class="bouton" type="button" style="margin:0">Demander à l’élève de compléter</button></div>
   </dialog>
   <dialog id="dlg-etape">
     <h2 style="margin:0 0 4px">Déplacer <span id="dlg-nom"></span></h2>
