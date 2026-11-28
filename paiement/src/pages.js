@@ -310,8 +310,23 @@ const SCRIPT_CELEBRATIONS = `(function () {
   }
   // Après les autres fenêtres (ex. « Ce qu'il te reste à faire ») : on attend qu'elles soient fermées.
   function quandLibre(f) { if (document.querySelector('dialog[open]:not(.ovx-cel)')) setTimeout(function () { quandLibre(f); }, 600); else f(); }
+  // 3 vidéos de suite sous 500 vues : proposer de demander de l'aide (message prérempli, modifiable).
+  function aide(a) {
+    var f = fenetre('<p class="etiq" style="color:#ff9a3c">Besoin d’un coup de main ?</p><h2>3 vidéos sous 500 vues</h2>'
+      + '<p>Ton compte vient de publier 3 vidéos de suite à moins de 500 vues :</p><ul>' + a.videos.map(function (v) { return '<li>' + txt(v) + '</li>'; }).join('') + '</ul>'
+      + '<p>Veux-tu demander de l’aide à ton coach pour qu’il regarde ça avec toi ?</p>'
+      + '<textarea data-msg style="position:relative;width:100%;min-height:110px;margin-top:12px;padding:10px;border-radius:12px;border:1px solid #333;background:#111;color:#fff;font:14px/1.4 inherit;box-sizing:border-box">' + txt(a.message) + '</textarea>'
+      + '<button class="b" type="button" data-oui>Oui, envoyer à mon coach</button><button class="b b2" type="button" data-non>Non, ça va</button>');
+    function repondre(oui) {
+      fetch('/api/alerte-aide', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cle: a.cle, oui: oui, message: f.el.querySelector('[data-msg]').value }) }).catch(function () {});
+      f.fermer();
+    }
+    f.el.querySelector('[data-oui]').onclick = function () { repondre(true); };
+    f.el.querySelector('[data-non]').onclick = function () { repondre(false); };
+  }
   fetch('/api/celebrations', { credentials: 'include' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (x) {
     if (x && ((x.trophees && x.trophees.length) || x.banger)) setTimeout(function () { quandLibre(function () { suite(x.trophees || [], 0, x.banger); }); }, 400);
+    else if (x && x.aide) setTimeout(function () { quandLibre(function () { aide(x.aide); }); }, 400);
   }).catch(function () {});
 })();`;
 

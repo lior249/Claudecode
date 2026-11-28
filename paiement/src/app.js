@@ -2037,6 +2037,31 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
   });
   // ---- Trophées et « Garde ce qui marche » ----
   // Ce qui attend l'élève à l'ouverture d'une page : trophées pas encore vus, signaux « banger » de ses vidéos.
+  // Alerte « 3 vidéos de suite sous 500 vues » : les 3 derniers résultats validés par le coach ; une fois par série.
+  commandes.db.exec('CREATE TABLE IF NOT EXISTS alertes_aide (discord_id TEXT NOT NULL, cle TEXT NOT NULL, reponse TEXT, le TEXT NOT NULL, PRIMARY KEY (discord_id, cle))');
+  function alerteAide(id) {
+    const v = commandes.db.prepare("SELECT id, jour, ok_vues FROM publications WHERE discord_id = ? AND res_etat = 'valide' ORDER BY jour DESC, id DESC LIMIT 3").all(id);
+    if (v.length < 3 || v.some((x) => (Number(x.ok_vues) || 0) >= 500)) return null;
+    const cle = v.map((x) => x.id).sort((a, b) => a - b).join('-');
+    if (commandes.db.prepare('SELECT 1 FROM alertes_aide WHERE discord_id = ? AND cle = ?').get(id, cle)) return null;
+    const liste = v.slice().reverse().map((x) => `${jourLisible(x.jour)} : ${Number(x.ok_vues || 0).toLocaleString('fr-FR')} vues`);
+    return { cle, videos: liste,
+      message: `Bonjour coach, mes 3 dernières vidéos ont toutes fait moins de 500 vues (${liste.join(' ; ')}). Je ne comprends pas ce qui bloque : peux-tu regarder mon compte et me dire quoi améliorer ?` };
+  }
+  app.post('/api/alerte-aide', json, (req, res) => {
+    const m = membreApi(req);
+    if (m.erreur) return res.status(m.statut).json({ erreur: m.erreur });
+    const id = m.session.id; const b = req.body || {};
+    const a = alerteAide(id);
+    if (!a || a.cle !== String(b.cle || '')) return res.json({ ok: true });
+    commandes.db.prepare('INSERT OR IGNORE INTO alertes_aide (discord_id, cle, reponse, le) VALUES (?, ?, ?, ?)').run(id, a.cle, b.oui ? 'oui' : 'non', new Date().toISOString());
+    if (b.oui) {
+      const texte = String(b.message || a.message).trim().slice(0, 3000) || a.message;
+      const r = messages.ecrireAuCoach(id, { texte, images: [], sujet: 'Demande d\'aide · 3 vidéos sous 500 vues' });
+      if (!r.erreur) prevenir('messageAuCoach', r.message, parcours.get(id));
+    }
+    res.json({ ok: true });
+  });
   app.get('/api/celebrations', (req, res) => {
     const session = lireSession(req, config.secretApp);
     const p = session && parcoursDe(session);
@@ -2046,7 +2071,8 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     const speciaux = evenements.badgesDe(p.discord_id).filter((b) => !b.vu_le).map((b) => ({ cle: `badge:${b.evenement_id}:${b.stat}`, titre: b.titre,
       label: `${['', '1er', '2e', '3e'][b.rang]} du challenge ${b.badge_nom ? b.titre : b.titre} (${evenements.STATS[b.stat]})`, metal: b.metal, piece: EV.pieceBadge(b, { taille: 150 }) }));
     res.json({ trophees: [...speciaux, ...trophees.nonVus(p.discord_id).slice(0, 6).map((t) => ({ cle: t.cle, titre: t.titre, label: t.label, metal: t.metal, piece: pieceTrophee(t, { taille: 150 }) }))],
-      banger: banger ? { ...banger, lecon: config.formation.gardeCeQuiMarche || null, piece: pieceTrophee({ court: '🔥', metal: 'or', titre: 'Banger', famille: 'revenus', image: 'regularite-or' }, { taille: 150 }) } : null });
+      banger: banger ? { ...banger, lecon: config.formation.gardeCeQuiMarche || null, piece: pieceTrophee({ court: '🔥', metal: 'or', titre: 'Banger', famille: 'revenus', image: 'regularite-or' }, { taille: 150 }) } : null,
+      aide: p.etape >= 4 ? alerteAide(p.discord_id) : null });
   });
   app.post('/api/celebrations/vu', json, (req, res) => {
     const m = membreApi(req);

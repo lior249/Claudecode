@@ -159,3 +159,23 @@ test('avant un coaching : « Je n\'ai aucune question » retire la tâche pour c
     assert.doesNotMatch(await (await m.get('/aide', membre)).text(), /Je n'ai aucune question/, 'plus proposé pour cette séance');
   } finally { await m.fermer(); }
 });
+
+test('alerte : 3 vidéos de suite sous 500 vues (résultats validés) → « Demander de l\'aide ? » avec un message prérempli ; une seule fois', async () => {
+  const appels = [];
+  const m = await monter({ bob: { parcours: new Proxy({}, { get: (o, nom) => async (...a) => { appels.push([nom, ...a]); return true; } }) } });
+  try {
+    m.parcours.assurer(E1, { pseudo: 'awa_27' }); m.parcours.changerEtape(E1, 4);
+    const membre = { cookie: cookieSession(E1, 'awa_27') };
+    const pub = m.db.prepare("INSERT INTO publications (discord_id, jour, lien, cree_le, res_etat, ok_vues) VALUES (?, ?, ?, ?, 'valide', ?)");
+    pub.run(E1, '2026-11-20', 'https://www.tiktok.com/@a/video/1', new Date().toISOString(), 300);
+    pub.run(E1, '2026-11-21', 'https://www.tiktok.com/@a/video/2', new Date().toISOString(), 420);
+    assert.strictEqual((await (await m.get('/api/celebrations', membre)).json()).aide, null, '2 vidéos : rien');
+    pub.run(E1, '2026-11-22', 'https://www.tiktok.com/@a/video/3', new Date().toISOString(), 150);
+    const a = (await (await m.get('/api/celebrations', membre)).json()).aide;
+    assert.ok(a && a.videos.length === 3);
+    assert.match(a.message, /3 dernières vidéos ont toutes fait moins de 500 vues/);
+    await fetch(`${m.base}/api/alerte-aide`, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: membre.cookie }, body: JSON.stringify({ cle: a.cle, oui: true, message: a.message }) });
+    assert.ok(appels.some(([n]) => n === 'messageAuCoach'), 'le coach reçoit la demande');
+    assert.strictEqual((await (await m.get('/api/celebrations', membre)).json()).aide, null, 'une seule fois');
+  } finally { await m.fermer(); }
+});
