@@ -55,93 +55,126 @@ test('Gemini : prompt, image en ligne, réponse lue ; sans clé = inactif', asyn
   fs.unlinkSync(fichier);
 });
 
-test('formation : envoi, correction par l’IA, ordre, 3 essais par jour, niveau, coach', async () => {
+const LAZY = [1, 2, 3, 4, 5, 6].flatMap((t) => [1, 2, 3].map((i) => `lazy-t${t}-${i}`));
+
+test('formation : modules, envoi, correction par l’IA, ordre, 3 essais par jour, niveau, coach, purge', async () => {
+  let maintenant = new Date('2026-12-03T10:00:00Z');
   const ia = fausseIA([4, 7, 9]);
-  const m = await monter({ correcteur: ia });
+  const m = await monter({ correcteur: ia, maintenant: () => maintenant });
   try {
     const membre = cookieSession(E1, 'awa_27');
     const coach = cookieSession(ADMIN, 'overmaxx');
     m.parcours.assurer(E1, { pseudo: 'awa_27' });
     const x = m.exercices;
+    assert.strictEqual(x.zone('lazy').length, 18);
 
-    // Sans prompt : « bientôt disponible », envoi refusé.
-    assert.match(await (await m.get('/formation', { cookie: membre })).text(), /Lazy Mode[\s\S]*Bientôt disponible/);
+    // Les 4 cartes : Lazy Mode ouvert (5 jours), les autres verrouillés.
+    const accueil = await (await m.get('/formation', { cookie: membre })).text();
+    assert.match(accueil, /Lazy Mode/);
+    assert.match(accueil, /data-cible="2026-12-08T10:00:00.000Z"/);
+    assert.strictEqual((accueil.match(/data-verrou aria/g) || []).length, 3);
+    assert.strictEqual((await m.get('/formation/lancement', { cookie: membre })).status, 303);
+    // Sans prompt : « Bientôt », envoi refusé.
+    assert.match(await (await m.get('/formation/lazy', { cookie: membre })).text(), /Test 1 · Repost amélioré[\s\S]*Bientôt/);
     const f1 = await envoyer(m, membre);
     assert.strictEqual(f1.http, 200);
-    assert.match((await corriger(m, membre, 'lazy-3', [f1.nom])).erreur, /pas encore ouvert/);
+    assert.match((await corriger(m, membre, 'lazy-t1-1', [f1.nom])).erreur, /pas encore ouvert/);
 
-    // Le coach colle les prompts (Gestion › Exercices).
-    assert.match(await (await m.get('/admin/exercices', { cookie: coach })).text(), /Gemini actif[\s\S]*Prompt à coller/);
-    for (const code of ['lazy-1', 'lazy-2', 'lazy-3', 'lazy-4', 'lazy-5', 'lazy-6']) {
-      const r = await m.poster(`/admin/exercices/${code}`, { prompt: `Prompt ${code} : rends NOTE : x/10`, consigne: 'Fais-le.', lecon: 'https://whop.com/lecon' }, { cookie: coach });
+    // Le coach : même vue, tout ouvert ; il règle un test (leçon) et chaque exercice (critères, prompt).
+    assert.match(await (await m.get('/formation', { cookie: coach })).text(), /0 \/ 18 prêts/);
+    assert.match(await (await m.get('/formation/lazy', { cookie: coach })).text(), /Réglages du test[\s\S]*Prompt à coller/);
+    assert.strictEqual((await m.poster('/admin/exercices/test/lazy-t1', { description: 'Trois vidéos.', lecon: 'https://whop.com/lecon' }, { cookie: coach })).headers.get('location'), '/formation/lazy?fait=test#test-lazy-t1');
+    assert.match((await m.poster('/admin/exercices/test/lazy-t1', { lecon: 'http://x' }, { cookie: coach })).headers.get('location'), /erreur/);
+    for (const code of [...LAZY, 'lancement-compte', 'lancement-chauffe']) {
+      const r = await m.poster(`/admin/exercices/${code}`, { prompt: `Prompt ${code} : rends NOTE : x/10`, consigne: 'Critères : voix off, 3 plans.', titre: '' }, { cookie: coach });
       assert.strictEqual(r.status, 303);
     }
-    assert.strictEqual(x.un('lazy-1').lecon, 'https://whop.com/lecon');
+    assert.match(await (await m.get('/admin/exercices/lazy-t1-1', { cookie: coach })).text(), /Critères : voix off[\s\S]*Prompt lazy-t1-1/);
+    assert.strictEqual((await m.get('/formation/exercice/lazy-t1-1', { cookie: coach })).headers.get('location'), '/admin/exercices/lazy-t1-1');
 
-    // Dans l'ordre : le test 2 est verrouillé tant que le 1 n'est pas validé.
-    assert.match((await corriger(m, membre, 'lazy-2', [f1.nom])).erreur, /exercice précédent/);
+    // L'élève : critères et leçon ; dans l'ordre (l'exercice 2 attend le 1).
+    const pageEx = await (await m.get('/formation/exercice/lazy-t1-1', { cookie: membre })).text();
+    assert.match(pageEx, /Critères de validation[\s\S]*Critères : voix off[\s\S]*https:\/\/whop.com\/lecon[\s\S]*Soumettre ta réalisation/);
+    assert.match((await corriger(m, membre, 'lazy-t1-2', [f1.nom])).erreur, /exercice précédent/);
     // Un fichier d'un autre élève ne compte pas.
-    assert.match((await corriger(m, cookieSession('700000000000000032', 'x'), 'lazy-1', [f1.nom])).http + '', /40[13]/);
+    assert.match((await corriger(m, cookieSession('700000000000000032', 'x'), 'lazy-t1-1', [f1.nom])).http + '', /40[13]/);
 
     // 1er essai : 4/10 → à refaire ; l'IA a reçu le prompt et le fichier.
-    let r = await corriger(m, membre, 'lazy-1', [f1.nom]);
+    let r = await corriger(m, membre, 'lazy-t1-1', [f1.nom]);
     assert.strictEqual(r.http, 200);
     await attendre();
     assert.strictEqual(x.correction(r.id).statut, 'a_refaire');
     assert.strictEqual(x.correction(r.id).note, 4);
-    assert.match(ia.appels[0].prompt, /Prompt lazy-1/);
+    assert.match(ia.appels[0].prompt, /Prompt lazy-t1-1/);
     assert.ok(fs.existsSync(ia.appels[0].fichiers[0].chemin));
-    const etat = await (await m.get(`/api/exercices/correction/${r.id}`, { cookie: membre })).json();
-    assert.strictEqual(etat.statut, 'a_refaire');
+    assert.strictEqual((await (await m.get(`/api/exercices/correction/${r.id}`, { cookie: membre })).json()).statut, 'a_refaire');
     // Le fichier : visible par l'élève et le coach, pas par un autre.
     assert.strictEqual((await m.get(`/fichiers/exercices/${f1.nom}`, { cookie: membre })).status, 200);
     assert.strictEqual((await m.get(`/fichiers/exercices/${f1.nom}`, { cookie: coach })).status, 200);
     assert.strictEqual((await m.get(`/fichiers/exercices/${f1.nom}`, { cookie: cookieSession('700000000000000032', 'x') })).status, 404);
 
-    // 2e essai : 7/10 → validé, le test 2 s'ouvre.
-    r = await corriger(m, membre, 'lazy-1', [(await envoyer(m, membre)).nom]);
+    // 2e essai : 7/10 → validé, l'exercice 2 s'ouvre. Les lignes NOTE / VERDICT ne sont pas répétées dans le texte.
+    r = await corriger(m, membre, 'lazy-t1-1', [(await envoyer(m, membre)).nom]);
     await attendre();
     assert.strictEqual(x.correction(r.id).statut, 'valide');
-    const page1 = await (await m.get('/formation/lazy-1', { cookie: membre })).text();
+    const page1 = await (await m.get('/formation/exercice/lazy-t1-1', { cookie: membre })).text();
     assert.match(page1, /7\/10[\s\S]*4\/10/);
-    assert.match(page1, /Il te reste 1 correction/);
+    assert.doesNotMatch(page1, /VERDICT/);
+    assert.match(page1, /Encore 1 correction aujourd/);
     // 3e essai pour améliorer sa note : 9/10 ; puis plus d'essai aujourd'hui.
-    await corriger(m, membre, 'lazy-1', [(await envoyer(m, membre)).nom]);
+    await corriger(m, membre, 'lazy-t1-1', [(await envoyer(m, membre)).nom]);
     await attendre();
-    assert.strictEqual(x.etat(E1, 'lazy-1').meilleure, 9);
-    assert.match((await corriger(m, membre, 'lazy-1', [(await envoyer(m, membre)).nom])).erreur, /3 corrections du jour/);
+    assert.strictEqual(x.etat(E1, 'lazy-t1-1').meilleure, 9);
+    assert.match((await corriger(m, membre, 'lazy-t1-1', [(await envoyer(m, membre)).nom])).erreur, /3 corrections du jour/);
     assert.strictEqual(x.parcoursZone(E1, 'lazy')[1].ouvert, true);
-    assert.strictEqual(x.niveau(E1), null);
 
     // Une erreur de l'IA ne compte pas dans les essais.
     ia.corriger = async () => { throw new Error('quota'); };
-    r = await corriger(m, membre, 'lazy-2', [(await envoyer(m, membre)).nom]);
+    r = await corriger(m, membre, 'lazy-t1-2', [(await envoyer(m, membre)).nom]);
     await attendre();
     assert.strictEqual(x.correction(r.id).statut, 'erreur');
-    assert.strictEqual(x.etat(E1, 'lazy-2').restants, 3);
+    assert.strictEqual(x.etat(E1, 'lazy-t1-2').restants, 3);
 
-    // Niveau : 8/10 ou plus partout = L2 ; une note entre 6 et 8 = L1.
-    const notes = [8, 9, 6, 8, 10];
-    ia.corriger = async () => ({ texte: `NOTE : ${notes.shift()}/10` });
-    for (const code of ['lazy-2', 'lazy-3', 'lazy-4', 'lazy-5', 'lazy-6']) {
-      await corriger(m, membre, code, [(await envoyer(m, membre)).nom]);
-      await attendre();
-    }
+    // Le reste du Lazy Mode, en 2 jours : 8/10 partout sauf une note à 6 → niveau L1, trophée rapide.
+    maintenant = new Date('2026-12-05T10:00:00Z');
+    let k = 0;
+    ia.corriger = async () => ({ texte: `NOTE : ${k++ === 5 ? 6 : 8}/10` });
+    for (const code of LAZY.slice(1)) { await corriger(m, membre, code, [(await envoyer(m, membre)).nom]); await attendre(); }
     assert.strictEqual(x.zoneFinie(E1, 'lazy'), true);
     assert.strictEqual(x.niveau(E1), 'L1');
-    const liste = await (await m.get('/formation', { cookie: membre })).text();
-    assert.match(liste, /Niveau L1/);
-    assert.match(liste, /Badge OVM bronze/);
+    const lazy = x.modules(E1).find((mo) => mo.code === 'lazy');
+    assert.strictEqual(lazy.rapide, true);
+    const apres = await (await m.get('/formation', { cookie: membre })).text();
+    assert.match(apres, /Niveau L1/);
+    assert.match(apres, /Fini en 2 j/);
+    assert.strictEqual((apres.match(/data-verrou aria/g) || []).length, 1); // seul Coaching reste fermé
+    // Module fini : il ne se modifie plus.
+    assert.match((await corriger(m, membre, 'lazy-t2-1', [(await envoyer(m, membre)).nom])).erreur, /terminé/);
 
-    // Le coach reprend la main : il refuse la copie du test 4 (6/10)…
-    const c4 = x.corrections(E1, 'lazy-4')[0];
-    assert.match(await (await m.get(`/admin/exercices/correction/${c4.id}`, { cookie: coach })).text(), /Réponse de l'IA[\s\S]*Valider quand même/);
-    await m.poster(`/admin/exercices/correction/${c4.id}/forcer`, { decision: 'refuse' }, { cookie: coach });
-    assert.strictEqual(x.etat(E1, 'lazy-4').valide, false);
-    assert.strictEqual(x.niveau(E1), null);
-    // … puis la valide quand même.
-    await m.poster(`/admin/exercices/correction/${c4.id}/forcer`, { decision: 'valide' }, { cookie: coach });
-    assert.strictEqual(x.etat(E1, 'lazy-4').valide, true);
+    // Lance-toi fini → Coaching ouvert.
+    for (const code of ['lancement-compte', 'lancement-chauffe']) { await corriger(m, membre, code, [(await envoyer(m, membre)).nom]); await attendre(); }
+    assert.strictEqual(x.moduleOuvert(E1, 'coaching'), true);
+    assert.doesNotMatch(await (await m.get("/formation", { cookie: membre })).text(), /data-verrou aria/);
+
+    // Le coach reprend la main sur une copie : refuser, puis valider quand même.
+    const c = x.corrections(E1, 'lazy-t2-3')[0];
+    assert.match(await (await m.get(`/admin/exercices/correction/${c.id}`, { cookie: coach })).text(), /Réponse de l'IA[\s\S]*Valider quand même/);
+    await m.poster(`/admin/exercices/correction/${c.id}/forcer`, { decision: 'refuse' }, { cookie: coach });
+    assert.strictEqual(x.etat(E1, 'lazy-t2-3').valide, false);
+    await m.poster(`/admin/exercices/correction/${c.id}/forcer`, { decision: 'valide' }, { cookie: coach });
+    assert.strictEqual(x.etat(E1, 'lazy-t2-3').valide, true);
+
+    // 10 jours après la fin : fichiers et textes effacés, les notes restent.
+    const unFichier = x.corrections(E1, 'lazy-t3-2')[0].fichiers[0].nom;
+    maintenant = new Date('2026-12-14T10:00:00Z');
+    m.exercices.purger(() => {});
+    assert.ok(x.fichier(unFichier));
+    maintenant = new Date('2026-12-16T10:00:00Z');
+    m.exercices.purger(() => {});
+    assert.strictEqual(x.fichier(unFichier), null);
+    const purgee = x.corrections(E1, 'lazy-t3-2')[0];
+    assert.strictEqual(purgee.texte, null);
+    assert.strictEqual(purgee.note, 8);
     assert.strictEqual(x.niveau(E1), 'L1');
   } finally { await m.fermer(); }
 });
@@ -151,10 +184,10 @@ test('formation : sans clé Gemini, la correction est éteinte', async () => {
   try {
     const membre = cookieSession(E1, 'awa_27');
     m.parcours.assurer(E1, { pseudo: 'awa_27' });
-    m.exercices.definir('lazy-1', { prompt: 'P' });
+    m.exercices.definir('lazy-t1-1', { prompt: 'P' });
     const f = await envoyer(m, membre);
-    assert.match((await corriger(m, membre, 'lazy-1', [f.nom])).erreur, /pas encore activée/);
-    assert.match(await (await m.get('/admin/exercices', { cookie: cookieSession(ADMIN, 'overmaxx') })).text(), /Clé Gemini absente/);
+    assert.match((await corriger(m, membre, 'lazy-t1-1', [f.nom])).erreur, /pas encore activée/);
+    assert.match(await (await m.get('/admin/exercices/lazy-t1-1', { cookie: cookieSession(ADMIN, 'overmaxx') })).text(), /Clé Gemini absente/);
     assert.strictEqual((await envoyer(m, membre, Buffer.from('x'), 'application/pdf')).http, 400);
   } finally { await m.fermer(); }
 });

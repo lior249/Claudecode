@@ -69,6 +69,7 @@ function navEspace(espace = {}) {
       { cle: 'traiter', libelle: 'À traiter', lien: '/admin/a-traiter', icone: 'traiter', badge: espace.aTraiterParcours || null },
       { cle: 'calendrier', libelle: 'Calendrier', lien: '/admin', icone: 'calendrier' },
       { cle: 'eleves', libelle: 'Élèves Elite', lien: '/admin/eleves', icone: 'eleves' },
+      { cle: 'formation', libelle: 'Formation', lien: '/formation', icone: 'formation' },
       ...(espace.ressources ? [{ cle: 'ressources', libelle: 'Ressources', lien: '/ressources', icone: 'ressources' }] : []));
   }
   // Le coach (admin) ne réserve pas de séance : pas de « Mes coachings » pour lui.
@@ -100,7 +101,7 @@ function pageEspace(titre, contenu, espace, actif, options = {}) {
       { cle: 'coach', libelle: 'Profil', lien: '/coach', icone: 'profil', actifs: ['coach', 'classement'] },
       { cle: 'traiter', libelle: 'À traiter', lien: '/admin/a-traiter', icone: 'traiter', badge: espace.aTraiterParcours || 0 },
       { cle: 'calendrier', libelle: 'Calendrier', lien: '/admin', icone: 'calendrier' },
-      { cle: 'gestion', libelle: 'Gestion', lien: '/admin/gestion', icone: 'gestion', actifs: ['gestion', 'planifier', 'eleves', 'ressources'] }]
+      { cle: 'gestion', libelle: 'Gestion', lien: '/admin/gestion', icone: 'gestion', actifs: ['gestion', 'planifier', 'eleves', 'ressources', 'formation'] }]
       : espace && espace.parcours ? [
       { cle: 'profil', libelle: 'Profil', lien: '/profil', icone: 'profil', actifs: ['profil', 'communaute'] },
       { cle: 'notifications', libelle: 'Mes rappels', lien: '/notifications', icone: 'notifications', badge: espace.notifsNonLues || 0 },

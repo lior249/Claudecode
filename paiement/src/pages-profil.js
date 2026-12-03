@@ -837,7 +837,7 @@ function pageGestion(config, { espace, nbEleves = 0, evenements = 0, ressources 
     ${espace.ressources ? tuile('/ressources', 'Ressources', `${ressources} publiée(s)`, 'Niches, méthodes 10K, tutoriels.', aValider ? `${aValider} proposition(s) à relire` : '') : ''}
     ${tuile('/notifications?onglet=rappels', 'Mes rappels', 'Tes rappels', 'Une fois, chaque jour ou certains jours.')}
     ${tuile('/widgets', 'Widgets iPhone', 'Écran d\'accueil', 'À traiter, prochain coaching, challenge, ma journée.')}
-    ${tuile('/admin/exercices', 'Exercices', exercices ? `${exercices.prets} / ${exercices.total} prêts` : 'Formation', 'Prompts de validation, consignes, leçons ; les copies corrigées par l\'IA.', exercices && !exercices.actif ? 'Clé Gemini absente' : '')}
+    ${tuile('/formation', 'Formation', exercices ? `${exercices.prets} / ${exercices.total} prêts` : 'Formation', 'Prompts de validation, consignes, leçons ; les copies corrigées par l\'IA.', exercices && !exercices.actif ? 'Clé Gemini absente' : '')}
     ${tuile('/admin/evenements', 'Événements', `${evenements} en cours`, 'Créer un challenge : inscriptions, conditions, classement, badges.')}
   </div>
   <form class="carte" method="post" action="/admin/discord/offres" style="margin-top:14px;display:grid;gap:10px">
