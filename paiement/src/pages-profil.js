@@ -825,7 +825,7 @@ function pageAnnonces(config, { espace, annonces = [], nbEleves = 0, eleves = []
 }
 
 // Gestion (coach) : Planifier, Élèves Elite et Ressources, en cases côte à côte (la barre du bas reste courte).
-function pageGestion(config, { espace, nbEleves = 0, evenements = 0, ressources = 0, aValider = 0, aCompleter = 0, serveurGratuit = null, lienCall = '', salonOffres = '', message = null, erreur = null }) {
+function pageGestion(config, { espace, nbEleves = 0, evenements = 0, ressources = 0, aValider = 0, aCompleter = 0, serveurGratuit = null, lienCall = '', salonOffres = '', message = null, erreur = null, exercices = null }) {
   const tuile = (lien, titre, ligne, texte, alerte) => `<a class="pf-carte" href="${lien}" style="min-height:140px"><h3>${titre}</h3>
     <p class="vert">${ligne}</p><p>${texte}</p>${alerte ? `<p style="color:#ffb35c;font-weight:700;margin-top:6px">${alerte}</p>` : ''}</a>`;
   return page('Gestion', `${STYLE_PROFIL}
@@ -837,6 +837,7 @@ function pageGestion(config, { espace, nbEleves = 0, evenements = 0, ressources 
     ${espace.ressources ? tuile('/ressources', 'Ressources', `${ressources} publiée(s)`, 'Niches, méthodes 10K, tutoriels.', aValider ? `${aValider} proposition(s) à relire` : '') : ''}
     ${tuile('/notifications?onglet=rappels', 'Mes rappels', 'Tes rappels', 'Une fois, chaque jour ou certains jours.')}
     ${tuile('/widgets', 'Widgets iPhone', 'Écran d\'accueil', 'À traiter, prochain coaching, challenge, ma journée.')}
+    ${tuile('/admin/exercices', 'Exercices', exercices ? `${exercices.prets} / ${exercices.total} prêts` : 'Formation', 'Prompts de validation, consignes, leçons ; les copies corrigées par l\'IA.', exercices && !exercices.actif ? 'Clé Gemini absente' : '')}
     ${tuile('/admin/evenements', 'Événements', `${evenements} en cours`, 'Créer un challenge : inscriptions, conditions, classement, badges.')}
   </div>
   <form class="carte" method="post" action="/admin/discord/offres" style="margin-top:14px;display:grid;gap:10px">

@@ -13,7 +13,7 @@ const N = require('./pages-notifications');
 const K = require('./pages-eleves');
 const A = require('./pages-accueil');
 const T = require('./pages-classement');
-const { creerParcours } = require('./parcours');
+const { creerParcours, enregistrerFlux } = require('./parcours');
 const { creerSuivi, QUESTIONS, jourLisible, heureDans } = require('./suivi');
 const { creerSinistres } = require('./sinistres');
 const { creerAccesManuels } = require('./acces-manuels');
@@ -34,6 +34,9 @@ const { lienCompte } = require('./tiktok');
 const PF = require('./pages-profil');
 const { roleLePlusHaut } = require('./pages-classement');
 const { verifierReponses } = require('./formulaires');
+const { creerExercices, ZONES: ZONES_EX } = require('./exercices');
+const { creerGemini } = require('./gemini');
+const FX = require('./pages-exercices');
 
 const EMAIL_REGEX = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 const REF_REGEX = /^[A-Za-z0-9_-]{16,64}$/;
@@ -52,7 +55,7 @@ const retourSur = (r, defaut = '/coaching') => (typeof r === 'string' && /^\/(?!
 // Le bouton pointe DIRECTEMENT vers discord.com : sur téléphone, c'est ce qui ouvre l'application Discord
 // (une redirection depuis notre site ouvrirait la page web de Discord, qui redemande l'identifiant et le mot de passe).
 
-function creerApp({ config, commandes, whop, coaching, oauth, bob, candidatures, parcours: parcoursDonne, suivi: suiviDonne, sinistres: sinistresDonnes, push: pushDonne, accesManuels, communaute: communauteDonnee }) {
+function creerApp({ config, commandes, whop, coaching, oauth, bob, candidatures, parcours: parcoursDonne, suivi: suiviDonne, sinistres: sinistresDonnes, push: pushDonne, accesManuels, communaute: communauteDonnee, correcteur: correcteurDonne }) {
   const parcours = parcoursDonne || creerParcours({ db: commandes.db, config });
   const suivi = suiviDonne || creerSuivi({ db: commandes.db, parcours });
   const sinistres = sinistresDonnes || creerSinistres({ db: commandes.db, parcours });
@@ -70,6 +73,13 @@ function creerApp({ config, commandes, whop, coaching, oauth, bob, candidatures,
   const trophees = creerTrophees({ db: commandes.db, suivi, parcours });
   const updatesMois = creerUpdatesMois({ db: commandes.db });
   const evenements = creerEvenements({ db: commandes.db });
+  // Formation : exercices corrigés par l'IA (Gemini, clé GEMINI_API_KEY). Les fichiers des élèves vont dans parcours/exercices.
+  const gemini = config.gemini || {};
+  const exercices = creerExercices({ db: commandes.db, correcteur: correcteurDonne !== undefined ? correcteurDonne : (gemini.cle ? creerGemini(gemini) : null),
+    maintenant: coaching.maintenant || (() => new Date()) });
+  const dossierExercices = config.fichierBase === ':memory:' ? require('path').join(require('os').tmpdir(), 'overmaxx-parcours', 'exercices')
+    : require('path').join(require('path').dirname(require('path').resolve(config.fichierBase)), 'parcours', 'exercices');
+  const cheminExercice = (nom) => (/^\d{15,22}-[a-f0-9]{16}\.[a-z0-9]{2,5}$/.test(String(nom)) ? require('path').join(dossierExercices, nom) : null);
   // Nouveaux trophées après un résultat validé : l'élève est prévenu (la fenêtre s'ouvre à sa prochaine visite).
   const verifierTrophees = (id) => { const n = trophees.verifier(id); if (n.length) prevenir('trophees', parcours.get(id), n); return n; };
   // Qui est l'élève d'une séance (pour les messages).
@@ -1692,6 +1702,123 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     }
   });
 
+
+  // ---- Formation : exercices corrigés par l'IA ----
+  const TYPES_EX = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/3gpp': '3gp', 'video/x-m4v': 'm4v', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+  const zonesDe = (id) => ['lazy', 'lancement'].map((z) => ({ code: z, ...ZONES_EX[z], exercices: exercices.parcoursZone(id, z), finie: exercices.zoneFinie(id, z) }));
+  app.get('/formation', (req, res) => {
+    const x = membreParcours(req, res, '/formation');
+    if (!x) return;
+    res.send(FX.pageFormation(config, { espace: x.espace, zones: zonesDe(x.session.id), niveau: exercices.niveau(x.session.id),
+      message: req.query.erreur ? { erreur: true, texte: String(req.query.erreur).slice(0, 200) } : null }));
+  });
+  app.get('/formation/:code', (req, res) => {
+    const x = membreParcours(req, res, `/formation/${encodeURIComponent(req.params.code)}`);
+    if (!x) return;
+    const e = exercices.un(req.params.code);
+    if (!e) return res.redirect(303, '/formation');
+    const etat = exercices.parcoursZone(x.session.id, e.zone).find((y) => y.code === e.code);
+    return res.send(FX.pageExercice(config, { espace: x.espace, exercice: e, etat, corrections: exercices.corrections(x.session.id, e.code), actif: exercices.actif(),
+      message: req.query.erreur ? { erreur: true, texte: String(req.query.erreur).slice(0, 200) } : null }));
+  });
+  // Un fichier de l'élève (vidéo ou capture), envoyé seul ; la correction le cite ensuite par son nom.
+  app.post('/api/exercices/fichier', async (req, res) => {
+    const m = membreApi(req);
+    if (m.erreur) { req.resume(); return res.status(m.statut).json({ erreur: m.erreur }); }
+    const type = String(req.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    const ext = TYPES_EX[type];
+    if (!ext) { req.resume(); return res.status(400).json({ erreur: 'Format non accepté : une vidéo MP4 ou MOV, ou une image JPG, PNG ou WEBP.' }); }
+    const max = (type.startsWith('video/') ? 100 : 10) * 1024 * 1024;
+    if (Number(req.get('content-length')) > max) { req.resume(); return res.status(400).json({ erreur: `Fichier trop lourd (maximum ${max / 1048576} Mo).` }); }
+    const nom = `${m.session.id}-${crypto.randomBytes(8).toString('hex')}.${ext}`;
+    try {
+      const r = await enregistrerFlux(req, require('path').join(dossierExercices, nom), max);
+      if (r.erreur) { req.resume(); return res.status(400).json({ erreur: r.erreur }); }
+      exercices.noterFichier(nom, m.session.id, type);
+      return res.json({ nom });
+    } catch (err) {
+      console.error('[exercices] fichier :', err.message);
+      return res.status(500).json({ erreur: 'L\'envoi a échoué. Réessaie.' });
+    }
+  });
+  // La correction : vérifiée tout de suite, faite à part ; l'élève est prévenu du résultat.
+  function corrigerPuisPrevenir(id) {
+    return exercices.lancer(id, cheminExercice).then((c) => {
+      if (!c || c.statut === 'en_cours') return c;
+      const e = exercices.un(c.code) || { titre: c.code };
+      const p = parcours.get(c.discord_id);
+      const lien = `/formation/${encodeURIComponent(c.code)}`;
+      const n = c.note === null ? '' : `${String(c.note).replace('.', ',')}/10`;
+      const texte = { valide: `✅ **${e.titre} : validé avec ${n}.**${c.note >= 8 ? ' Excellent travail !' : ''} L'exercice suivant est ouvert.`,
+        a_refaire: `**${e.titre} : ${n}, à refaire.** Lis la correction, puis renvoie ta version (6/10 pour valider).`,
+        incomplet: `**${e.titre} : la correction n'a pas donné de note.** Lis-la, puis renvoie ta version.`,
+        erreur: `**${e.titre} : la correction n'a pas pu se faire.** Elle ne compte pas : renvoie tes fichiers dans un moment.` }[c.statut];
+      if (p && texte) prevenir('messageEleve', p, texte, lien);
+      if (c.statut === 'erreur') console.error(`[exercices] correction ${c.id} : ${c.erreur}`);
+      // 5 essais ratés sur le même exercice : le coach est prévenu (l'élève bloque).
+      const rates = exercices.corrections(c.discord_id, c.code).filter((x) => ['a_refaire', 'incomplet'].includes(x.statut)).length;
+      if (p && ['a_refaire', 'incomplet'].includes(c.statut) && rates === 5) prevenir('activiteEleve', p, `bloque sur **${e.titre}** : 5 essais ratés. Regarde sa dernière copie.`, `/admin/exercices/correction/${c.id}`);
+      return c;
+    }).catch((err) => console.error('[exercices] correction :', err.message));
+  }
+  app.locals.corrigerExercice = corrigerPuisPrevenir;
+  app.post('/api/exercices/:code/corriger', json, (req, res) => {
+    const m = membreApi(req);
+    if (m.erreur) return res.status(m.statut).json({ erreur: m.erreur });
+    const r = exercices.soumettre(m.session.id, req.params.code, (req.body || {}).fichiers);
+    if (r.erreur) return res.status(400).json(r);
+    setImmediate(() => corrigerPuisPrevenir(r.correction.id));
+    return res.json({ id: r.correction.id, statut: r.correction.statut });
+  });
+  app.get('/api/exercices/correction/:id', (req, res) => {
+    const session = lireSession(req, config.secretApp);
+    const c = exercices.correction(req.params.id);
+    if (!session || !c || (c.discord_id !== session.id && !estLeCoach(session))) return res.status(404).json({ erreur: 'Introuvable.' });
+    return res.json({ id: c.id, statut: c.statut, note: c.note });
+  });
+  app.get('/fichiers/exercices/:nom', (req, res) => {
+    const session = lireSession(req, config.secretApp);
+    const chemin = cheminExercice(req.params.nom);
+    const f = chemin && exercices.fichier(req.params.nom);
+    if (!session || !f || (f.discord_id !== session.id && !estLeCoach(session))) { res.status(404).end(); return; }
+    res.set('Cache-Control', 'private, max-age=86400');
+    res.type(f.type).sendFile(chemin, (err) => { if (err && !res.headersSent) res.status(404).end(); });
+  });
+  // Coach : prompts de validation, consignes, leçons ; les copies, et la reprise en main.
+  app.get('/admin/exercices', (req, res) => {
+    if (!estAdmin(req, res, '/admin/exercices')) return;
+    const dernieres = commandes.db.prepare('SELECT c.*, e.titre FROM corrections c LEFT JOIN exercices e ON e.code = c.code ORDER BY c.id DESC LIMIT 40').all()
+      .map((c) => ({ ...c, nom: (parcours.get(c.discord_id) || {}).pseudo || null }));
+    res.send(FX.pageExercicesCoach(config, { espace: espaceDe(lireSession(req, config.secretApp)), exercices: exercices.tous(), actif: exercices.actif(), modele: gemini.modele, dernieres,
+      message: req.query.fait ? { texte: 'Exercice enregistré.' } : req.query.erreur ? { erreur: true, texte: String(req.query.erreur).slice(0, 200) } : null }));
+  });
+  app.post('/admin/exercices/:code', express.urlencoded({ extended: false, limit: '200kb' }), (req, res) => {
+    if (!estAdmin(req, res, '/admin/exercices')) return;
+    const b = req.body || {};
+    const r = exercices.definir(req.params.code, { prompt: b.prompt, consigne: b.consigne, lecon: b.lecon });
+    if (r.erreur) return res.redirect(303, `/admin/exercices?erreur=${encodeURIComponent(r.erreur)}`);
+    if (b.lecon && !/^https:\/\//.test(String(b.lecon).trim())) return res.redirect(303, `/admin/exercices?erreur=${encodeURIComponent('Le lien de la leçon doit commencer par https://')}#ex-${req.params.code}`);
+    return res.redirect(303, `/admin/exercices?fait=1#ex-${encodeURIComponent(req.params.code)}`);
+  });
+  app.get('/admin/exercices/correction/:id', (req, res) => {
+    if (!estAdmin(req, res, '/admin/exercices')) return;
+    const c = exercices.correction(req.params.id);
+    if (!c) return res.redirect(303, '/admin/exercices');
+    const p = parcours.get(c.discord_id);
+    return res.send(FX.pageCorrectionCoach(config, { espace: espaceDe(lireSession(req, config.secretApp)), correction: c, exercice: exercices.un(c.code), nom: p && (p.pseudo || p.nom),
+      message: req.query.fait ? { texte: req.query.fait === 'valide' ? 'Exercice validé : l\'élève est prévenu.' : 'Copie refusée : l\'élève est prévenu.' } : null }));
+  });
+  app.post('/admin/exercices/correction/:id/forcer', formulaire, (req, res) => {
+    if (!estAdmin(req, res, '/admin/exercices')) return;
+    const d = String((req.body || {}).decision || '');
+    const r = exercices.forcer(req.params.id, d);
+    if (r.erreur || !r.correction) return res.redirect(303, '/admin/exercices');
+    const c = r.correction; const e = exercices.un(c.code) || { titre: c.code };
+    prevenir('messageEleve', parcours.get(c.discord_id), d === 'valide' ? `✅ **${e.titre} : ton coach a validé ta copie.** L'exercice suivant est ouvert.`
+      : `**${e.titre} : ton coach a refusé ta copie.** Renvoie une nouvelle version.`, `/formation/${encodeURIComponent(c.code)}`);
+    return res.redirect(303, `/admin/exercices/correction/${c.id}?fait=${d}`);
+  });
+
   // ---- Sinistré : sa fiche de sinistre ----
   function pageSinistreDe(x, erreur) {
     const s = sinistres.enCours(x.session.id);
@@ -1843,7 +1970,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
       salonOffres: (commandes.db.prepare("SELECT valeur FROM reglages WHERE cle = 'salon_offres'").get() || {}).valeur || '',
       message: { salons: 'Salons du serveur gratuit enregistrés : Bob y publie les prochains résultats.', call: 'Lien du call enregistré.',
         offres: 'Message des offres publié par Bob.', 'offres-maj': 'Message des offres mis à jour par Bob.' }[req.query.fait] || null, erreur: req.query.erreur ? String(req.query.erreur).slice(0, 200) : null, nbEleves: parcours.tous().length, evenements: evenementsEnCours().length,
-      ressources: commandes.db.prepare("SELECT COUNT(*) n FROM ressources WHERE etat = 'public'").get().n, aValider: ressources.enAttente().length }));
+      ressources: commandes.db.prepare("SELECT COUNT(*) n FROM ressources WHERE etat = 'public'").get().n, aValider: ressources.enAttente().length , exercices: { total: exercices.tous().length, prets: exercices.tous().filter((e) => e.prompt).length, actif: exercices.actif() } }));
   });
   // Profil du coach.
   app.get('/coach', (req, res) => {
@@ -3234,6 +3361,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
   };
   app.locals.notifierEvenements = () => notifierEvenements();
   app.locals.validations = validations;
+  app.locals.exercices = exercices;
   return app;
 }
 

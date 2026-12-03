@@ -102,7 +102,7 @@ function cookieSession(id, pseudo = 'membre') {
 
 // Les pages (sauf l'accueil) demandent une connexion Discord : par défaut, les tests naviguent connectés avec ce compte.
 const VISITEUR = '400000000000000099';
-async function monter({ config = configTest(), saspay = fauxSaspay(), whop = fauxWhop(), oauth = fauxOAuth(), maintenant, bob = null, avecCandidatures = false, surPaiement, connecte = true, parcours: parcoursDonne, push: pushDonne } = {}) {
+async function monter({ config = configTest(), saspay = fauxSaspay(), whop = fauxWhop(), oauth = fauxOAuth(), maintenant, bob = null, avecCandidatures = false, surPaiement, connecte = true, parcours: parcoursDonne, push: pushDonne, correcteur } = {}) {
   const db = ouvrirBase(':memory:');
   completerPrixGarantis(db, config);
   const horloge = maintenant || (() => new Date());
@@ -118,13 +118,13 @@ async function monter({ config = configTest(), saspay = fauxSaspay(), whop = fau
   const envoisPush = [];
   const push = pushDonne || require('../src/push').creerPush({ db, config, maintenant: horloge, envoyerPush: async (abonnement, charge) => { envoisPush.push([abonnement.endpoint, JSON.parse(charge)]); } });
   const acces = require('../src/acces-manuels').creerAccesManuels({ db, parcours, coaching, maintenant: horloge });
-  const app = creerApp({ config, commandes, whop, coaching, oauth, bob, candidatures, parcours, suivi, sinistres, push, accesManuels: acces });
+  const app = creerApp({ config, commandes, whop, coaching, oauth, bob, candidatures, parcours, suivi, sinistres, push, accesManuels: acces, correcteur });
   const serveur = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
   const base = `http://127.0.0.1:${serveur.address().port}`;
   const parDefaut = connecte ? { cookie: cookieSession(VISITEUR, 'visiteur') } : {};
   return {
     config, db, saspay, whop, oauth, commandes, coaching, candidatures, parcours, suivi, sinistres, push, acces, envoisPush, base,
-    validations: app.locals.validations, verifierCoachings: app.locals.verifierCoachings, notifierEvenements: app.locals.notifierEvenements,
+    validations: app.locals.validations, verifierCoachings: app.locals.verifierCoachings, notifierEvenements: app.locals.notifierEvenements, exercices: app.locals.exercices,
     fermer: () => new Promise((r) => serveur.close(r)),
     poster: (chemin, champs, headers = {}) => fetch(base + chemin, {
       method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...parDefaut, ...headers }, body: new URLSearchParams(Object.entries(champs).flatMap(([k, v]) => [].concat(v).map((x) => [k, String(x)]))), // une liste = le champ répété, comme un navigateur

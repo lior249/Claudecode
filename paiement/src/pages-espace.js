@@ -78,6 +78,7 @@ function navEspace(espace = {}) {
     if (espace.parcours) {
       nav.push({ cle: 'profil', libelle: 'Mon profil', lien: '/profil', icone: 'profil' },
         { cle: 'parcours', libelle: 'Mon parcours', lien: '/parcours', icone: 'parcours' },
+        { cle: 'formation', libelle: 'Formation', lien: '/formation', icone: 'formation' },
         { cle: 'communaute', libelle: 'Suivre et défier', lien: '/communaute', icone: 'communaute' },
         { cle: 'aide', libelle: 'Demander de l\'aide', lien: '/aide', icone: 'aide' },
         ...(espace.ressources ? [{ cle: 'ressources', libelle: 'Ressources', lien: '/ressources', icone: 'ressources' }] : []));
