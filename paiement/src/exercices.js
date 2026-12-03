@@ -45,6 +45,7 @@ function creerExercices({ db, correcteur = null, maintenant = () => new Date() }
   CREATE TABLE IF NOT EXISTS formation_membres (discord_id TEXT PRIMARY KEY, debut_le TEXT NOT NULL, lazy_fini_le TEXT, lancement_fini_le TEXT, overmaxx_fini_le TEXT,
     lazy_purge_le TEXT, lancement_purge_le TEXT, overmaxx_purge_le TEXT);`);
   if (!db.prepare('PRAGMA table_info(exercices)').all().some((c) => c.name === 'groupe')) db.exec('ALTER TABLE exercices ADD COLUMN groupe TEXT');
+  if (!db.prepare('PRAGMA table_info(formation_membres)').all().some((c) => c.name === 'acquis')) db.exec('ALTER TABLE formation_membres ADD COLUMN acquis TEXT');
   // Les premiers exercices (sans test) sont remplacés par les tests.
   db.exec('DELETE FROM exercices WHERE groupe IS NULL');
   const ajoutTest = db.prepare('INSERT OR IGNORE INTO tests_formation (code, zone, ordre, titre, description) VALUES (?, ?, ?, ?, ?)');
@@ -121,8 +122,10 @@ function creerExercices({ db, correcteur = null, maintenant = () => new Date() }
     // Les exercices d'un module pour un élève : état, et verrou (dans l'ordre : un exercice ouvre le suivant).
     parcoursZone(discordId, zone) {
       let ouvert = api.moduleOuvert(discordId, zone);
+      const acquis = api.estAcquis(discordId, zone);
       return api.zone(zone).map((e) => {
         const st = api.etat(discordId, e.code);
+        if (acquis) st.valide = true;
         const x = { ...e, ...st, ouvert };
         if (!st.valide) ouvert = false;
         return x;
@@ -140,6 +143,17 @@ function creerExercices({ db, correcteur = null, maintenant = () => new Date() }
       if (zone === 'overmaxx' || zone === 'lancement') return Boolean(m.lazy_fini_le);
       if (zone === 'coaching') return Boolean(m.lancement_fini_le);
       return false;
+    },
+    // Modules donnés par le coach (l'élève est passé à une étape plus loin) : comptés comme faits, sans rien redemander.
+    estAcquis(discordId, zone) { return String((q.membre.get(discordId) || {}).acquis || '').split(',').includes(zone); },
+    acquerir(discordId, zones = []) {
+      const m = api.demarrer(discordId);
+      const deja = String(m.acquis || '').split(',').filter(Boolean);
+      const nouveaux = zones.filter((z) => ZONES_EX.includes(z) && !m[`${z}_fini_le`]);
+      if (!nouveaux.length) return [];
+      for (const z of nouveaux) db.prepare(`UPDATE formation_membres SET ${z}_fini_le = ? WHERE discord_id = ?`).run(iso(), discordId);
+      db.prepare('UPDATE formation_membres SET acquis = ? WHERE discord_id = ?').run([...new Set([...deja, ...nouveaux])].join(','), discordId);
+      return nouveaux;
     },
     // Le premier passage sur la formation lance le délai du Lazy Mode.
     demarrer(discordId) { q.demarrer.run(discordId, iso()); return q.membre.get(discordId); },
@@ -161,11 +175,12 @@ function creerExercices({ db, correcteur = null, maintenant = () => new Date() }
       const m = q.membre.get(discordId) || {};
       return Object.entries(MODULES).map(([code, d]) => {
         const ex = code === 'coaching' ? [] : api.zone(code);
-        const faits = ex.filter((e) => api.etat(discordId, e.code).valide).length;
-        const x = { code, ...d, ouvert: api.moduleOuvert(discordId, code), total: ex.length, faits, finiLe: m[`${code}_fini_le`] || null };
+        const acquis = code !== 'coaching' && api.estAcquis(discordId, code);
+        const faits = acquis ? ex.length : ex.filter((e) => api.etat(discordId, e.code).valide).length;
+        const x = { code, ...d, acquis, ouvert: api.moduleOuvert(discordId, code), total: ex.length, faits, finiLe: m[`${code}_fini_le`] || null };
         if (code === 'lazy' && m.debut_le) {
           x.echeance = new Date(Date.parse(m.debut_le) + DELAI_LAZY_JOURS * JOUR).toISOString();
-          if (x.finiLe) { x.duree = Date.parse(x.finiLe) - Date.parse(m.debut_le); x.rapide = x.duree < RAPIDE_JOURS * JOUR; }
+          if (x.finiLe && !acquis) { x.duree = Date.parse(x.finiLe) - Date.parse(m.debut_le); x.rapide = x.duree < RAPIDE_JOURS * JOUR; }
         }
         return x;
       });

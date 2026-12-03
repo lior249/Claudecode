@@ -189,6 +189,28 @@ test('formation : modules, envoi, correction par l’IA, ordre, 3 essais par jou
   } finally { await m.fermer(); }
 });
 
+test('formation : passé à une étape plus loin par le coach, les modules sont comptés comme faits', async () => {
+  const m = await monter({ correcteur: fausseIA([]) });
+  try {
+    const E3 = '700000000000000033'; const E4 = '700000000000000034';
+    m.parcours.assurer(E3, { pseudo: 'trois' }); m.parcours.changerEtape(E3, 3);
+    m.parcours.assurer(E4, { pseudo: 'quatre' }); m.parcours.changerEtape(E4, 4);
+    m.exercices.definir('lazy-t1-1', { prompt: 'P' });
+    // Étape 3 : Lazy Mode fait (validé par le coach), Lance-toi ouvert, Coaching fermé.
+    const p3 = await (await m.get('/formation', { cookie: cookieSession(E3, 'trois') })).text();
+    assert.match(p3, /Validé par ton coach/);
+    assert.strictEqual((p3.match(/data-verrou aria/g) || []).length, 1);
+    assert.match(await (await m.get('/formation/lazy', { cookie: cookieSession(E3, 'trois') })).text(), /Module validé par ton coach[\s\S]*Terminé/);
+    assert.match((await corriger(m, cookieSession(E3, 'trois'), 'lazy-t1-1', [(await envoyer(m, cookieSession(E3, 'trois'))).nom])).erreur, /terminé/);
+    // Étape 4 : Lazy Mode et Lance-toi faits, tout est ouvert ; OVERMAXX Mode reste à faire.
+    const p4 = await (await m.get('/formation', { cookie: cookieSession(E4, 'quatre') })).text();
+    assert.doesNotMatch(p4, /data-verrou aria/);
+    assert.strictEqual((p4.match(/Validé par ton coach/g) || []).length, 2);
+    assert.strictEqual(m.exercices.moduleOuvert(E4, 'coaching'), true);
+    assert.strictEqual(m.exercices.zoneFinie(E4, 'overmaxx'), false);
+  } finally { await m.fermer(); }
+});
+
 test('formation : sans clé Gemini, la correction est éteinte', async () => {
   const m = await monter({ correcteur: null });
   try {

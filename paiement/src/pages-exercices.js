@@ -116,6 +116,7 @@ function pastille(m, coach) {
   if (coach) return m.code === 'coaching' ? `${I.liste}Calendrier` : `${I.reglages}${m.prets} / ${m.total} prêts`;
   if (!m.ouvert) return `${I.cadenas}Verrouillé`;
   if (m.code === 'coaching') return `${I.ok}Disponible`;
+  if (m.finiLe && m.acquis) return `${I.ok}Validé par ton coach`;
   if (m.finiLe) return m.duree ? `${I.ok}Fini en ${duree(m.duree)}` : `${I.ok}Terminé`;
   if (m.code === 'lazy') return m.echeance ? `${I.chrono}<span data-cible="${echapper(m.echeance)}">5j 00h 00m 00s</span>` : `${I.chrono}5 jours pour finir`;
   return m.total ? `${I.liste}${m.faits} / ${m.total}` : `${I.liste}Bientôt`;
@@ -177,7 +178,7 @@ function pageModule(config, { espace, module: mo, tests = [], coach = false, mes
   return page(mo.titre, `${STYLE}<a class="retour" href="/formation"><span aria-hidden="true">‹</span> Formation</a>
   <div class="fm-entete" style="margin-top:12px">${carte(mo, { coach, lien: false })}</div>
   ${message(m)}
-  ${!coach && mo.finiLe ? `<div class="carte" style="margin:0 0 14px"><p style="margin:0"><b>Module terminé${mo.duree ? ` en ${duree(mo.duree)}` : ''}.</b> ${mo.rapide ? 'Moins de 3 jours : tu gagnes le trophée rapide ! ' : ''}Il ne se modifie plus ; tes notes restent.</p></div>` : ''}
+  ${!coach && mo.acquis ? '<div class="carte" style="margin:0 0 14px"><p style="margin:0"><b>Module validé par ton coach.</b> Tu es déjà plus loin dans ton parcours : rien à refaire ici.</p></div>' : ''}${!coach && mo.finiLe && !mo.acquis ? `<div class="carte" style="margin:0 0 14px"><p style="margin:0"><b>Module terminé${mo.duree ? ` en ${duree(mo.duree)}` : ''}.</b> ${mo.rapide ? 'Moins de 3 jours : tu gagnes le trophée rapide ! ' : ''}Il ne se modifie plus ; tes notes restent.</p></div>` : ''}
   ${blocs || '<div class="carte"><p class="doux" style="margin:0">Les exercices de ce module arrivent bientôt.</p></div>'}`, espace, 'formation', null, SCRIPT_CHRONO);
 }
 

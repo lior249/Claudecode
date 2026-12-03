@@ -1714,10 +1714,19 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
   });
   const testsCoach = (zone) => exercices.tests(zone).map((t) => ({ ...t, exercices: exercices.zone(zone).filter((e) => e.groupe === t.code) }));
   // Le coach ou un élève de l'accompagnement.
+  // L'étape du parcours fixée par le coach compte : à partir de l'étape 2, le Lazy Mode est fait ; à partir de l'étape 4 (Suivi), Lance-toi aussi.
+  // OVERMAXX Mode reste facultatif. Rien n'est redemandé.
+  function synchroniserEtape(p) {
+    if (!p) return;
+    const zones = [...(p.etape >= 2 ? ['lazy'] : []), ...(p.etape >= 4 ? ['lancement'] : [])];
+    if (zones.length) exercices.acquerir(p.discord_id, zones);
+  }
   function visiteurFormation(req, res, retour) {
     const session = lireSession(req, config.secretApp);
     if (session && estLeCoach(session)) return { coach: true, session, espace: espaceDe(session) };
-    return membreParcours(req, res, retour);
+    const x = membreParcours(req, res, retour);
+    if (x) synchroniserEtape(x.p);
+    return x;
   }
   app.get('/formation', (req, res) => {
     const x = visiteurFormation(req, res, '/formation');
@@ -1809,6 +1818,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
   app.post('/api/exercices/:code/corriger', json, (req, res) => {
     const m = membreApi(req);
     if (m.erreur) return res.status(m.statut).json({ erreur: m.erreur });
+    synchroniserEtape(m.p);
     const r = exercices.soumettre(m.session.id, req.params.code, (req.body || {}).fichiers);
     if (r.erreur) return res.status(400).json(r);
     setImmediate(() => corrigerPuisPrevenir(r.correction.id));
