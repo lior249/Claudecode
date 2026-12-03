@@ -159,7 +159,7 @@ function pageExercicesCoach(config, { espace, exercices = [], actif, modele, der
   <div class="titre-page"><div><p class="etiquette">Gestion</p><h1>Exercices corrigés par l'IA</h1></div>
     ${actif ? `<span class="etat" data-etat="valide">Gemini actif · ${echapper(modele || '')}</span>` : '<span class="etat" data-etat="corriger">Clé Gemini absente</span>'}</div>
   ${message(m)}
-  ${actif ? '' : '<div class="carte"><p style="margin:0">La correction est éteinte : ajoute <b>GEMINI_API_KEY</b> dans le fichier <b>.env</b> du serveur, puis relance le déploiement. Les élèves voient « bientôt disponible » en attendant.</p></div>'}
+  ${actif ? '' : '<div class="carte"><p style="margin:0">La correction est éteinte : ajoute <b>GEMINI_API_KEY</b> dans le fichier <b>overmaxx.env</b> du serveur, puis relance le déploiement. Les élèves voient « bientôt disponible » en attendant.</p></div>'}
   ${zones.map(([z, t]) => { const l = exercices.filter((e) => e.zone === z); return l.length ? `<h2 style="font-size:17px;margin:20px 0 10px">${t}</h2><div style="display:grid;gap:10px">${l.map(fiche).join('')}</div>` : ''; }).join('')}
   <h2 style="font-size:17px;margin:24px 0 10px">Dernières corrections</h2>
   <div style="display:grid;gap:8px">${dernieres.map(copie).join('') || '<p class="doux">Aucune correction pour l\'instant.</p>'}</div>`, espace, 'gestion');
