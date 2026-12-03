@@ -52,7 +52,12 @@ const STYLE = `<style>
   .fm-cadenas svg { width:22px; height:22px; fill:none; stroke:#fff; stroke-width:2; stroke-linecap:round; }
   .fm-entete { margin:0 0 16px; }
   .fm-entete .fm-carte { min-height:150px; }
-  .fx-test { margin:0 0 14px; }
+  .fx-test { margin:0 0 14px; position:relative; overflow:hidden; }
+  .fx-test[data-fini] > *:not(.fx-tampon) { opacity:.42; filter:grayscale(.6); }
+  .fx-tampon { position:absolute; right:14px; top:50%; transform:translateY(-50%) rotate(-12deg); padding:6px 16px; border:3px solid #3ddc84; border-radius:10px;
+    color:#3ddc84; font-weight:900; font-size:22px; letter-spacing:.12em; text-transform:uppercase; background:rgba(0,0,0,.35); pointer-events:none;
+    box-shadow:0 0 0 2px rgba(61,220,132,.18) inset; mask-image:radial-gradient(circle at 30% 40%, #000 60%, rgba(0,0,0,.75) 75%, #000 90%); }
+  .fx-separation { margin:22px 0 10px; font-size:13px; color:var(--doux); text-transform:uppercase; letter-spacing:.1em; }
   .fx-test h2 { margin:0; font-size:17px; }
   .fx-test .desc { margin:6px 0 0; color:var(--doux); font-size:13.5px; line-height:1.5; }
   .fx-grille { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:12px; }
@@ -153,9 +158,13 @@ function pageModule(config, { espace, module: mo, tests = [], coach = false, mes
     return `<a class="fx-tuile" data-etat="${etat}" href="/formation/exercice/${encodeURIComponent(e.code)}"${etat === 'verrou' ? ' aria-disabled="true" tabindex="-1"' : ''}>
       <span class="rond">${e.valide ? I.ok : !e.ouvert ? I.cadenas : i + 1}</span><b>${echapper(e.titre)}</b><small>${sous}</small></a>`;
   };
-  const blocs = tests.map((t) => {
+  // Élève : les tests finis descendent en bas, avec un tampon « Terminé » ; ceux qui restent sont en haut.
+  const fini = (t) => !coach && t.exercices.length > 0 && t.exercices.every((e) => e.valide);
+  const ordonnes = coach ? tests : [...tests.filter((t) => !fini(t)), ...tests.filter(fini)];
+  const premierFini = ordonnes.findIndex(fini);
+  const blocs = ordonnes.map((t, k) => {
     const faits = t.exercices.filter((e) => (coach ? e.prompt : e.valide)).length;
-    return `<div class="carte fx-test" id="test-${echapper(t.code)}"><div class="envoi-tete"><h2>${echapper(t.titre)}</h2><span class="doux petit">${faits} / ${t.exercices.length}</span></div>
+    return `${k === premierFini && k > 0 ? '<p class="fx-separation">Terminés</p>' : ''}<div class="carte fx-test" id="test-${echapper(t.code)}"${fini(t) ? ' data-fini' : ''}>${fini(t) ? '<span class="fx-tampon">Terminé</span>' : ''}<div class="envoi-tete"><h2>${echapper(t.titre)}</h2><span class="doux petit">${faits} / ${t.exercices.length}</span></div>
       ${t.description ? `<p class="desc">${echapper(t.description)}</p>` : ''}
       ${coach ? `<details><summary class="fx-lecon" style="cursor:pointer">${I.reglages}Réglages du test${t.lecon ? '' : ' · leçon à ajouter'}</summary>
         <form method="post" action="/admin/exercices/test/${encodeURIComponent(t.code)}" style="display:grid;gap:10px;margin-top:10px">

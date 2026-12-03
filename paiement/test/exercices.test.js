@@ -128,18 +128,28 @@ test('formation : modules, envoi, correction par l’IA, ordre, 3 essais par jou
     assert.match((await corriger(m, membre, 'lazy-t1-1', [(await envoyer(m, membre)).nom])).erreur, /3 corrections du jour/);
     assert.strictEqual(x.parcoursZone(E1, 'lazy')[1].ouvert, true);
 
+    // Test 1 fini : il descend en bas, avec le tampon « Terminé ».
+    const avant = ia.corriger; ia.corriger = async () => ({ texte: 'NOTE : 8/10' });
+    await corriger(m, membre, 'lazy-t1-2', [(await envoyer(m, membre)).nom]);
+    await attendre();
+    maintenant = new Date('2026-12-04T10:00:00Z');
+    await corriger(m, membre, 'lazy-t1-3', [(await envoyer(m, membre)).nom]);
+    await attendre();
+    const module1 = await (await m.get('/formation/lazy', { cookie: membre })).text();
+    assert.match(module1, /Test 2 · Commentaire[\s\S]*Test 6[\s\S]*Terminés[\s\S]*fx-tampon">Terminé[\s\S]*Test 1 · Repost/);
+    maintenant = new Date('2026-12-03T10:00:00Z'); ia.corriger = avant;
     // Une erreur de l'IA ne compte pas dans les essais.
     ia.corriger = async () => { throw new Error('quota'); };
-    r = await corriger(m, membre, 'lazy-t1-2', [(await envoyer(m, membre)).nom]);
+    r = await corriger(m, membre, 'lazy-t2-1', [(await envoyer(m, membre)).nom]);
     await attendre();
     assert.strictEqual(x.correction(r.id).statut, 'erreur');
-    assert.strictEqual(x.etat(E1, 'lazy-t1-2').restants, 3);
+    assert.strictEqual(x.etat(E1, 'lazy-t2-1').restants, 3);
 
     // Le reste du Lazy Mode, en 2 jours : 8/10 partout sauf une note à 6 → niveau L1, trophée rapide.
     maintenant = new Date('2026-12-05T10:00:00Z');
     let k = 0;
-    ia.corriger = async () => ({ texte: `NOTE : ${k++ === 5 ? 6 : 8}/10` });
-    for (const code of LAZY.slice(1)) { await corriger(m, membre, code, [(await envoyer(m, membre)).nom]); await attendre(); }
+    ia.corriger = async () => ({ texte: `NOTE : ${k++ === 3 ? 6 : 8}/10` });
+    for (const code of LAZY.slice(3)) { await corriger(m, membre, code, [(await envoyer(m, membre)).nom]); await attendre(); }
     assert.strictEqual(x.zoneFinie(E1, 'lazy'), true);
     assert.strictEqual(x.niveau(E1), 'L1');
     const lazy = x.modules(E1).find((mo) => mo.code === 'lazy');
