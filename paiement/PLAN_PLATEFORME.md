@@ -103,3 +103,41 @@ GOAT (1 000 $ sur 28 jours), inchangé
 - Les **vidéos des leçons**, ou leurs liens Whop, pour chaque zone.
 - Les **images des 3 badges OVM**.
 - Le **prix de la prolongation** Elite.
+
+---
+
+## 8. Décisions prises le 3 décembre 2026
+
+- **La correction** : c'est le site qui fait noter les exercices par Gemini, avec une clé d'API. Il faut garder le coût bas (voir les réglages d'économie ci-dessous).
+- **Les étapes deviennent** :
+  1. **Tests** (Lazy Mode) ;
+  2. **Positionnement** : Lance-toi mon ami (compte créé et chauffé, prouvé par des captures), **puis** le coaching d'entrée ;
+  3. **Évolution** (le Suivi) ;
+  4. **GOAT** : l'accompagnement est fini, l'élève est libre. Il n'apparaît plus dans le Kanban, et ses créneaux de coaching sont libérés (c'est voulu).
+- **Le coaching d'entrée** ne se réserve qu'après le Lazy Mode **et** Lance-toi.
+- **OVERMAXX Mode** reste facultatif.
+- **Les notes** sont **sur 10** :
+  - un test est validé à partir de **6/10** ;
+  - **6/10 ou plus à tous les tests = profil L1** ;
+  - **8/10 ou plus à tous les tests = profil L2** ;
+  - au-dessus de 7, le correcteur est **sévère sur les détails** : c'est là que se joue le niveau.
+- **Les résultats de vidéos et les updates** sont **validés tout seuls au bout d'1 heure** si tu ne les as pas validés avant.
+- **Nouvelle page coach « Validés récemment »** : une carte par post. À gauche, le texte :
+  - le nom de l'élève ;
+  - la date du post ;
+  - la période ;
+  - le nombre d'heures mises avant l'update ;
+  - les vues ;
+  - les abonnés ;
+  - le lien de la vidéo.
+
+  À droite, la capture, bien cadrée.
+
+## 9. Garder le coût de Gemini bas
+
+- Le modèle **Flash** (ou **Flash-Lite**), jamais Pro.
+- Les vidéos analysées en **résolution réduite**.
+- Une **durée maximale de 90 secondes** par vidéo envoyée.
+- **5 corrections par exercice et par jour** au maximum, par élève.
+- Une **limite de dépense mensuelle** réglée dans le compte Google.
+- On commence par l'**offre gratuite** de Gemini, avec ses limites. Attention : sur l'offre gratuite, Google peut utiliser les vidéos envoyées pour améliorer ses produits.
