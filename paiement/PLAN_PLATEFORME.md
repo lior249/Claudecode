@@ -141,3 +141,22 @@ GOAT (1 000 $ sur 28 jours), inchangé
 - **5 corrections par exercice et par jour** au maximum, par élève.
 - Une **limite de dépense mensuelle** réglée dans le compte Google.
 - On commence par l'**offre gratuite** de Gemini, avec ses limites. Attention : sur l'offre gratuite, Google peut utiliser les vidéos envoyées pour améliorer ses produits.
+
+## 10. Précisions du 3 décembre 2026 (suite)
+
+- **Lance-toi mon ami** (étape Positionnement), dans cet ordre :
+  1. les leçons : création et paramétrage du compte, les plans de lancement, **Lancement 1** (pour le contenu L1, repost amélioré), **Lancement 2** (pour le contenu L2, commentaire), les problèmes ;
+  2. **une fois les vidéos Lancement 1 et Lancement 2 regardées**, l'élève peut **réserver son coaching d'entrée** ;
+  3. le choix du type de contenu, du pays et de la niche ;
+  4. la création du compte, puis sa chauffe (captures corrigées par l'IA) ;
+  5. le partage du compte.
+- **Le niveau et le type de compte** :
+  - le **niveau** (L1 ou L2) vient des notes du Lazy Mode ;
+  - le **type de compte** est soit L1 (repost amélioré), soit L2 (commentaire) ;
+  - un élève de niveau L2 peut choisir un compte L1 ;
+  - un élève de niveau L1 ne peut **pas** choisir un compte L2.
+- **Les vidéos déclarées** (les posts) ne sont jamais à valider : elles comptent dès leur déclaration.
+- **Les résultats et les updates** sont **validés tout seuls 30 minutes après leur envoi** si tu ne les as pas vus. Tu peux ensuite les revoir dans « Validés récemment » et **contester** une validation (demande de correction à l'élève).
+- **Gemini** : **3 corrections par exercice, par élève et par jour** au maximum.
+- **Plus tard** : ouvrir la plateforme à la Community payante (sans l'accompagnement), avec moins de parties ; et revoir les prix des pages de vente.
+- **Budget de la correction par l'IA** : 15 à 20 $ par mois pour 25 nouveaux élèves par mois.
