@@ -33,18 +33,8 @@ On ne dit jamais au prospect qu'il est « éligible » : il est simplement envoy
 - Le bouton ouvre le formulaire.
 
 ### Étape 2 · Le formulaire de qualification (une question par écran, façon Tally)
-1. Prénom et nom.
-2. E-mail.
-3. Numéro WhatsApp.
-4. Âge : une roue à faire défiler, comme le choix d'une date sur iPhone.
-5. As-tu un ordinateur qui fait tourner CapCut sans ramer ? (Oui / Non / Je ne sais pas)
-6. As-tu un téléphone en plus de ton téléphone principal ? (Oui / Non, mais je peux en acheter un / Non)
-7. Combien peux-tu investir en matériel pour te lancer ? (Moins de 50 € / 50 à 100 € / Plus de 100 €)
-8. As-tu déjà essayé de monétiser un compte TikTok ? (Jamais / Oui, sans résultat / Oui, avec quelques revenus)
-9. Combien de comptes as-tu déjà lancés ? (Aucun / 1 ou 2 / 3 ou plus)
-10. Quel logiciel de montage utilises-tu ? (Aucun / CapCut / DaVinci Resolve ou Premiere Pro)
-11. Questions sur la vidéo, pour vérifier qu'il l'a regardée et comprise **(tu me les donnes)**.
-12. Quels sont tes objectifs ? Combien veux-tu gagner, pourquoi cette somme, et pourquoi nous ? (texte)
+
+Les 20 questions, les réponses favorables et le tri sont dans `FORMULAIRE_QUALIFICATION.md`.
 
 À l'envoi : le site trie, puis envoie sur la page Accompagnement ou Community, ou affiche le message de refus.
 
@@ -91,6 +81,6 @@ On ne dit jamais au prospect qu'il est « éligible » : il est simplement envoy
 ## 6. À me donner
 
 - Les 3 vidéos Wistia (entrée, Accompagnement, Community) et la seconde où le bouton apparaît pour chacune.
-- Les questions de vérification sur la vidéo d'entrée, avec leurs bonnes réponses.
+- La transcription de la vidéo d'entrée : j'en tire la question de vérification.
 - Le lien du tutoriel YouTube et le code de validation.
 - Le texte du message de refus et le texte de la page « Ta place est presque réservée ».
