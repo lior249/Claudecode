@@ -4,23 +4,25 @@ Brouillon du 4 décembre 2026, d'après ton plan. Rien n'est codé : relis, corr
 
 ## 1. L'élève idéal de l'accompagnement
 
+Les critères détaillés et les 20 questions sont dans `FORMULAIRE_QUALIFICATION.md`.
+
 | Critère | Ce qu'on attend | S'il ne l'a pas |
 |---|---|---|
-| Âge | 18 à 30 ans | moins de 18 ans : on ne peut pas l'aider ; plus de 30 ans : Community |
-| Ordinateur | un PC qui fait tourner CapCut sans ramer | Community |
-| Téléphone | un téléphone, et un 2e téléphone dédié (sans carte SIM) ou de quoi l'acheter | Community |
-| Budget matériel | au moins 50 € (idéalement 100 €) pour se lancer | Community |
-| Budget formation | au moins 30 € | on ne peut pas l'aider |
-| Expérience TikTok | a déjà essayé la monétisation et lancé des comptes | Community |
-| Montage | sait au moins utiliser CapCut (DaVinci Resolve ou Premiere Pro : encore mieux) | Community |
+| Budget | prêt à investir 500 à 800 € (l'accompagnement à 500 €, plus environ 100 € de matériel) | Community ; moins de 30 € : refus poli |
+| Âge | 18 à 30 ans (jamais affiché sur le site) | plus de 30 ans : Community ; moins de 18 ans : refus poli |
+| Montage | un PC assez puissant, ou un téléphone assez puissant (iPhone XR ou plus récent) ; a déjà fait du montage | Community |
+| Temps | au moins 2 heures par jour | Community |
+| Disponibilité | au moins un créneau entre 14 h et 23 h GMT (les heures de coaching) | Community |
+| Expérience TikTok | déjà des comptes lancés : un plus, pas obligatoire | — |
 | Attitude | coachable, pas évasif, pas borné | jugé par toi (texte, vocal, appel) |
+| Paiement | par carte (expliqué dans la vidéo de la page du test) | n'élimine personne |
 
 ## 2. Les 3 profils, et où on les envoie
 
 On ne dit jamais au prospect qu'il est « éligible » : il est simplement envoyé sur la bonne page.
 
 1. **On ne peut pas l'aider** (moins de 18 ans, ou pas 30 € à investir) : un message poli, sans offre.
-2. **Community** (il a le budget mais pas le profil, ou pas 50 € de matériel) : la page Community.
+2. **Community** (il n'a pas le profil ou pas le budget de l'accompagnement) : la page Community.
 3. **Accompagnement** (il a tout) : la page Accompagnement. S'il refuse, on lui propose la Community.
 
 ## 3. Le parcours, étape par étape
