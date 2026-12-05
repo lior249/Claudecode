@@ -2,7 +2,7 @@
 
 // Pages Elite (candidature), Coaching privé (réservation) et Admin (calendrier).
 const { ICONE, echapper, gabarit, gabaritEspace, formatDate, formatPrix, blocSupport, blocVideo, fenetreTutoBob, STYLE_PAY, blocMoyens } = require('./pages');
-const { FORMULAIRES } = require('./formulaires');
+const { FORMULAIRES, alertesCandidature } = require('./formulaires');
 const { pageFormulaire } = require('./pages-formulaire');
 
 const STYLE_GRILLE = `<style>
@@ -451,9 +451,7 @@ const valeurDe = (c, id) => ((c.reponses || []).find((r) => r.id === id) || {}).
 function infosCandidat(c) {
   const wa = c.whatsapp || valeurDe(c, 'whatsapp');
   const lien = c.realisation_lien || (/^https?:/.test(valeurDe(c, 'realisation')) ? valeurDe(c, 'realisation') : '');
-  const alertes = [];
-  if (c.profil === 'debutant') alertes.push('Pur débutant (éliminatoire)');
-  if (valeurDe(c, 'montage') === 'Non') alertes.push('Pas à l\'aise avec le montage');
+  const alertes = alertesCandidature(c);
   const lignes = [
     wa ? `<div><dt>WhatsApp</dt><dd><a href="https://wa.me/${echapper(wa.replace(/\D/g, ''))}" target="_blank" rel="noopener">${echapper(wa)}</a></dd></div>` : '',
     c.appel_debut ? `<div><dt>Appel réservé</dt><dd><b>${echapper(new Date(c.appel_debut).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }))} (GMT)</b></dd></div>` : '',

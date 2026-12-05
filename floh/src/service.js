@@ -46,7 +46,7 @@ function ouvrirBase(fichier) {
   if (!colonnes.includes('win_id')) db.exec('ALTER TABLE resultats ADD COLUMN win_id TEXT');
   if (!colonnes.includes('win_salon')) db.exec('ALTER TABLE resultats ADD COLUMN win_salon TEXT');
   if (!colonnes.includes('annonce')) db.exec('ALTER TABLE resultats ADD COLUMN annonce INTEGER NOT NULL DEFAULT 0');
-  // Deux types : « standard » (une vidéo) et « mensuel » (le revenu total d'un mois, posté entre le 28 et le 5).
+  // Trois types : « standard » (une vidéo), « mensuel » (le récap d'un mois, posté entre le 28 et le 5) et « monetisation ».
   if (!colonnes.includes('type')) db.exec("ALTER TABLE resultats ADD COLUMN type TEXT NOT NULL DEFAULT 'standard'");
   if (!colonnes.includes('mois')) db.exec('ALTER TABLE resultats ADD COLUMN mois TEXT');
   const colMembres = db.prepare('PRAGMA table_info(membres)').all().map((c) => c.name);
@@ -97,26 +97,34 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
   }
 
   // Le membre remplit (ou modifie) son résultat. Possible jusqu'à ta décision.
-  //  type 'standard' : les 3 chiffres d'une vidéo ; type 'mensuel' : le revenu total du mois (dollars seulement),
-  //  seulement entre le 28 et le 5 (le mois est celui qui se termine).
+  //  type 'standard' : les 3 chiffres d'une vidéo ; type 'mensuel' : le récap du mois (vues et dollars au total),
+  //  seulement entre le 28 et le 5 (le mois est celui qui se termine) ; type 'monetisation' : la monétisation vient
+  //  d'être activée (aucun chiffre demandé, la capture du post sert de preuve).
   function completer(id, auteurId, champs, { type = 'standard' } = {}) {
     const r = resultat(id);
     if (!r || r.statut === 'supprime') return { erreur: "Ce résultat n'existe plus." };
     if (r.auteur_id !== String(auteurId)) return { erreur: 'Seul l\'auteur du résultat peut le compléter.' };
     if (r.statut === 'approuve' || r.statut === 'refuse') return { erreur: 'Ce résultat a déjà été vérifié : il ne se modifie plus.' };
     const mensuel = type === 'mensuel';
+    const monetisation = type === 'monetisation';
+    if (monetisation) {
+      const texte = String(champs.description ?? r.description ?? '').trim().slice(0, LIMITE_DESCRIPTION) || 'Monétisation activée ✅';
+      db.prepare("UPDATE resultats SET vues = 0, abonnes = 0, dollars = 0, description = ?, type = 'monetisation', mois = NULL, statut = 'complet', complete_le = ? WHERE id = ?")
+        .run(texte, maintenant(), r.id);
+      return { resultat: resultat(r.id) };
+    }
     // Le mois : déjà fixé (modification), sinon celui de la période du 28 au 5.
     const mois = mensuel ? (r.type === 'mensuel' && r.mois) || moisDuRevenu(maintenant(), fuseau) : null;
     if (mensuel && !mois) return { erreur: 'Le revenu total du mois se poste entre le 28 du mois et le 5 du mois suivant.' };
     const chiffres = {};
     for (const [c, nom] of [['vues', 'vues'], ['abonnes', 'abonnés'], ['dollars', 'dollars']]) {
-      if (mensuel && c !== 'dollars') { chiffres[c] = 0; continue; }
+      if (mensuel && c === 'abonnes') { chiffres[c] = 0; continue; }
       // Un champ laissé vide vaut 0.
       const n = String(champs[c] ?? '').trim() === '' ? 0 : lireNombre(champs[c]);
       if (n === null) return { erreur: `Le nombre de ${nom} est illisible. Écris un nombre, par exemple 12000, 12k ou 1,2M (0 si rien).` };
       chiffres[c] = n;
     }
-    if (mensuel && !chiffres.dollars) return { erreur: 'Indique ton revenu total du mois, en dollars.' };
+    if (mensuel && !chiffres.dollars && !chiffres.vues) return { erreur: 'Indique tes vues ou tes dollars générés au total sur le mois.' };
     if (chiffres.vues + chiffres.abonnes + chiffres.dollars === 0) return { erreur: 'Indique au moins un chiffre : tes vues, tes abonnés gagnés ou tes dollars.' };
     const description = champs.description === undefined ? r.description : String(champs.description).trim().slice(0, LIMITE_DESCRIPTION);
     if (!description) return { erreur: 'Ajoute une description de ton résultat.' };
@@ -126,6 +134,16 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
   }
 
   // Un post supprimé : s'il n'était pas encore validé, il ne compte plus. Validé, il reste dans le classement.
+  // L'auteur ne veut pas détailler son résultat : la réponse de Floh disparaît, pas de relance, rien n'est compté.
+  function decliner(id, auteurId) {
+    const r = resultat(id);
+    if (!r || r.statut === 'supprime' || r.statut === 'decline') return { erreur: "Ce résultat n'existe plus." };
+    if (r.auteur_id !== String(auteurId)) return { erreur: 'Seul l\'auteur du résultat peut faire ça.' };
+    if (r.statut !== 'incomplet') return { erreur: 'Ce résultat est déjà rempli.' };
+    db.prepare("UPDATE resultats SET statut = 'decline' WHERE id = ?").run(r.id);
+    return { resultat: resultat(r.id) };
+  }
+
   function supprimerMessage(messageId) {
     const r = parMessage(messageId);
     if (!r || ['approuve', 'refuse', 'supprime'].includes(r.statut)) return null;
@@ -246,7 +264,7 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
   const majNiveau = (id, niveau, pseudo) => db.prepare('UPDATE membres SET niveau = ?, pseudo = COALESCE(?, pseudo) WHERE id = ?').run(niveau, pseudo || null, String(id));
 
   return {
-    db, reglage, regler, resultat, parMessage, nouveauResultat, prerempli, completer, supprimerMessage,
+    db, reglage, regler, resultat, parMessage, nouveauResultat, prerempli, completer, decliner, supprimerMessage,
     aDecider, enAttente, decider, corriger, recalculer, recalculerTous, membresClasses, approuves, membre, reinitialiser, doitRappeler, doitAnnoncer, aRelancer, noterReponse, noterNotif, majNiveau, noterWin, salonsAAnnoncer, marquerAnnonces,
   };
 }

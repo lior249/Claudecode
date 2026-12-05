@@ -43,6 +43,9 @@ const rangClub = (code) => (code ? CLUBS.length - CLUBS.findIndex((c) => c.code 
 
 // Le chiffre mis en avant : celui qui dépasse le plus son palier. null si aucun palier n'est atteint.
 function grosWin(r) {
+  // Monétisation activée et récap du mois (au moins un chiffre) : toujours publiés.
+  if (r.type === 'monetisation') return 'monetisation';
+  if (r.type === 'mensuel') return (Number(r.dollars) || 0) > 0 ? 'dollars' : (Number(r.vues) || 0) > 0 ? 'vues' : null;
   let meilleur = null;
   for (const champ of Object.keys(PALIERS)) {
     const ratio = (Number(r[champ]) || 0) / PALIERS[champ];
@@ -113,6 +116,7 @@ function carteRecords(membres, maintenant = Date.now()) {
 
 // Ce qu'on met en avant dans un gros win. L'ordre : l'argent, puis les vues, puis les abonnés.
 function casDuWin(r) {
+  if (r.type === 'monetisation') return 'monetisation';
   if (r.type === 'mensuel') return 'mois';
   if ((Number(r.dollars) || 0) > 0) return 'argent';
   if ((Number(r.vues) || 0) > 0) return 'vues';
@@ -123,7 +127,12 @@ function casDuWin(r) {
 // Les abonnés s'ajoutent dès 500 ; les vues accompagnent toujours l'argent.
 function chiffresDuWin(r) {
   const cas = casDuWin(r);
-  if (cas === 'mois') return `**${enMots('dollars', Number(r.dollars) || 0)}**`;
+  if (cas === 'monetisation') return '';
+  // Récap du mois : les vues et les dollars au total ; un chiffre à 0 n'est pas mentionné.
+  if (cas === 'mois') {
+    const parties = [['dollars', r.dollars], ['vues', r.vues]].filter(([, n]) => (Number(n) || 0) > 0).map(([c, n]) => `**${enMots(c, Number(n))}**`);
+    return parties.join(' et ');
+  }
   const vues = Number(r.vues) || 0;
   const abos = Number(r.abonnes) || 0;
   const gras = (champ, n) => `**${enMots(champ, n)}**`;
@@ -136,11 +145,18 @@ function chiffresDuWin(r) {
 // 5 accroches par cas, tirées au hasard. {membre} et {chiffres} sont remplis par Floh.
 const ACCROCHES = {
   mois: [
-    '💰 {membre} a généré {chiffres} sur le mois de {mois} !',
-    '🤑 {chiffres} en un seul mois : bravo {membre} ({mois}) !',
-    '💸 Bilan de {mois} : {membre} encaisse {chiffres}.',
-    '🔥 Gros mois pour {membre} : {chiffres} générés en {mois}.',
-    '🏆 Énorme : {membre} termine {mois} avec {chiffres} !',
+    '📅 Récap de {mois} : {membre} termine le mois avec {chiffres} !',
+    '🔥 Gros mois pour {membre} : {chiffres} générés au total en {mois}.',
+    '💪 {membre} boucle {mois} avec {chiffres} au compteur.',
+    '🏆 Bilan de {mois} pour {membre} : {chiffres} sur le mois !',
+    '🚀 {mois} terminé pour {membre} : {chiffres} générés au total.',
+  ],
+  monetisation: [
+    '✅ {membre} vient d\'activer la monétisation ! Les premiers dollars arrivent.',
+    '💸 Ça y est : la monétisation de {membre} est activée !',
+    '🔓 Monétisation débloquée pour {membre} : place aux revenus.',
+    '🎉 Nouvelle étape franchie : {membre} a activé la monétisation !',
+    '🚀 {membre} est officiellement monétisé. Bravo !',
   ],
   argent: [
     '💰 {membre} vient de faire {chiffres} !',

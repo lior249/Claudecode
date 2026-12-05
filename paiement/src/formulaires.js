@@ -10,6 +10,7 @@
 //    email        adresse email
 //    nombre       un nombre                 (options : min, max)
 //    choix        une option parmi plusieurs (option : options = ['A', 'B', …])
+//    cases        cases à cocher, plusieurs possibles (options = [...]) ; réponse « PC, Téléphone », ou « Aucun »
 //    discord      pseudo Discord : vérifié sur le serveur (indispensable au formulaire 1)
 //    video        envoi d'une vidéo         (taille max : VIDEO_MAX_MO, 20 Mo par défaut)
 //
@@ -39,6 +40,30 @@ const FORMULAIRES = {
           { id: 'nom', type: 'texte', label: 'Nom', max: 60, obligatoire: true },
           { id: 'age', type: 'nombre', label: 'Âge', min: 10, max: 99, obligatoire: true },
           { id: 'whatsapp', type: 'tel', label: 'Numéro WhatsApp (avec l\'indicatif)', obligatoire: true, exemple: '+221 77 123 45 67' },
+        ],
+      },
+      // Le matériel : une vidéo (WISTIA_MATERIEL) et les questions sur le même écran. Pas de PC correct, pas de téléphone
+      // dédié ou pas de budget : éliminatoire (alerte rouge sur la fiche du candidat).
+      {
+        id: 'materiel', type: 'groupe', obligatoire: true, video: 'wistiaMateriel',
+        question: 'Le matériel pour te lancer',
+        aide: 'Regarde la vidéo, puis réponds aux questions.',
+        champs: [
+          { id: 'equipement', type: 'cases', label: 'Quel est ton matériel actuel ?', options: ['PC', 'Téléphone'] },
+          {
+            id: 'pc_recent', type: 'choix', label: 'Ton PC date-t-il de 2020 ou après, ou a-t-il au moins 16 Go de RAM ?', options: ['Oui', 'Non'],
+            obligatoire: true, si: { equipement: ['PC'] },
+          },
+          {
+            id: 'telephone_dedie', type: 'choix', options: ['Oui', 'Non'], obligatoire: true,
+            label: 'As-tu de quoi te procurer un téléphone dédié, ou en as-tu déjà un ? (comme expliqué dans la vidéo)',
+          },
+          {
+            id: 'budget', type: 'choix', options: ['Oui', 'Non'], obligatoire: true, label: 'As-tu de quoi investir ?',
+            aide: 'CapCut ≈ 7 $/mois et ElevenLabs ≈ 20 $/mois : prévois 30 €/mois de logiciels. Ajoute 20 €/mois si tu veux utiliser Claude '
+              + '(seulement si ton PC le permet). Et 50 à 70 € pour un téléphone dédié si tu n\'en as pas (un iPhone d\'occasion, pour le montage). '
+              + 'Tout doit être prêt avant de rejoindre l\'accompagnement.',
+          },
         ],
       },
       {
@@ -93,10 +118,14 @@ const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 const TEL = /^\+?[0-9][0-9 .-]{6,20}$/;
 const URL_OK = /^https?:\/\/[^\s<>"]+\.[^\s<>"]+$/i;
 
-// La question est-elle posée, vu les réponses déjà données ?
+// La question (ou le champ d'un groupe) est-elle posée, vu les réponses déjà données ?
+// Pour des cases à cocher (« PC, Téléphone »), il suffit qu'une des cases cochées soit dans la liste.
 function posee(q, brutes) {
   if (!q.si) return true;
-  return Object.entries(q.si).every(([id, valeurs]) => valeurs.includes(String((brutes && brutes[id]) || '').trim()));
+  return Object.entries(q.si).every(([id, valeurs]) => {
+    const v = String((brutes && brutes[id]) || '').trim();
+    return valeurs.includes(v) || v.split(', ').some((x) => valeurs.includes(x));
+  });
 }
 
 // Vérifie un champ. Renvoie { valeur } ou { erreur } ; valeur vide = pas de réponse.
@@ -113,6 +142,11 @@ function verifierChamp(q, brute) {
     if (!Number.isFinite(n) || (q.min !== undefined && n < q.min) || (q.max !== undefined && n > q.max)) return { erreur: 'Entre un nombre valide.' };
   }
   if (q.type === 'choix' && !(q.options || []).includes(v)) return { erreur: 'Choisis une des options.' };
+  if (q.type === 'cases') {
+    const cochees = v.split(',').map((x) => x.trim()).filter(Boolean);
+    if (cochees.some((x) => !(q.options || []).includes(x))) return { erreur: 'Coche une des options.' };
+    return { valeur: q.options.filter((o) => cochees.includes(o)).join(', ') };
+  }
   return { valeur: v.slice(0, 500) };
 }
 
@@ -125,7 +159,9 @@ function verifierReponses(nom, brutes, { sauter = [], avecFichier = false } = {}
     if (q.type === 'video' || sauter.includes(q.id) || !posee(q, brutes)) continue;
     if (q.type === 'groupe') {
       for (const c of q.champs) {
+        if (!posee(c, brutes)) continue;
         const r = verifierChamp(c, brutes && brutes[c.id]);
+        if (c.type === 'cases' && !r.erreur && !r.valeur) { reponses.push({ id: c.id, label: c.label, valeur: 'Aucun' }); continue; }
         if (r.erreur) return { champ: q.id, erreur: `${c.label} : ${r.erreur}` };
         if (!r.valeur) { if (c.obligatoire) return { champ: q.id, erreur: `${c.label} : ce champ est obligatoire.` }; continue; }
         reponses.push({ id: c.id, label: c.label, valeur: r.valeur });
@@ -144,4 +180,22 @@ function verifierReponses(nom, brutes, { sauter = [], avecFichier = false } = {}
   return { reponses };
 }
 
-module.exports = { FORMULAIRES, verifierReponses, posee, PROFILS, DEBUTANT, ESSAYE, MONETISE };
+// Les alertes de la fiche du candidat (et du message au coach). Les « éliminatoires » d'abord.
+function alertesCandidature(c) {
+  let reps = [];
+  try { reps = Array.isArray(c.reponses) ? c.reponses : JSON.parse(c.reponses || '[]'); } catch { reps = []; }
+  const v = (id) => ((reps.find((x) => x.id === id) || {}).valeur || '');
+  const alertes = [];
+  const equipement = v('equipement');
+  if (equipement) {
+    if (!equipement.split(', ').includes('PC')) alertes.push('Pas de PC (éliminatoire)');
+    else if (v('pc_recent') === 'Non') alertes.push('PC trop ancien ou moins de 16 Go de RAM (éliminatoire)');
+  }
+  if (v('telephone_dedie') === 'Non') alertes.push('Pas de téléphone dédié (éliminatoire)');
+  if (v('budget') === 'Non') alertes.push('Pas de budget (éliminatoire)');
+  if (c.profil === 'debutant') alertes.push('Pur débutant (éliminatoire)');
+  if (v('montage') === 'Non') alertes.push('Pas à l\'aise avec le montage');
+  return alertes;
+}
+
+module.exports = { FORMULAIRES, verifierReponses, posee, alertesCandidature, PROFILS, DEBUTANT, ESSAYE, MONETISE };

@@ -953,7 +953,7 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
     const v = (id) => (reps.find((x) => x.id === id) || {}).valeur || '';
     const nom = [v('prenom'), v('nom')].filter(Boolean).join(' ') || c.pseudo || 'Candidat';
     const quand = new Date(c.appel_debut).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
-    const alerte = c.profil === 'debutant' ? '\n⚠️ Pur débutant (éliminatoire).' : '';
+    const alerte = require('./formulaires').alertesCandidature(c).map((a) => `\n⚠️ ${a}.`).join('');
     await notifier.admin({
       content: `**Nouvelle candidature à l'accompagnement** : **${nom}**${c.discord_id ? ` (<@${c.discord_id}>)` : ''}\n`
         + `Appel : **${quand} (GMT)** · WhatsApp : ${c.whatsapp || v('whatsapp') || '?'}${alerte}\n`

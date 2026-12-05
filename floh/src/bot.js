@@ -63,15 +63,22 @@ function galerie(carte, images, url) {
   const [premiere, ...autres] = images.slice(0, 4);
   return [{ ...carte, url, image: premiere ? { url: premiere } : undefined }, ...autres.map((u) => ({ url, image: { url: u } }))];
 }
-const chiffres = (r) => (r.type === 'mensuel'
-  ? `📅 **Revenu total du mois** (${nomMois(r.mois)})\n💵 **Dollars** ${dollars(r.dollars)}`
-  : `👁️ **Vues** ${groupes(r.vues)}\n👥 **Abonnés** ${groupes(r.abonnes)}\n💵 **Dollars** ${dollars(r.dollars)}`);
-// Les deux types de résultat : « Revenu total du mois » n'est ouvert que du 28 au 5.
+// Récap du mois : seulement les chiffres qui ne sont pas à 0.
+const chiffres = (r) => {
+  if (r.type === 'monetisation') return '✅ **Monétisation activée**';
+  if (r.type === 'mensuel') {
+    return [`📅 **Récap du mois** (${nomMois(r.mois)})`, Number(r.vues) > 0 ? `👁️ **Vues au total** ${groupes(r.vues)}` : null,
+      Number(r.dollars) > 0 ? `💵 **Dollars au total** ${dollars(r.dollars)}` : null].filter(Boolean).join('\n');
+  }
+  return `👁️ **Vues** ${groupes(r.vues)}\n👥 **Abonnés** ${groupes(r.abonnes)}\n💵 **Dollars** ${dollars(r.dollars)}`;
+};
+// Les trois types de résultat : le récap du mois n'est ouvert que du 28 au 5.
 function choixType(r, maintenant = Date.now(), fuseau = 'Africa/Abidjan') {
   const mois = (r.type === 'mensuel' && r.mois) || moisDuRevenu(maintenant, fuseau);
   return rangee(
     bouton(`floh:remplir:${r.id}`, 'Résultat standard', ButtonStyle.Primary),
-    bouton(`floh:mensuel:${r.id}`, mois ? `Revenu total de ${nomMois(mois).split(' ')[0]}` : 'Revenu total du mois (du 28 au 5)', ButtonStyle.Success).setDisabled(!mois),
+    bouton(`floh:monet:${r.id}`, 'Monétisation activée', ButtonStyle.Success),
+    bouton(`floh:mensuel:${r.id}`, mois ? `Récap de ${nomMois(mois).split(' ')[0]}` : 'Récap du mois (du 28 au 5)', ButtonStyle.Success).setDisabled(!mois),
   );
 }
 
@@ -80,7 +87,7 @@ function reponseResultat(r) {
   if (r.statut === 'incomplet') {
     return {
       embeds: [{ color: 0xf0b232, description: `Ton résultat a l'air intéressant, <@${r.auteur_id}> ! 🔥\nDonne-nous plus de détails : le résultat d'une vidéo, ou ton **revenu total du mois** (du 28 au 5), qui compte pour le classement **Overmaxx 30**.${r.test ? '\n\n🧪 Salon de test : rien n\'est compté.' : ''}` }],
-      components: [rangee(bouton(`floh:completer:${r.id}`, 'Compléter mon résultat', ButtonStyle.Primary))],
+      components: [rangee(bouton(`floh:completer:${r.id}`, 'Compléter mon résultat', ButtonStyle.Primary), bouton(`floh:decliner:${r.id}`, 'Décliner'))],
     };
   }
   if (r.test) {
@@ -243,7 +250,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
     return {
       message_id: r.message_id, discord_id: r.auteur_id, pseudo: m?.displayName || r.pseudo, avatar: m?.displayAvatarURL({ extension: 'png', size: 128 }) || null,
       niveau: niveauDuMembre(m) || f.membre(r.auteur_id)?.niveau || 'gratuit', vues: r.vues, abonnes: r.abonnes, dollars: r.dollars, description: r.description,
-      type: r.type === 'mensuel' ? 'mensuel' : 'standard', mois: r.type === 'mensuel' ? r.mois : null,
+      type: ['mensuel', 'monetisation'].includes(r.type) ? r.type : 'standard', mois: r.type === 'mensuel' ? r.mois : null,
       lien: lienPost(config.guildId, r), poste_le: dateDuPost(r), valide_le: new Date(r.decide_le || r.cree_le).toISOString(),
     };
   }
@@ -655,11 +662,14 @@ function demarrerBot({ floh: f, config, journal = console }) {
     const desc = new TextInputBuilder().setCustomId('description').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(1500)
       .setPlaceholder('Ton mois en quelques lignes : ce qui a marché, ton ressenti… (jamais ta niche)');
     if (r.description) desc.setValue(r.description.slice(0, 1500));
-    const montant = new TextInputBuilder().setCustomId('dollars').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(20).setPlaceholder('ex. 1200');
+    const montant = new TextInputBuilder().setCustomId('dollars').setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(20).setPlaceholder('ex. 1200 (vide si rien)');
     if (r.type === 'mensuel' && r.dollars) montant.setValue(String(r.dollars));
-    return new ModalBuilder().setCustomId(`floh:fichem:${r.id}`).setTitle(`Revenu total de ${nomMois(mois)}`.slice(0, 45)).addLabelComponents(
+    const vues = new TextInputBuilder().setCustomId('vues').setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(20).setPlaceholder('ex. 2,5M ou 2500000 (vide si rien)');
+    if (r.type === 'mensuel' && r.vues) vues.setValue(String(r.vues));
+    return new ModalBuilder().setCustomId(`floh:fichem:${r.id}`).setTitle(`Récap de ${nomMois(mois)}`.slice(0, 45)).addLabelComponents(
       new LabelBuilder().setLabel('Raconte ton mois (sans ta niche)').setTextInputComponent(desc),
-      new LabelBuilder().setLabel('Revenu total du mois ($)').setDescription('Tout ce que tu as gagné ce mois-ci, avec la capture dans ton post').setTextInputComponent(montant),
+      new LabelBuilder().setLabel('Vues générées au total sur le mois').setTextInputComponent(vues),
+      new LabelBuilder().setLabel('Dollars générés au total sur le mois ($)').setDescription('Avec la capture dans ton post').setTextInputComponent(montant),
       new LabelBuilder().setLabel('Images en plus (facultatif)').setDescription(`Jusqu'à ${MAX_IMAGES_EN_PLUS} captures en plus de celle de ton post`)
         .setFileUploadComponent(new FileUploadBuilder().setCustomId('images').setRequired(false).setMinValues(0).setMaxValues(MAX_IMAGES_EN_PLUS)),
     );
@@ -669,17 +679,31 @@ function demarrerBot({ floh: f, config, journal = console }) {
     const [, action, id] = i.customId.split(':');
 
     // ----- Boutons des membres -----
-    if (['completer', 'remplir', 'mensuel', 'apercu'].includes(action)) {
+    // Décliner : seul l'auteur ; la réponse de Floh disparaît du salon, sans rien demander de plus.
+    if (action === 'decliner') {
+      const res = f.decliner(id, i.user.id);
+      if (res.erreur) return i.reply({ content: res.erreur, flags: EPHEMERE });
+      f.noterReponse(res.resultat.id, null);
+      await i.deferUpdate().catch(() => {});
+      return i.message.delete().catch(() => {});
+    }
+    if (['completer', 'remplir', 'mensuel', 'monet', 'apercu'].includes(action)) {
       const r = f.resultat(id);
       if (!r || r.statut === 'supprime') return i.reply({ content: "Ce résultat n'existe plus.", flags: EPHEMERE });
       if (r.auteur_id !== i.user.id) return i.reply({ content: "Seul l'auteur du résultat peut faire ça.", flags: EPHEMERE });
       if (r.statut === 'approuve' || r.statut === 'refuse') return i.reply({ content: 'Ce résultat a déjà été vérifié : il ne se modifie plus.', flags: EPHEMERE });
       // D'abord les conseils et l'exemple, puis la fenêtre à remplir.
       if (action === 'completer') {
-        return i.reply({ content: `${AIDE_RESULTAT}\n\n**Quel type de résultat ?**\n• **Résultat standard** : les chiffres d'une vidéo.\n• **Revenu total du mois** : tout ce que tu as gagné sur le mois (du 28 au 5 seulement). C'est lui qui compte pour le classement.`,
+        return i.reply({ content: `${AIDE_RESULTAT}\n\n**Quel type de résultat ?**\n• **Résultat standard** : les vues, l'argent et les abonnés d'une vidéo.\n• **Monétisation activée** : tu viens d'activer la monétisation (ta capture suffit, rien à remplir).\n• **Récap du mois** : tes vues et tes dollars au total sur le mois (du 28 au 5 seulement). C'est lui qui compte pour le classement.`,
           components: [choixType(r, Date.now(), config.fuseau)], flags: EPHEMERE });
       }
       if (action === 'remplir') return i.showModal(modaleResultat(r));
+      // Monétisation activée : rien à remplir, la capture du post est la preuve.
+      if (action === 'monet') {
+        const res = f.completer(r.id, i.user.id, {}, { type: 'monetisation' });
+        if (res.erreur) return i.reply({ content: res.erreur, flags: EPHEMERE });
+        return apresRemplissage(i, res.resultat, []);
+      }
       if (action === 'mensuel') {
         if (!moisDuRevenu(Date.now(), config.fuseau) && r.type !== 'mensuel') return i.reply({ content: 'Le revenu total du mois se poste entre le 28 du mois et le 5 du mois suivant.', flags: EPHEMERE });
         return i.showModal(modaleMensuel(r));
@@ -726,29 +750,33 @@ function demarrerBot({ floh: f, config, journal = console }) {
     }
   }
 
+  // Après le remplissage (fiche, récap ou monétisation) : confirmation, ❗ sur le post, carte chez le coach.
+  async function apresRemplissage(i, r, pieces) {
+    const texte = r.test ? '🧪 C\'est noté ! Appuie sur « Confirmer et voir l\'aperçu » sous ton post.' : "C'est noté ! ✅ Le coach vérifie ton résultat (❗ sur ton post), puis il entre dans le classement (✅).";
+    await i.update({ content: texte, components: [] });
+    await marquer(r);
+    if (r.test) {
+      const m = await message(r.salon_id, r.reponse_id);
+      if (m) await m.edit({ ...reponseResultat(r), ...(pieces.length ? { attachments: [], files: pieces } : {}) }).catch(() => {});
+      return;
+    }
+    // Résultat rempli : la réponse de Floh disparaît du salon (le ❗ suffit), la carte arrive chez le coach.
+    await (await message(r.salon_id, r.reponse_id))?.delete().catch(() => {});
+    f.noterReponse(r.id, null);
+    return signalerResultat(f.resultat(r.id), pieces);
+  }
+
   async function fiche(i) {
     const [, action, id] = i.customId.split(':');
     const v = (c) => i.fields.getTextInputValue(c);
     if (action === 'fiche' || action === 'fichem') {
       const res = action === 'fichem'
-        ? f.completer(id, i.user.id, { description: v('description'), dollars: v('dollars') }, { type: 'mensuel' })
+        ? f.completer(id, i.user.id, { description: v('description'), vues: v('vues'), dollars: v('dollars') }, { type: 'mensuel' })
         : f.completer(id, i.user.id, { description: v('description'), vues: v('vues'), abonnes: v('abonnes'), dollars: v('dollars') });
       if (res.erreur) return i.reply({ content: `${res.erreur}\nAppuie de nouveau sur « Compléter mon résultat » pour corriger.`, flags: EPHEMERE });
-      const r = res.resultat;
-      await i.update({ content: r.test ? '🧪 C\'est noté ! Appuie sur « Confirmer et voir l\'aperçu » sous ton post.' : "C'est noté ! ✅ Le coach vérifie ton résultat (❗ sur ton post), puis il entre dans le classement (✅).", components: [] });
       let fichiers = null;
       try { fichiers = i.fields.getUploadedFiles('images'); } catch { /* aucune image ajoutée */ }
-      const pieces = await telecharger(fichiers);
-      await marquer(r);
-      if (r.test) {
-        const m = await message(r.salon_id, r.reponse_id);
-        if (m) await m.edit({ ...reponseResultat(r), ...(pieces.length ? { attachments: [], files: pieces } : {}) }).catch(() => {});
-        return;
-      }
-      // Résultat rempli : la réponse de Floh disparaît du salon (le ❗ suffit), la carte arrive chez le coach.
-      await (await message(r.salon_id, r.reponse_id))?.delete().catch(() => {});
-      f.noterReponse(r.id, null);
-      return signalerResultat(f.resultat(r.id), pieces);
+      return apresRemplissage(i, res.resultat, await telecharger(fichiers));
     }
     if (action === 'demande') {
       if (!estAdmin(i.user.id)) return i.reply({ content: 'Réservé au coach.', flags: EPHEMERE });
@@ -785,4 +813,4 @@ function demarrerBot({ floh: f, config, journal = console }) {
   return client;
 }
 
-module.exports = { demarrerBot, commandes, reponseResultat, carteNotif, choixType };
+module.exports = { demarrerBot, commandes, reponseResultat, carteNotif, choixType, chiffres };

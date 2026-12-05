@@ -2,7 +2,7 @@
 
 // Formulaire maison « façon Tally » : une question par écran, grande typographie, réponse soulignée,
 // « OK » ou Entrée pour avancer, barre de progression, flèches ▲▼ pour revenir.
-const { echapper, gabarit } = require('./pages');
+const { echapper, gabarit, blocVideo } = require('./pages');
 
 const STYLE_FORMULAIRE = `<style>
   main { max-width:680px; padding-top:16px; }
@@ -38,9 +38,13 @@ const STYLE_FORMULAIRE = `<style>
   .tf-real .tf-fichier { min-height:110px; }
   .tf-test { margin:26px 0 0; padding:16px; border:1px solid #2a2a2a; border-radius:16px; background:#0b0b0b; max-width:520px; }
   .tf-test p { margin:0 0 12px; color:var(--doux); font-size:15px; } .tf-test p b { color:#fff; }
-  .tf-test .cadre { position:relative; padding-top:56.25%; border-radius:12px; overflow:hidden; background:#000; }
-  .tf-test iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
-  .tf-test a { color:#c8f23a; font-weight:700; }
+  .tf-yt { display:inline-flex; align-items:center; gap:10px; margin:0 0 4px; padding:11px 16px; border-radius:10px; background:#fff; color:#000 !important;
+    font:700 15px var(--police); text-decoration:none; }
+  .tf-yt svg { width:22px; height:16px; flex:none; }
+  .tf-video { max-width:560px; margin:0 0 22px; } .tf-video .video { margin:0; }
+  .tf-sous { margin:2px 0 10px; } .tf-sous-aide { color:var(--doux); font-size:14px; line-height:1.5; margin:-2px 0 12px; padding:12px 14px; border:1px solid #2a2a2a; border-radius:12px; background:#0d0d0d; }
+  .tf-mini { display:flex; flex-wrap:wrap; gap:8px; }
+  .tf-mini .tf-option { padding:9px 14px; font-size:16px; }
   .tf-garde { color:var(--gris); font-size:13px; margin:10px 0 0; }
   .tf-rejoindre { margin:-12px 0 22px; padding:12px 14px; border:1px solid #2a2a2a; border-radius:12px; background:#0d0d0d; max-width:460px; }
   .tf-rejoindre p { margin:0 0 10px; color:var(--doux); font-size:14px; }
@@ -71,24 +75,19 @@ const STYLE_FORMULAIRE = `<style>
 </style>`;
 
 // questions : liste filtrée (côté serveur) ; mode : 'candidature' | 'confirmation'.
-// Lien YouTube (watch, youtu.be, shorts) → adresse intégrable ; null si ce n'est pas YouTube.
-function embedYoutube(url) {
-  const m = String(url || '').match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/);
-  return m ? `https://www.youtube.com/embed/${m[1]}` : null;
-}
-
 // memoire : clé de sauvegarde des réponses sur l'appareil (il peut partir faire le test et revenir).
 // apres : page ouverte une fois tout envoyé (sinon l'écran de fin).
 function pageFormulaire(config, { titre, mode, questions, intro, fin, videoMaxMo, memoire = null, apres = null, test = null }) {
   const donnees = {
     mode, videoMaxMo, lienDiscord: config.lienDiscord || '', memoire, apres,
-    test: test ? { lien: test, embed: embedYoutube(test) } : null,
+    test: test ? { lien: test } : null,
     urlEnvoi: mode === 'candidature' ? '/api/candidature/formulaire' : '/api/candidature/confirmation',
     urlFichier: mode === 'candidature' ? '/api/candidature/realisation' : '/api/candidature/video',
     questions: questions.map((q) => ({
-      id: q.id, type: q.type, question: q.question, aide: q.aide || '', obligatoire: Boolean(q.obligatoire), options: q.options || [],
+      id: q.id, type: q.type, question: q.question, video: q.video ? blocVideo(config[q.video], q.question) : '', aide: q.aide || '', obligatoire: Boolean(q.obligatoire), options: q.options || [],
       images: q.images || [], lienImages: q.lienImages || 'Voir l\'aide en images', si: q.si || null,
-      champs: (q.champs || []).map((c) => ({ id: c.id, type: c.type, label: c.label, obligatoire: Boolean(c.obligatoire), exemple: c.exemple || '' })),
+      champs: (q.champs || []).map((c) => ({ id: c.id, type: c.type, label: c.label, obligatoire: Boolean(c.obligatoire), exemple: c.exemple || '',
+        options: c.options || [], aide: c.aide || '', si: c.si || null })),
     })),
   };
   const script = `
@@ -104,7 +103,7 @@ function pageFormulaire(config, { titre, mode, questions, intro, fin, videoMaxMo
     function oublier() { if (!D.memoire) return; try { localStorage.removeItem(D.memoire); } catch (e) {} }
     if (D.memoire) { try { var m = JSON.parse(localStorage.getItem(D.memoire) || 'null'); if (m && m.rep) { rep = m.rep; i = Math.min(Math.max(-1, m.i), Q.length - 1); } } catch (e) {} }
     // Une question n'est posée que si les réponses précédentes l'appellent (branches).
-    function posee(q) { if (!q.si) return true; return Object.keys(q.si).every(function (k) { return q.si[k].indexOf(String(rep[k] || '')) >= 0; }); }
+    function posee(q) { if (!q.si) return true; return Object.keys(q.si).every(function (k) { var v = String(rep[k] || ''); return q.si[k].indexOf(v) >= 0 || v.split(', ').some(function (x) { return q.si[k].indexOf(x) >= 0; }); }); }
     function apres(k) { for (var j = k + 1; j < Q.length; j++) if (posee(Q[j])) return j; return -1; }
     function avant(k) { for (var j = k - 1; j >= 0; j--) if (posee(Q[j])) return j; return -1; }
     function visibles() { return Q.filter(posee).length; }
@@ -143,6 +142,7 @@ function pageFormulaire(config, { titre, mode, questions, intro, fin, videoMaxMo
       var n = el('p', 'tf-num'); n.textContent = rang() + ' → '; e.appendChild(n);
       var h = el('h1', 'tf-q', q.question); if (q.obligatoire) { var s = el('span', 'etoile', ' *'); h.appendChild(s); } e.appendChild(h);
       if (q.aide) e.appendChild(el('p', 'tf-aide', q.aide));
+      if (q.video) { var vid = el('div', 'tf-video'); vid.innerHTML = q.video; e.appendChild(vid); }
       // Question Discord : bouton pour rejoindre le serveur avant de continuer (sinon Floh ne peut pas écrire).
       if (q.type === 'discord' && D.lienDiscord) {
         var rej = el('div', 'tf-rejoindre' + (erreur ? ' alerte-discord' : ''));
@@ -173,6 +173,29 @@ function pageFormulaire(config, { titre, mode, questions, intro, fin, videoMaxMo
       } else if (q.type === 'groupe') {
         var g = el('div', 'tf-groupe');
         q.champs.forEach(function (c, k) {
+          if (!posee(c)) return;
+          // Cases à cocher ou choix Oui / Non dans le groupe : petits boutons, l'écran reste affiché.
+          if (c.type === 'cases' || c.type === 'choix') {
+            var bloc = el('div'); bloc.appendChild(el('label', 'tf-sous', c.label + (c.obligatoire ? ' *' : '')));
+            if (c.aide) bloc.appendChild(el('p', 'tf-sous-aide', c.aide));
+            var mini = el('div', 'tf-mini');
+            var cochees = String(rep[c.id] || '').split(', ').filter(Boolean);
+            c.options.forEach(function (o, n) {
+              var on = c.type === 'cases' ? cochees.indexOf(o) >= 0 : rep[c.id] === o;
+              var b = el('button', 'tf-option' + (on ? ' choisi' : '')); b.type = 'button';
+              b.setAttribute(c.type === 'cases' ? 'aria-pressed' : 'aria-checked', on ? 'true' : 'false');
+              b.appendChild(el('b', '', c.type === 'cases' ? (on ? '✓' : '') : String.fromCharCode(65 + n))); b.appendChild(document.createTextNode(o));
+              b.onclick = function () {
+                if (c.type === 'cases') {
+                  var x = cochees.indexOf(o); if (x >= 0) cochees.splice(x, 1); else cochees.push(o);
+                  rep[c.id] = c.options.filter(function (p) { return cochees.indexOf(p) >= 0; }).join(', ');
+                } else rep[c.id] = o;
+                var y = window.scrollY; afficher(); window.scrollTo(0, y);
+              };
+              mini.appendChild(b);
+            });
+            bloc.appendChild(mini); g.appendChild(bloc); return;
+          }
           var l = el('label'); l.appendChild(el('span', '', c.label + (c.obligatoire ? ' *' : '')));
           var inp = champTexte(c.type, c.id, c.exemple); l.appendChild(inp); g.appendChild(l);
           if (k === 0) champ = inp;
@@ -186,10 +209,12 @@ function pageFormulaire(config, { titre, mode, questions, intro, fin, videoMaxMo
         e.appendChild(r);
         if (D.test) {
           var t = el('div', 'tf-test');
-          var p = el('p'); p.innerHTML = '<b>Tu n\\'as rien fait récemment ?</b> Voici un test : regarde la vidéo, fais le montage demandé, puis reviens ici l\\'envoyer.';
+          var p = el('p'); p.innerHTML = '<b>Tu n\\'as rien fait récemment ?</b> Voici un test : regarde la vidéo sur YouTube, fais le montage demandé, puis reviens ici l\\'envoyer.';
           t.appendChild(p);
-          if (D.test.embed) { var cadre = el('div', 'cadre'); var f = el('iframe'); f.src = D.test.embed; f.title = 'Test de montage'; f.loading = 'lazy'; f.allow = 'encrypted-media; picture-in-picture'; f.allowFullscreen = true; cadre.appendChild(f); t.appendChild(cadre); }
-          else { var a = el('a', '', 'Voir le test de montage →'); a.href = D.test.lien; a.target = '_blank'; a.rel = 'noopener'; t.appendChild(a); }
+          // Un lien vers YouTube (pas de lecteur intégré) : la vidéo s'ouvre sur YouTube.
+          var a = el('a', 'tf-yt'); a.href = D.test.lien; a.target = '_blank'; a.rel = 'noopener';
+          a.innerHTML = '<svg viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5" fill="#ff0033"/><path d="M11 5.5v9l8-4.5z" fill="#fff"/></svg>Voir le test sur YouTube';
+          t.appendChild(a);
           t.appendChild(el('p', 'tf-garde', 'Tes réponses sont gardées sur cet appareil : tu peux fermer cette page et revenir finir plus tard.'));
           e.appendChild(t);
         }
@@ -223,7 +248,8 @@ function pageFormulaire(config, { titre, mode, questions, intro, fin, videoMaxMo
       if (q.type === 'groupe') {
         for (var k = 0; k < q.champs.length; k++) {
           var c = q.champs[k], v = rep[c.id];
-          if (c.obligatoire && vide(v)) return c.label + ' : ce champ est obligatoire.';
+          if (!posee(c)) continue;
+          if (c.obligatoire && vide(v)) return (c.type === 'choix' ? 'Réponds à : ' + c.label : c.label + ' : ce champ est obligatoire.');
           if (c.type === 'tel' && !vide(v) && (!TEL.test(String(v).trim()) || String(v).replace(/\\D/g, '').length < 8)) return 'Numéro WhatsApp : écris-le avec l\\'indicatif du pays (ex. +221…).';
           if (c.type === 'nombre' && !vide(v) && !isFinite(Number(String(v).replace(',', '.')))) return c.label + ' : entre un nombre.';
         }
@@ -262,7 +288,7 @@ function pageFormulaire(config, { titre, mode, questions, intro, fin, videoMaxMo
       var reponses = {};
       Q.forEach(function (q) {
         if (q.type === 'video' || !posee(q)) return;
-        (q.type === 'groupe' ? q.champs : [q]).forEach(function (c) { if (rep[c.id] !== undefined) reponses[c.id] = rep[c.id]; });
+        (q.type === 'groupe' ? q.champs.filter(posee) : [q]).forEach(function (c) { if (rep[c.id] !== undefined) reponses[c.id] = rep[c.id]; });
       });
       var avecFichier = Boolean(fichier) && Q.some(function (q) { return (q.type === 'realisation' || q.type === 'video') && posee(q); });
       attente('Envoi en cours…');
@@ -307,4 +333,4 @@ function pageFormulaire(config, { titre, mode, questions, intro, fin, videoMaxMo
   <noscript><p>Active JavaScript pour remplir le formulaire.</p></noscript>`, { script });
 }
 
-module.exports = { pageFormulaire: pageFormulaire, STYLE_FORMULAIRE, embedYoutube };
+module.exports = { pageFormulaire: pageFormulaire, STYLE_FORMULAIRE };

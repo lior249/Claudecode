@@ -24,8 +24,9 @@ function fauxBobDiscord(m) {
   return { bob, dms, kicks };
 }
 
+const MATERIEL_OK = { equipement: 'PC, Téléphone', pc_recent: 'Oui', telephone_dedie: 'Oui', budget: 'Oui' };
 const REPONSES_ESSAYE = {
-  prenom: 'Ama', nom: 'Kouassi', age: '22', whatsapp: '+225 07 12 34 56 78', experience: 'J\'ai déjà essayé',
+  prenom: 'Ama', nom: 'Kouassi', age: '22', whatsapp: '+225 07 12 34 56 78', ...MATERIEL_OK, experience: 'J\'ai déjà essayé',
   niveau: 'Entre 1 000 et 10 000 vues', decouverte: 'Par des amis', formation: 'Sur YouTube', montage: 'Oui',
   realisation: 'https://www.tiktok.com/@ama/video/1', capcut_connu: 'Oui',
 };
@@ -137,7 +138,7 @@ test('candidature : branche « pur débutant » (éliminatoire signalé), pas à
     const envoyer = (corps, cookie = '') => fetch(`${m.base}/api/candidature/formulaire`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify(corps),
     });
-    const base = { prenom: 'Yao', nom: 'Koné', age: '19', whatsapp: '+221771234567', experience: 'Pur débutant' };
+    const base = { prenom: 'Yao', nom: 'Koné', age: '19', whatsapp: '+221771234567', ...MATERIEL_OK, experience: 'Pur débutant' };
     let r = await envoyer({ reponses: { ...base, montage: 'Non' } });
     assert.strictEqual((await r.json()).champ, 'capcut_connu');
     r = await envoyer({ reponses: { ...base, capcut_connu: 'Non', capcut_utilise: 'Non', montage: 'Non' } });
@@ -149,7 +150,7 @@ test('candidature : branche « pur débutant » (éliminatoire signalé), pas à
     assert.match(fiche, /Pas à l&#39;aise avec le montage|Pas à l'aise avec le montage/);
 
     // Déjà monétisé : questions propres, puis découverte et formation ; réalisation envoyée en fichier.
-    const mon = { prenom: 'Awa', nom: 'Diop', age: '25', whatsapp: '+221 76 000 00 00', experience: 'J\'ai déjà monétisé',
+    const mon = { prenom: 'Awa', nom: 'Diop', age: '25', whatsapp: '+221 76 000 00 00', ...MATERIEL_OK, experience: 'J\'ai déjà monétisé',
       gains: '1 500 €', mois_monetise: '4', temps_niveau: '6 mois', decouverte: 'YouTube', formation: 'Seul', montage: 'Oui' };
     r = await envoyer({ reponses: mon });
     assert.strictEqual((await r.json()).champ, 'realisation');
@@ -164,6 +165,41 @@ test('candidature : branche « pur débutant » (éliminatoire signalé), pas à
     const c2 = m.candidatures.parId(2);
     assert.strictEqual(c2.statut, 'examen');
     assert.ok(fs.existsSync(m.candidatures.cheminVideo(c2)));
+  } finally { await m.fermer(); }
+});
+
+test('candidature : écran « matériel » (vidéo + questions), critères éliminatoires sur la fiche et dans l\'alerte au coach', async () => {
+  const m = await monter({ avecCandidatures: true, config: configTest({ WISTIA_MATERIEL: 'abc123xyz', YOUTUBE_TEST_CANDIDATURE: 'https://youtu.be/dQw4w9WgXcQ' }) });
+  try {
+    const page = await (await m.get('/coaching/elite')).text();
+    assert.match(page, /fast\.wistia\.net\/embed\/iframe\/abc123xyz/, 'la vidéo du matériel');
+    assert.match(page, /Quel est ton matériel actuel/);
+    assert.match(page, /prévois 30 €\/mois de logiciels/);
+    assert.doesNotMatch(page, /youtube\.com\/embed/, 'le test YouTube n\'est plus intégré');
+    assert.match(page, /Voir le test sur YouTube/);
+    assert.match(page, /https:\/\/youtu\.be\/dQw4w9WgXcQ/);
+    const envoyer = (reponses) => fetch(`${m.base}/api/candidature/formulaire`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reponses }) });
+    // PC coché : la question « PC récent » est obligatoire ; budget obligatoire.
+    let r = await envoyer({ ...REPONSES_ESSAYE, pc_recent: '' });
+    assert.deepEqual([r.status, (await r.json()).champ], [400, 'materiel']);
+    r = await envoyer({ ...REPONSES_ESSAYE, budget: 'Peut-être' });
+    assert.strictEqual(r.status, 400);
+    r = await envoyer({ ...REPONSES_ESSAYE, equipement: 'PC, Tablette' });
+    assert.strictEqual(r.status, 400);
+    // Téléphone seulement (pas de PC) : la question sur le PC n'est pas posée ; pas de budget.
+    r = await envoyer({ ...REPONSES_ESSAYE, equipement: 'Téléphone', pc_recent: 'Oui', budget: 'Non' });
+    assert.strictEqual(r.status, 200);
+    const c = m.candidatures.parId(1);
+    const reps = JSON.parse(c.reponses);
+    assert.ok(!reps.some((x) => x.id === 'pc_recent'));
+    const { alertesCandidature } = require('../src/formulaires');
+    assert.deepEqual(alertesCandidature(c), ['Pas de PC (éliminatoire)', 'Pas de budget (éliminatoire)']);
+    assert.deepEqual(alertesCandidature({ reponses: [{ id: 'equipement', valeur: 'PC' }, { id: 'pc_recent', valeur: 'Non' }, { id: 'telephone_dedie', valeur: 'Non' }] }),
+      ['PC trop ancien ou moins de 16 Go de RAM (éliminatoire)', 'Pas de téléphone dédié (éliminatoire)']);
+    assert.deepEqual(alertesCandidature({ reponses: [{ id: 'equipement', valeur: 'Aucun' }] }), ['Pas de PC (éliminatoire)']);
+    const fiche = await (await m.get('/admin/candidatures/1', { cookie: cookieSession(ADMIN, 'admin') })).text();
+    assert.match(fiche, /Pas de PC \(éliminatoire\)/);
+    assert.match(fiche, /Pas de budget \(éliminatoire\)/);
   } finally { await m.fermer(); }
 });
 

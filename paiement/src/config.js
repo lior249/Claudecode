@@ -44,6 +44,7 @@ function chargerConfig({ strict = true } = {}) {
     // Candidature à l'accompagnement : vidéo de 3 minutes après l'envoi, vidéo YouTube du test de montage,
     // et créneaux de l'appel (heure GMT, de 20 minutes, réservables jusqu'à N jours à l'avance).
     wistiaCandidature: lire('WISTIA_CANDIDATURE', ''),
+    wistiaMateriel: lire('WISTIA_MATERIEL', ''), // vidéo de l'écran « matériel » du formulaire de candidature
     youtubeTestCandidature: lire('YOUTUBE_TEST_CANDIDATURE', ''),
     creneauxAppel: {
       debut: lire('APPEL_DEBUT', '11:30'),

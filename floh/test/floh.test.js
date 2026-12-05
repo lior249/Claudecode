@@ -295,7 +295,7 @@ test('revenu total du mois : du 28 au 5, un par mois (le dernier compte), total 
   t = Date.UTC(2026, 10, 29, 10, 0);
   const r = f.completer(a.id, 'u1', { dollars: '1 200', description: 'Mon mois de novembre' }, { type: 'mensuel' }).resultat;
   assert.deepEqual([r.type, r.mois, r.dollars, r.vues], ['mensuel', '2026-11', 1200, 0]);
-  assert.match(f.completer(a.id, 'u1', { dollars: '' }, { type: 'mensuel' }).erreur, /revenu total du mois/);
+  assert.match(f.completer(a.id, 'u1', { dollars: '' }, { type: 'mensuel' }).erreur, /vues ou tes dollars/);
   assert.deepEqual(f.decider(a.id, 'approuve').club, { id: 'u1', avant: null, apres: 'goat' });
   // Le 3 décembre : encore novembre ; ce nouveau revenu remplace le premier.
   t = Date.UTC(2026, 11, 3, 10, 0);
@@ -315,7 +315,7 @@ test('revenu total du mois : du 28 au 5, un par mois (le dernier compte), total 
   f.decider(d.id, 'approuve');
   assert.equal(f.membre('u1').total_dollars, 2300);
   // Gros win du mois, et le Monthly record board.
-  assert.match(L.messageWin('gratuit', '<@u1>', f.resultat(b.id), () => 0), /\*\*1 500 \$\*\* sur le mois de novembre 2026/);
+  assert.match(L.messageWin('gratuit', '<@u1>', f.resultat(b.id), () => 0), /Récap de novembre 2026 : <@u1> termine le mois avec \*\*1 500 \$\*\* !/);
   const records = L.carteRecords(f.membresClasses(), 1765000000000);
   assert.match(records.title, /MONTHLY RECORD BOARD/);
   assert.match(records.description, /🥇 \*\*Germa\*\* · 1 500 \$ · novembre 2026/);
@@ -326,11 +326,11 @@ test('le choix du type : « Revenu total du mois » grisé hors du 28 au 5', () 
   const { choixType } = require('../src/bot');
   const boutons = (ms, r = { id: 1 }) => choixType(r, ms).toJSON().components;
   const ouvert = boutons(Date.UTC(2026, 10, 30));
-  assert.deepEqual(ouvert.map((b) => [b.label, Boolean(b.disabled)]), [['Résultat standard', false], ['Revenu total de novembre', false]]);
+  assert.deepEqual(ouvert.map((b) => [b.label, Boolean(b.disabled)]), [['Résultat standard', false], ['Monétisation activée', false], ['Récap de novembre', false]]);
   const ferme = boutons(Date.UTC(2026, 10, 15));
-  assert.deepEqual(ferme.map((b) => Boolean(b.disabled)), [false, true]);
+  assert.deepEqual(ferme.map((b) => Boolean(b.disabled)), [false, false, true]);
   // Un revenu du mois déjà rempli reste modifiable après le 5.
-  assert.equal(boutons(Date.UTC(2026, 11, 9), { id: 1, type: 'mensuel', mois: '2026-11' })[1].disabled, false);
+  assert.equal(boutons(Date.UTC(2026, 11, 9), { id: 1, type: 'mensuel', mois: '2026-11' })[2].disabled, false);
 });
 
 test('passage aux revenus mensuels : les anciens totaux sont recalculés une seule fois', () => {
@@ -356,4 +356,49 @@ test('nouveau club : message de réduction (GOAT −50 %, 5K −75 %, 10K offert
   assert.match(messageReduction('<@1>', club('goat')), /<@1> entre dans le \*\*GOAT\*\*[\s\S]*−50 %/);
   assert.match(messageReduction('<@1>', club('5k')), /−75 %/);
   assert.match(messageReduction('<@1>', club('10k')), /\*\*offert\*\*/);
+});
+
+test('récap du mois avec les vues (un chiffre à 0 non mentionné) et monétisation activée', () => {
+  let t = Date.UTC(2026, 10, 29, 10, 0);
+  const f = creerFloh({ maintenant: () => t });
+  const poster = (id) => f.nouveauResultat({ messageId: id, salonId: 's', auteurId: 'u1', pseudo: 'Germa', description: 'x' });
+  // Récap : vues seulement (dollars à 0, pas mentionnés), puis vues et dollars.
+  const a = poster('a');
+  const r = f.completer(a.id, 'u1', { vues: '2,5M', dollars: '' }, { type: 'mensuel' }).resultat;
+  assert.deepEqual([r.type, r.vues, r.dollars], ['mensuel', 2500000, 0]);
+  assert.equal(L.grosWin(r), 'vues');
+  const msg = L.messageWin('gratuit', '<@u1>', r, () => 0);
+  assert.match(msg, /2,5 millions de vues|2 500 000 vues|vues/);
+  assert.doesNotMatch(msg, /\$/);
+  const b = poster('b');
+  const r2 = f.completer(b.id, 'u1', { vues: '1M', dollars: '900' }, { type: 'mensuel' }).resultat;
+  assert.match(L.chiffresDuWin(r2), /900 \$.* et .*vues/);
+  const { chiffres } = require('../src/bot');
+  assert.doesNotMatch(chiffres(r), /Dollars/);
+  assert.match(chiffres(r2), /Dollars au total/);
+  // Monétisation : rien à remplir, toujours publiée, ne compte pas dans le total.
+  const c = poster('c');
+  const m = f.completer(c.id, 'u1', {}, { type: 'monetisation' }).resultat;
+  assert.deepEqual([m.type, m.statut, m.dollars], ['monetisation', 'complet', 0]);
+  assert.equal(L.grosWin(m), 'monetisation');
+  const textes = new Set([0, 0.2, 0.4, 0.6, 0.8].map((h) => L.messageWin('gratuit', '<@u1>', m, () => h).split('\n')[0]));
+  assert.equal(textes.size, 5);
+  for (const x of textes) assert.match(x, /<@u1>/);
+  assert.equal(L.ACCROCHES.monetisation.length, 5);
+  f.decider(c.id, 'approuve');
+  assert.equal(f.membre('u1').total_dollars, 0);
+});
+
+test('décliner : seul l\'auteur, la réponse disparaît, pas de relance ni de classement', () => {
+  let t = Date.UTC(2026, 10, 10, 10, 0);
+  const f = creerFloh({ maintenant: () => t });
+  const r = f.nouveauResultat({ messageId: 'd1', salonId: 's', auteurId: 'u1', pseudo: 'Germa', description: 'x' });
+  const { reponseResultat } = require('../src/bot');
+  const boutons = reponseResultat(r).components[0].toJSON().components.map((b) => b.label);
+  assert.deepEqual(boutons, ['Compléter mon résultat', 'Décliner']);
+  assert.match(f.decliner(r.id, 'u2').erreur, /auteur/);
+  assert.equal(f.decliner(r.id, 'u1').resultat.statut, 'decline');
+  assert.match(f.decliner(r.id, 'u1').erreur, /n'existe plus/);
+  t += 25 * 3600 * 1000;
+  assert.equal(f.aRelancer().length, 0);
 });
