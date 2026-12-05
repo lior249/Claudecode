@@ -343,3 +343,10 @@ test('passage aux revenus mensuels : les anciens totaux sont recalculés une seu
   assert.equal(f.membre('u1').total_dollars, 0);
   assert.deepEqual(f.recalculerTous(), []);
 });
+
+test('trophées : un seul message (un trophée, ou N à la fois) avec la liste', () => {
+  const t1 = { titre: 'Vues Or', action: '1 000 000 de vues en une vidéo' };
+  const t2 = { titre: 'Créateur', action: '100 000 abonnés gagnés en une vidéo' };
+  assert.strictEqual(L.messageTrophees('<@1>', [t1]), '🏆 <@1> vient de débloquer **un trophée** !\n• **Vues Or** · 1 000 000 de vues en une vidéo');
+  assert.match(L.messageTrophees('<@1>', [t1, t2]), /^🏆 <@1> vient de débloquer \*\*2 trophées\*\* à la fois !\n• \*\*Vues Or\*\*[^\n]*\n• \*\*Créateur\*\* · 100 000 abonnés/);
+});

@@ -45,7 +45,7 @@ function dessinTrophee(t, cx, cy, r) {
 }
 
 function svgCarte(t) {
-  const [, metal, clair] = METAUX[t.metal] || METAUX.or;
+  const [fonce, metal] = METAUX[t.metal] || METAUX.or;
   // Lignes équilibrées (pas un mot tout seul sur la dernière).
   const brut = actionDe(t);
   const n = lignes(brut, 32).length;
@@ -55,12 +55,12 @@ function svgCarte(t) {
   const yAction = yTitre + 78;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${TAILLE}" height="${TAILLE}" viewBox="0 0 ${TAILLE} ${TAILLE}">
   <defs>
-    <radialGradient id="halo" cx="50%" cy="38%" r="48%"><stop offset="0" stop-color="${metal}" stop-opacity=".42"/><stop offset=".55" stop-color="${metal}" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
-    <linearGradient id="fond" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#121212"/><stop offset="1" stop-color="#050505"/></linearGradient>
+    <!-- Un dégradé radial à la couleur du métal, qui part du bas et s'éteint vers le haut. -->
+    <radialGradient id="bas" cx="540" cy="${TAILLE}" r="${TAILLE * 0.95}" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="${metal}" stop-opacity=".62"/><stop offset=".35" stop-color="${fonce}" stop-opacity=".38"/><stop offset=".75" stop-color="${fonce}" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
   </defs>
-  <rect width="${TAILLE}" height="${TAILLE}" fill="url(#fond)"/>
-  <rect width="${TAILLE}" height="${TAILLE}" fill="url(#halo)"/>
-  <g stroke="${clair}" stroke-opacity=".045" stroke-width="22">${Array.from({ length: 18 }, (_, i) => { const a = (i * 20) * Math.PI / 180; return `<line x1="540" y1="410" x2="${540 + 760 * Math.cos(a)}" y2="${410 + 760 * Math.sin(a)}"/>`; }).join('')}</g>
+  <rect width="${TAILLE}" height="${TAILLE}" fill="#080808"/>
+  <rect width="${TAILLE}" height="${TAILLE}" fill="url(#bas)"/>
   <rect x="24" y="24" width="${TAILLE - 48}" height="${TAILLE - 48}" rx="56" fill="none" stroke="#c8f23a" stroke-opacity=".9" stroke-width="4"/>
   <text x="540" y="118" text-anchor="middle" font-family="Inter" font-weight="800" font-size="34" letter-spacing="9" fill="#c8f23a">TROPHÉE DÉBLOQUÉ</text>
   ${dessinTrophee(t, 540, 410, 235)}
@@ -85,4 +85,26 @@ function pngCarte(cle) {
 
 const lienCarte = (cle) => `/trophees/carte/${encodeURIComponent(cle)}.png`;
 
-module.exports = { svgCarte, pngCarte, lienCarte, actionDe };
+// Plusieurs trophées d'un coup : une seule image avec les cartes entières, côte à côte (2 ou 3 sur une ligne, 4 en 2 × 2).
+// Discord recadre les galeries de 3 images ; une seule image garde chaque carte entière.
+const COTE = 720;
+const ESPACE = 24;
+function pngPlanche(cles) {
+  const liste = [...new Set(cles)].filter((c) => PAR_CLE[c]).slice(0, 4);
+  if (!liste.length) return null;
+  if (liste.length === 1) return pngCarte(liste[0]);
+  const cle = liste.join(',');
+  if (cache.has(cle)) return cache.get(cle);
+  const colonnes = liste.length === 4 ? 2 : liste.length;
+  const rangs = Math.ceil(liste.length / colonnes);
+  const l = colonnes * COTE + (colonnes - 1) * ESPACE;
+  const h = rangs * COTE + (rangs - 1) * ESPACE;
+  const images = liste.map((c, i) => `<image href="data:image/png;base64,${pngCarte(c).toString('base64')}" x="${(i % colonnes) * (COTE + ESPACE)}" y="${Math.floor(i / colonnes) * (COTE + ESPACE)}" width="${COTE}" height="${COTE}"/>`).join('');
+  const { Resvg } = require('@resvg/resvg-js');
+  const png = new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="${l}" height="${h}" viewBox="0 0 ${l} ${h}">${images}</svg>`, { fitTo: { mode: 'width', value: l } }).render().asPng();
+  cache.set(cle, png);
+  return png;
+}
+const lienPlanche = (cles) => `/trophees/cartes.png?c=${encodeURIComponent(cles.join(','))}`;
+
+module.exports = { svgCarte, pngCarte, pngPlanche, lienCarte, lienPlanche, actionDe };

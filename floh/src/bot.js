@@ -6,7 +6,7 @@ const {
   TextInputBuilder, TextInputStyle, ChannelType, LabelBuilder, FileUploadBuilder, AttachmentBuilder, PermissionFlagsBits, SlashCommandBuilder, MessageFlags,
 } = require('discord.js');
 const { groupes, dollars } = require('./nombres');
-const { NIVEAUX, CLUBS, PALIERS, AIDE_RESULTAT, clubDe, grosWin, carteClassement, carteRecords, classement, messageWin, messageTrophee, moisDuRevenu, nomMois } = require('./logique');
+const { NIVEAUX, CLUBS, PALIERS, AIDE_RESULTAT, clubDe, grosWin, carteClassement, carteRecords, classement, messageWin, messageTrophee, messageTrophees, moisDuRevenu, nomMois } = require('./logique');
 
 const EPHEMERE = MessageFlags.Ephemeral;
 const REACTIONS = ['😱', '🔥', '🚀', '👍'];
@@ -275,13 +275,25 @@ function demarrerBot({ floh: f, config, journal = console }) {
     try {
       const frais = f.resultat(r.id);
       if (!frais.win_id) { const m = await publierWin(s, frais, niveau); f.noterWin(frais.id, m.id, s.id); }
-      for (const t of miens) {
+      // Un seul message : la mention, la liste des trophées, les cartes entières côte à côte (une seule image,
+      // 4 trophées au plus ; au-delà, une image de plus) et le bouton vers le profil du membre (sa Trophy room).
+      const profil = `${config.siteUrl}/classement/${encodeURIComponent(r.auteur_id)}`;
+      const paquets = [];
+      for (let i = 0; i < miens.length; i += 4) paquets.push(miens.slice(i, i + 4));
+      for (const [i, paquet] of paquets.entries()) {
         let fichier = null;
         try {
-          const rep = await fetch(`${config.siteUrl}${t.carte}`, { signal: AbortSignal.timeout(20000) });
-          if (rep.ok) fichier = new AttachmentBuilder(Buffer.from(await rep.arrayBuffer()), { name: `trophee-${String(t.cle).replace(/[^a-z0-9_-]/gi, '')}.png` });
-        } catch (e) { journal.error('Floh : carte du trophée', e.message); }
-        await s.send({ content: messageTrophee(`<@${r.auteur_id}>`, t), ...(fichier ? { files: [fichier] } : {}), allowedMentions: { users: [r.auteur_id] } });
+          const cles = paquet.map((t) => String(t.cle));
+          const rep = await fetch(`${config.siteUrl}/trophees/cartes.png?c=${encodeURIComponent(cles.join(','))}`, { signal: AbortSignal.timeout(30000) });
+          if (rep.ok) fichier = new AttachmentBuilder(Buffer.from(await rep.arrayBuffer()), { name: `trophees-${i + 1}.png` });
+        } catch (e) { journal.error('Floh : cartes des trophées', e.message); }
+        const premier = i === 0;
+        await s.send({
+          ...(premier ? { content: messageTrophees(`<@${r.auteur_id}>`, miens) } : {}),
+          ...(fichier ? { files: [fichier], embeds: [{ url: profil, color: 0xc8f23a, image: { url: `attachment://${fichier.name}` } }] } : {}),
+          ...(i === paquets.length - 1 ? { components: [rangee(lien(profil, 'Voir tous les trophées de ce membre'))] } : {}),
+          allowedMentions: premier ? { users: [r.auteur_id] } : { parse: [] },
+        });
       }
       return null;
     } catch (e) { return `trophée de ${r.pseudo} : ${e.message}`; }

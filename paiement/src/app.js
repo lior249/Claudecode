@@ -528,7 +528,8 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     const session = lireSession(req, config.secretApp);
     const liste = classement();
     const m = liste.find((x) => x.id === req.params.id);
-    if (!m || (m.rang > 100 && (!session || (session.id !== m.id && session.id !== config.discord.adminId)))) {
+    // Hors du top 100 : visible quand il a des trophées (le bouton « Voir tous les trophées » de Floh y mène).
+    if (!m || (m.rang > 100 && !trophees.obtenus(m.id).length && (!session || (session.id !== m.id && session.id !== config.discord.adminId)))) {
       res.status(404).send(P.pageMessage(config, 'Profil privé', 'Seuls les profils du top 100 sont visibles.', { lien: '/classement', texteLien: 'Classement' }));
       return;
     }
@@ -594,6 +595,11 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     res.json({ ok: liste.length });
   });
   // La carte d'un trophée (PNG carré) : la même sur Discord et sur le site.
+  app.get('/trophees/cartes.png', (req, res) => {
+    const png = CT.pngPlanche(String(req.query.c || '').split(',').map((x) => x.trim()).filter(Boolean));
+    if (!png) return res.status(404).end();
+    res.set('Cache-Control', 'public, max-age=86400').type('png').send(png);
+  });
   app.get('/trophees/carte/:cle.png', (req, res) => {
     let png = null;
     try { png = CT.pngCarte(String(req.params.cle)); } catch (e) { console.error('Carte de trophée', e.message); return res.status(500).end(); }

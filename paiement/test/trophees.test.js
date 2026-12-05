@@ -151,3 +151,14 @@ test('profil vu depuis le classement : comme Mon profil, sans étape ni objectif
     assert.match(salle, /<template data-detail="banger_platine">[\s\S]*Personne ne l.{1,6}a encore/);
   } finally { await m.fermer(); }
 });
+
+test('plusieurs trophées d\'un coup : une seule image, les cartes entières côte à côte', async () => {
+  const m = await monter();
+  try {
+    const largeur = async (c) => { const r = await fetch(`${m.base}/trophees/cartes.png?c=${c}`); return r.status === 200 ? Buffer.from(await r.arrayBuffer()).readUInt32BE(16) : r.status; };
+    assert.strictEqual(await largeur('revenus_pro'), 1080);
+    assert.strictEqual(await largeur('revenus_pro,revenus_goat,revenus_1k5'), 3 * 720 + 2 * 24);
+    assert.strictEqual(await largeur('revenus_pro,revenus_goat,revenus_1k5,banger_or'), 2 * 720 + 24);
+    assert.strictEqual(await largeur('inconnu'), 404);
+  } finally { await m.fermer(); }
+});

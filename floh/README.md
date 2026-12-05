@@ -133,7 +133,7 @@ Le classement est toujours affiché dans #ranking-stats, même avant le premier 
 - `/valider` : la liste des résultats à valider ;
 - `/reinitialiser confirmer:True` : tout remettre à zéro (résultats, totaux, classement, rôles de club, réactions et cartes de Floh). Les réglages restent ;
 - `/classement` : republier le classement sans rien ajouter (par exemple après avoir changé un rôle) ;
-- `/trophees-anciens` : annoncer les trophées gagnés sur des résultats déjà validés (le résultat, puis la carte du trophée, dans le salon win du membre). À lancer une fois après la mise à jour, puis quand tu veux ;
+- `/trophees-anciens` : annoncer les trophées gagnés sur des résultats déjà validés (dans le salon win du membre : le résultat s'il n'y est pas encore, puis un seul message « vient de débloquer un trophée » ou « N trophées à la fois », la liste, les cartes côte à côte et le bouton « Voir tous les trophées de ce membre »). À lancer une fois après la mise à jour, puis quand tu veux ;
 - `/configurer` : changer un salon ou un rôle.
 
 ---

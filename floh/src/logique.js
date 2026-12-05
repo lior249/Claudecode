@@ -220,5 +220,11 @@ const AIDE_RESULTAT = [
 function messageTrophee(mention, t) {
   return `🏆 ${mention} vient de débloquer le trophée **${t.titre}** : ${t.action} !`;
 }
+// Un seul message pour tous les trophées d'un résultat : « vient de débloquer un trophée » / « 3 trophées à la fois », puis la liste.
+function messageTrophees(mention, liste) {
+  const n = liste.length;
+  const tete = n === 1 ? `🏆 ${mention} vient de débloquer **un trophée** !` : `🏆 ${mention} vient de débloquer **${n} trophées** à la fois !`;
+  return [tete, ...liste.map((t) => `• **${t.titre}** · ${t.action}`)].join('\n');
+}
 
-module.exports = { PALIERS, CLUBS, NIVEAUX, MAX_CLASSEMENT, ACCROCHES, PHRASES, AIDE_RESULTAT, clubDe, rangClub, grosWin, casDuWin, chiffresDuWin, nomCourt, classement, carteClassement, carteRecords, messageWin, messageTrophee, moisDuRevenu, nomMois };
+module.exports = { PALIERS, CLUBS, NIVEAUX, MAX_CLASSEMENT, ACCROCHES, PHRASES, AIDE_RESULTAT, clubDe, rangClub, grosWin, casDuWin, chiffresDuWin, nomCourt, classement, carteClassement, carteRecords, messageWin, messageTrophee, messageTrophees, moisDuRevenu, nomMois };
