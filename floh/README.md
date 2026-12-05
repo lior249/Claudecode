@@ -104,7 +104,9 @@ Floh doit pouvoir écrire et ajouter des réactions dans tous ces salons, et men
 - les chiffres s'ajoutent aux totaux et aux records ;
 - les nouveaux rôles de club sont donnés ;
 - les gros wins (100 000 vues, 500 abonnés ou 50 $ en une vidéo) sont publiés dans #wins-ovm ou #wins-elite, avec @everyone ;
-- le classement Overmaxx 30 est mis à jour, avec @everyone dans #ranking-stats.
+- le classement Overmaxx 30 est mis à jour dans #ranking-stats (sans aucun message ni mention), et Floh annonce la mise à jour dans #wins-free avec @everyone.
+
+Le classement est toujours affiché dans #ranking-stats, même avant la première mise à jour.
 
 Ce que tu approuves après 18 h passe le lendemain.
 

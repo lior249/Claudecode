@@ -220,9 +220,12 @@ function demarrerBot({ floh: f, config, journal = console }) {
     const ancien = await message(s.id, R('classement_message_id'));
     if (ancien) await ancien.edit({ embeds: [carte] });
     else f.regler('classement_message_id', (await s.send({ embeds: [carte] })).id);
-    if (ping) {
-      await (await message(s.id, R('ping_message_id')))?.delete().catch(() => {});
-      const p = await s.send({ content: "@everyone 🏆 Le classement **Overmaxx 30** vient d'être mis à jour ! Viens voir qui est en tête 👆", allowedMentions: { parse: ['everyone'] } });
+    // L'annonce de la mise à jour : dans le salon où les membres postent leurs résultats, avec @everyone.
+    // Le salon du classement, lui, reste sans aucun message à part le classement.
+    const annonce = ping && (await salon(R('salon_resultats')));
+    if (annonce) {
+      await (await message(annonce.id, R('ping_message_id')))?.delete().catch(() => {});
+      const p = await annonce.send({ content: `🏆 Le classement **Overmaxx 30** vient d'être mis à jour ! Viens voir qui est en tête 👉 <#${s.id}> @everyone`, allowedMentions: { parse: ['everyone'] } });
       f.regler('ping_message_id', p.id);
     }
     return null;
@@ -304,6 +307,8 @@ function demarrerBot({ floh: f, config, journal = console }) {
       proprietaire = g.ownerId;
       await g.commands.set(commandes());
     } catch (e) { journal.error('Floh : serveur introuvable ou commandes refusées', e.message); }
+    // Le classement est toujours affiché, même avant la première mise à jour.
+    if (R('salon_stats')) await publierClassement({ ping: false }).catch((e) => journal.error('Floh : classement', e.message));
     setInterval(tic, 60 * 1000);
     tic();
   });
@@ -377,7 +382,13 @@ function demarrerBot({ floh: f, config, journal = console }) {
           return `${id && !trop ? '✅' : '⚠️'} ${nom} : ${id ? `<@&${id}>` : 'non réglé'}${trop ? ' (place le rôle de Floh au-dessus)' : ''}`;
         }),
       ];
-      return i.reply({ content: `**Réglages de Floh**\n${lignes.join('\n')}`, flags: EPHEMERE, allowedMentions: { parse: [] } });
+      await i.reply({ content: `**Réglages de Floh**\n${lignes.join('\n')}`, flags: EPHEMERE, allowedMentions: { parse: [] } });
+      // Nouveau salon du classement : le classement y apparaît tout de suite.
+      if (i.options.getChannel('stats')) {
+        f.regler('classement_message_id', null);
+        await publierClassement({ ping: false }).catch((e) => journal.error('Floh : classement', e.message));
+      }
+      return;
     }
   }
 

@@ -21,7 +21,7 @@ Le bot s'appelle **Floh** (Flohbot). Il remplace tous les anciens bots (Bob, Plu
 1. Chaque résultat rempli arrive **tout de suite** dans ton **salon de notifications** (privé), avec une mention pour la notification sur ton téléphone.
 2. Boutons : **Approuver**, **Refuser**, **Corriger les chiffres**, **Voir le post**. Tu peux annuler ta décision jusqu'à la mise à jour.
 3. À **17 h 50 (GMT)**, s'il reste des résultats sans avis, Floh te le rappelle.
-4. À **18 h (GMT)**, la mise à jour du jour, s'il y a des résultats approuvés : totaux, rôles de club, gros wins, classement, puis @everyone dans #ranking-stats.
+4. À **18 h (GMT)**, la mise à jour du jour, s'il y a des résultats approuvés : totaux, rôles de club, gros wins, classement, puis l'annonce avec @everyone dans **#wins-free** (« Le classement vient d'être mis à jour, viens voir qui est en tête 👉 #ranking-stats »). #ranking-stats ne contient que le classement, toujours affiché, sans mention.
 5. Ce que tu approuves après 18 h passe le lendemain. `/valider` permet de mettre à jour tout de suite.
 
 ## 2 bis. Le salon de test
