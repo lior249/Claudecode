@@ -6,7 +6,7 @@ const {
   TextInputBuilder, TextInputStyle, ChannelType, LabelBuilder, FileUploadBuilder, AttachmentBuilder, PermissionFlagsBits, SlashCommandBuilder, MessageFlags,
 } = require('discord.js');
 const { groupes, dollars } = require('./nombres');
-const { NIVEAUX, CLUBS, PALIERS, AIDE_RESULTAT, grosWin, carteClassement, classement, messageWin } = require('./logique');
+const { NIVEAUX, CLUBS, PALIERS, AIDE_RESULTAT, clubDe, grosWin, carteClassement, classement, messageWin } = require('./logique');
 
 const EPHEMERE = MessageFlags.Ephemeral;
 const REACTIONS = ['😱', '🔥', '🚀', '👍'];
@@ -43,6 +43,9 @@ function commandes() {
     configurer,
     new SlashCommandBuilder().setName('valider').setDescription('Voir les résultats à valider')
       .setDefaultMemberPermissions(PermissionFlagsBits.Administrator).setDMPermission(false),
+    new SlashCommandBuilder().setName('reinitialiser').setDescription('Tout remettre à zéro : résultats, classement et rôles de club (les réglages restent)')
+      .setDefaultMemberPermissions(PermissionFlagsBits.Administrator).setDMPermission(false)
+      .addBooleanOption((o) => o.setName('confirmer').setDescription('Coche « True » pour confirmer : tout sera effacé').setRequired(true)),
     new SlashCommandBuilder().setName('classement').setDescription('Republier le classement Overmaxx 30 (sans rien ajouter)')
       .setDefaultMemberPermissions(PermissionFlagsBits.Administrator).setDMPermission(false),
   ].map((c) => c.toJSON());
@@ -380,7 +383,14 @@ function demarrerBot({ floh: f, config, journal = console }) {
     let r = f.nouveauResultat({ messageId: msg.id, salonId: msg.channelId, auteurId: msg.author.id, pseudo: msg.member?.displayName || msg.author.username, description: msg.content, test: false });
     const nom = `**${r.pseudo}** 👉 ${lienPost(config.guildId, r)}`;
     if (r.statut === 'complet') return dire(`Le résultat de ${nom} est déjà rempli : sa carte est à valider ici.`);
-    if (r.statut === 'approuve') return dire(`Le résultat de ${nom} est déjà validé.`);
+    if (r.statut === 'approuve') {
+      // Validé avant la publication immédiate : la ⭐ envoie son gros win maintenant.
+      if (r.win_id) return dire(`Le résultat de ${nom} est déjà validé, et son gros win est publié 👉 https://discord.com/channels/${config.guildId}/${r.win_salon}/${r.win_id}`);
+      if (!grosWin(r)) return dire(`Le résultat de ${nom} est déjà validé. Il n'atteint aucun palier : il compte dans le classement, sans gros win.`);
+      const souci = await publierGrosWin(r);
+      const w = f.resultat(r.id);
+      return dire(souci ? `⚠️ ${souci}` : `Gros win de ${nom} publié 👉 https://discord.com/channels/${config.guildId}/${w.win_salon}/${w.win_id}`);
+    }
     if (r.statut === 'refuse') return dire(`Le résultat de ${nom} a été refusé.`);
     // Le bouton « Compléter mon résultat » sous le post (remis s'il a disparu).
     const ancienne = r.reponse_id ? await message(r.salon_id, r.reponse_id) : null;
@@ -432,6 +442,27 @@ function demarrerBot({ floh: f, config, journal = console }) {
         ].join('\n'),
         flags: EPHEMERE,
       });
+    }
+    if (i.commandName === 'reinitialiser') {
+      if (!i.options.getBoolean('confirmer')) return i.reply({ content: 'Rien n\'a été effacé. Pour tout remettre à zéro : `/reinitialiser confirmer:True`.', flags: EPHEMERE });
+      await i.deferReply({ flags: EPHEMERE });
+      // D'abord la base (pour que les réactions retirées ensuite n'annulent rien), puis le ménage sur Discord.
+      const { resultats, membres } = f.reinitialiser();
+      const g = await serveur();
+      const clubs = CLUBS.map((x) => R(`role_${x.code}`)).filter(Boolean);
+      let roles = 0;
+      for (const m of membres.filter((x) => clubDe(x.total_dollars))) {
+        const membre = await g.members.fetch(m.id).catch(() => null);
+        for (const id of clubs) if (membre?.roles.cache.has(id)) { await membre.roles.remove(id).catch(() => {}); roles += 1; }
+      }
+      for (const r of resultats) {
+        const post = await message(r.salon_id, r.message_id);
+        for (const e of ['❗', '✅']) await post?.reactions.cache.get(e)?.users.remove(client.user.id).catch(() => {});
+        if (r.reponse_id) await (await message(r.salon_id, r.reponse_id))?.delete().catch(() => {});
+        if (r.notif_id) await (await message(R('salon_notifications'), r.notif_id))?.delete().catch(() => {});
+      }
+      await publierClassement().catch(() => {});
+      return i.editReply(`🧹 Remis à zéro : **${resultats.length}** résultat(s) et **${membres.length}** membre(s) effacés, **${roles}** rôle(s) de club retiré(s), classement vidé. Tes réglages sont gardés.\nMets ⭐ sur les posts à reprendre : les membres les complètent, tu valides, et les gros wins partent tout de suite.`);
     }
     if (i.commandName === 'classement') {
       await i.deferReply({ flags: EPHEMERE });

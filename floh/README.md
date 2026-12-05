@@ -112,6 +112,8 @@ Floh doit pouvoir écrire et ajouter des réactions dans tous ces salons, et men
 
 **Un ancien post** (posté avant Floh, ou que Floh n'a pas suivi) : ajoute la réaction ⭐ dessus. Floh répond sous le post avec « Compléter mon résultat » et envoie un message privé à l'auteur pour l'inviter à le compléter. C'est facultatif pour lui ; s'il le remplit, il suit le parcours normal (carte, validation, gros win).
 
+Une ⭐ sur un résultat **déjà validé** dont le gros win n'est jamais parti : Floh le publie tout de suite. Après chaque ⭐, Floh te dit dans ton salon de notifications ce qu'il a fait.
+
 **Un post supprimé** par le membre : s'il était déjà validé, le résultat reste dans le classement.
 
 Le classement est toujours affiché dans #ranking-stats, même avant le premier résultat.
@@ -126,6 +128,7 @@ Le classement est toujours affiché dans #ranking-stats, même avant le premier 
 
 **Commandes (réservées à toi)** :
 - `/valider` : la liste des résultats à valider ;
+- `/reinitialiser confirmer:True` : tout remettre à zéro (résultats, totaux, classement, rôles de club, réactions et cartes de Floh). Les réglages restent ;
 - `/classement` : republier le classement sans rien ajouter (par exemple après avoir changé un rôle) ;
 - `/configurer` : changer un salon ou un rôle.
 

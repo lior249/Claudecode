@@ -176,6 +176,14 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
     return { resultat: resultat(r.id), club };
   }
 
+  // Tout remettre à zéro : résultats et totaux effacés (les réglages restent). Renvoie l'ancien contenu pour nettoyer Discord.
+  function reinitialiser() {
+    const resultats = db.prepare('SELECT * FROM resultats').all();
+    const membres = db.prepare('SELECT * FROM membres').all();
+    db.exec('DELETE FROM resultats; DELETE FROM membres;');
+    return { resultats, membres };
+  }
+
   const membresClasses = () => db.prepare('SELECT * FROM membres WHERE nb_resultats > 0').all();
   const membre = (id) => db.prepare('SELECT * FROM membres WHERE id = ?').get(String(id)) || null;
 
@@ -209,7 +217,7 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
 
   return {
     db, reglage, regler, resultat, parMessage, nouveauResultat, prerempli, completer, supprimerMessage,
-    aDecider, enAttente, decider, corriger, recalculer, membresClasses, membre, doitRappeler, doitAnnoncer, aRelancer, noterReponse, noterNotif, majNiveau, noterWin, salonsAAnnoncer, marquerAnnonces,
+    aDecider, enAttente, decider, corriger, recalculer, membresClasses, membre, reinitialiser, doitRappeler, doitAnnoncer, aRelancer, noterReponse, noterNotif, majNiveau, noterWin, salonsAAnnoncer, marquerAnnonces,
   };
 }
 

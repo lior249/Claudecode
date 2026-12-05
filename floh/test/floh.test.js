@@ -251,7 +251,7 @@ test('réglages', () => {
 test('commandes et réponses Discord', () => {
   const { commandes, reponseResultat } = require('../src/bot');
   const c = commandes();
-  assert.deepEqual(c.map((x) => x.name), ['configurer', 'valider', 'classement']);
+  assert.deepEqual(c.map((x) => x.name), ['configurer', 'valider', 'reinitialiser', 'classement']);
   assert.equal(c[0].options.length, 13);
   assert.deepEqual(c[0].options.map((o) => o.name).slice(5, 8), ['upgrade', 'notifications', 'test']);
   const base = { id: 7, auteur_id: '42', vues: 120000, abonnes: 800, dollars: 50 };

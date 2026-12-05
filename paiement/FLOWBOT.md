@@ -24,6 +24,7 @@ Le bot s'appelle **Floh** (Flohbot). Il remplace tous les anciens bots (Bob, Plu
 4. **Dès que tu valides** (ou annules, ou corriges) : totaux, rôle de club et classement #ranking-stats à jour tout de suite, sans aucune mention. Si c'est un gros win, il est **publié tout de suite** dans le salon win du membre (Elite → #wins-elite, Space ou gratuit → #wins-ovm). Sinon, il compte seulement dans le classement.
 5. À **18 h (GMT)** : **un seul @everyone** dans chaque salon win qui a reçu des gros wins depuis la dernière mention. C'est la seule mention de la journée.
 6. **Un ancien post** (avant Floh, ou pas suivi) : ajoute la réaction ⭐ dessus. Floh répond sous le post avec « Compléter mon résultat » et envoie un message privé à l'auteur pour l'inviter à le compléter (facultatif). Ensuite, même parcours.
+   Sur un résultat déjà validé dont le gros win n'est jamais parti, la ⭐ le publie tout de suite. Floh te dit toujours ce qu'il a fait dans ton salon de notifications. `/reinitialiser confirmer:True` remet tout à zéro (les réglages restent).
 7. **Un post supprimé** par le membre : s'il était validé, le résultat reste dans le classement ; sinon il ne compte plus.
 
 ## 2 bis. Le salon de test
