@@ -46,9 +46,12 @@ test('classement public : résultats envoyés par Floh, clubs, ordre par dollars
     const page = await (await m.get('/classement', { cookie: '' })).text();
     assert.match(page, /14 610 \$/, 'total généré dans OVM Space');
     assert.match(page, /Se connecter/);
-    const ordre = ['Kodjo', 'Awa', 'Esi'].map((n) => page.indexOf(`>${n}</b>`));
+    const ordre = ['Kodjo', 'Awa', 'Esi'].map((n) => page.indexOf(`>${n}</span>`));
     assert.ok(ordre.every((x, i) => x > 0 && (i === 0 || x > ordre[i - 1])), `ordre ${ordre}`);
-    assert.match(page, /💎 10K Club[\s\S]*Kodjo[\s\S]*🔥 5K Club[\s\S]*—[\s\S]*🐐 GOAT[\s\S]*Awa[\s\S]*Communauté[\s\S]*Esi/);
+    assert.match(page, /Le record OVM Space[\s\S]*9 <em>800<\/em>[\s\S]*Kodjo<\/b> · une seule vidéo/, 'le record en une vidéo');
+    assert.match(page, /Kodjo<\/span> <span class="o-cl" title="10K Club">💎/);
+    assert.match(page, /<b>1<\/b><span>💎 10K Club<\/span>[\s\S]*<b>1<\/b><span>🔥 5K Club et \+<\/span>[\s\S]*<b>2<\/b><span>🐐 GOAT et \+/);
+    assert.match(page, /Les plus grosses vidéos[\s\S]*Kodjo[\s\S]*3,4M vues/);
     assert.match(page, /niv-accompagnement">Kodjo/);
     // Profil public.
     const profil = await (await m.get('/classement/20001', { cookie: '' })).text();

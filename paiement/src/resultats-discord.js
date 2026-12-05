@@ -92,10 +92,11 @@ function creerResultatsDiscord({ db, maintenant = () => new Date() }) {
     const parMembre = new Map();
     for (const r of q.tous.all()) {
       const m = parMembre.get(r.discord_id) || { id: r.discord_id, nom: r.pseudo, avatar: null, niveau: r.niveau, dollars: 0, vues: 0, abonnes: 0,
-        recordVues: 0, recordAbonnes: 0, nb: 0, jours: new Set(), dernier: null };
+        recordVues: 0, recordAbonnes: 0, recordDollars: 0, recordDollarsLe: null, recordDollarsVues: 0, nb: 0, jours: new Set(), dernier: null };
       m.nom = r.pseudo; m.niveau = r.niveau; if (r.avatar) m.avatar = r.avatar;
       m.dollars += r.dollars; m.vues += r.vues; m.abonnes += r.abonnes; m.nb += 1;
       m.recordVues = Math.max(m.recordVues, r.vues); m.recordAbonnes = Math.max(m.recordAbonnes, r.abonnes);
+      if (r.dollars > m.recordDollars) { m.recordDollars = r.dollars; m.recordDollarsLe = r.poste_le; m.recordDollarsVues = r.vues; }
       m.jours.add(String(r.poste_le).slice(0, 10));
       if (!m.dernier || r.poste_le > m.dernier) m.dernier = r.poste_le;
       parMembre.set(r.discord_id, m);
