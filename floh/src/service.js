@@ -1,0 +1,221 @@
+'use strict';
+// Le cœur de Floh, sans Discord : résultats, validation du soir, totaux, clubs, gros wins.
+const { lireNombre, extraire } = require('./nombres');
+const { clubDe, rangClub, grosWin } = require('./logique');
+
+function ouvrirBase(fichier) {
+  const avant = process.emitWarning;
+  process.emitWarning = (w, ...r) => (String(w).includes('SQLite') ? undefined : avant.call(process, w, ...r));
+  const { DatabaseSync } = require('node:sqlite');
+  process.emitWarning = avant;
+  if (fichier !== ':memoire:' && fichier !== ':memory:') require('node:fs').mkdirSync(require('node:path').dirname(fichier), { recursive: true });
+  const db = new DatabaseSync(fichier === ':memoire:' ? ':memory:' : fichier);
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    CREATE TABLE IF NOT EXISTS resultats (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      message_id TEXT UNIQUE NOT NULL,
+      salon_id TEXT NOT NULL,
+      auteur_id TEXT NOT NULL,
+      pseudo TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      vues INTEGER, abonnes INTEGER, dollars INTEGER,
+      statut TEXT NOT NULL DEFAULT 'incomplet',
+      applique INTEGER NOT NULL DEFAULT 0,
+      reponse_id TEXT,
+      cree_le INTEGER NOT NULL, complete_le INTEGER, decide_le INTEGER, relance_le INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS resultats_statut ON resultats (statut, applique);
+    CREATE TABLE IF NOT EXISTS membres (
+      id TEXT PRIMARY KEY,
+      pseudo TEXT NOT NULL,
+      niveau TEXT NOT NULL DEFAULT 'gratuit',
+      total_dollars INTEGER NOT NULL DEFAULT 0,
+      total_vues INTEGER NOT NULL DEFAULT 0,
+      total_abonnes INTEGER NOT NULL DEFAULT 0,
+      record_vues INTEGER NOT NULL DEFAULT 0,
+      record_abonnes INTEGER NOT NULL DEFAULT 0,
+      nb_resultats INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS reglages (cle TEXT PRIMARY KEY, valeur TEXT);
+  `);
+  return db;
+}
+
+// Date et heure locales (« 2026-12-05 », 1190 pour 19 h 50) dans le fuseau donné.
+function heureLocale(ms, fuseau) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: fuseau, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  return { jour: `${p.year}-${p.month}-${p.day}`, minutes: Number(p.hour) * 60 + Number(p.minute) };
+}
+
+const LIMITE_DESCRIPTION = 1500;
+
+function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidjan', heureNotif = '19:50' } = {}) {
+  const db = base || ouvrirBase(':memoire:');
+  const [hh, mm] = heureNotif.split(':').map(Number);
+  const minutesNotif = hh * 60 + mm;
+
+  const reglage = (cle) => db.prepare('SELECT valeur FROM reglages WHERE cle = ?').get(cle)?.valeur ?? null;
+  const regler = (cle, valeur) => {
+    if (valeur === null || valeur === undefined || valeur === '') db.prepare('DELETE FROM reglages WHERE cle = ?').run(cle);
+    else db.prepare('INSERT INTO reglages (cle, valeur) VALUES (?, ?) ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur').run(cle, String(valeur));
+  };
+
+  const resultat = (id) => db.prepare('SELECT * FROM resultats WHERE id = ?').get(Number(id)) || null;
+  const parMessage = (messageId) => db.prepare('SELECT * FROM resultats WHERE message_id = ?').get(String(messageId)) || null;
+
+  // Un membre poste une capture dans #résultats.
+  function nouveauResultat({ messageId, salonId, auteurId, pseudo, description }) {
+    const existant = parMessage(messageId);
+    if (existant) return existant;
+    const desc = String(description || '').trim().slice(0, LIMITE_DESCRIPTION);
+    const { lastInsertRowid } = db.prepare('INSERT INTO resultats (message_id, salon_id, auteur_id, pseudo, description, cree_le) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(String(messageId), String(salonId), String(auteurId), String(pseudo), desc, maintenant());
+    return resultat(lastInsertRowid);
+  }
+
+  // Ce qui pré-remplit les champs : les chiffres déjà donnés, sinon ce que Floh a lu dans la description.
+  function prerempli(r) {
+    const lu = extraire(r.description);
+    const v = (c) => (r[c] ?? lu[c]);
+    return { description: r.description, vues: v('vues'), abonnes: v('abonnes'), dollars: v('dollars') };
+  }
+
+  // Le membre remplit (ou modifie) les 3 chiffres. Possible jusqu'à ta décision.
+  function completer(id, auteurId, champs) {
+    const r = resultat(id);
+    if (!r || r.statut === 'supprime') return { erreur: "Ce résultat n'existe plus." };
+    if (r.auteur_id !== String(auteurId)) return { erreur: 'Seul l\'auteur du résultat peut le compléter.' };
+    if (r.statut === 'approuve' || r.statut === 'refuse') return { erreur: 'Ce résultat a déjà été vérifié : il ne se modifie plus.' };
+    const chiffres = {};
+    for (const [c, nom] of [['vues', 'vues'], ['abonnes', 'abonnés'], ['dollars', 'dollars']]) {
+      const n = lireNombre(champs[c]);
+      if (n === null) return { erreur: `Le nombre de ${nom} est illisible. Écris un nombre, par exemple 12000, 12k ou 1,2M (0 si rien).` };
+      chiffres[c] = n;
+    }
+    const description = champs.description === undefined ? r.description : String(champs.description).trim().slice(0, LIMITE_DESCRIPTION);
+    if (!description) return { erreur: 'Ajoute une description de ton résultat.' };
+    db.prepare("UPDATE resultats SET vues = ?, abonnes = ?, dollars = ?, description = ?, statut = 'complet', complete_le = ? WHERE id = ?")
+      .run(chiffres.vues, chiffres.abonnes, chiffres.dollars, description, maintenant(), r.id);
+    return { resultat: resultat(r.id) };
+  }
+
+  // Le message d'origine a été supprimé : le résultat ne compte plus (sauf s'il est déjà dans le classement).
+  function supprimerMessage(messageId) {
+    const r = parMessage(messageId);
+    if (!r || r.applique) return null;
+    db.prepare("UPDATE resultats SET statut = 'supprime' WHERE id = ?").run(r.id);
+    return resultat(r.id);
+  }
+
+  const aDecider = () => db.prepare("SELECT * FROM resultats WHERE statut = 'complet' ORDER BY complete_le, id").all();
+  const decidesNonAppliques = () => db.prepare("SELECT * FROM resultats WHERE statut IN ('approuve', 'refuse') AND applique = 0 ORDER BY decide_le, id").all();
+
+  function enAttente() {
+    const d = decidesNonAppliques();
+    return { aDecider: aDecider().length, approuves: d.filter((r) => r.statut === 'approuve').length, refuses: d.filter((r) => r.statut === 'refuse').length };
+  }
+
+  // Ta décision sur un résultat (modifiable tant que le classement n'est pas actualisé).
+  function decider(id, decision) {
+    const r = resultat(id);
+    if (!r) return { erreur: 'Résultat introuvable.' };
+    if (!['approuve', 'refuse'].includes(decision)) return { erreur: 'Décision inconnue.' };
+    if (r.applique) return { erreur: 'Ce résultat est déjà dans le classement.' };
+    if (!['complet', 'approuve', 'refuse'].includes(r.statut)) return { erreur: 'Ce résultat n\'est pas prêt.' };
+    db.prepare('UPDATE resultats SET statut = ?, decide_le = ? WHERE id = ?').run(decision, maintenant(), r.id);
+    return { resultat: resultat(r.id) };
+  }
+
+  // Tu corriges les chiffres d'un membre avant d'approuver.
+  function corriger(id, champs) {
+    const r = resultat(id);
+    if (!r || r.applique || !['complet', 'approuve', 'refuse'].includes(r.statut)) return { erreur: 'Ce résultat ne peut plus être corrigé.' };
+    const chiffres = {};
+    for (const c of ['vues', 'abonnes', 'dollars']) {
+      const n = lireNombre(champs[c]);
+      if (n === null) return { erreur: `Le champ ${c} est illisible.` };
+      chiffres[c] = n;
+    }
+    db.prepare('UPDATE resultats SET vues = ?, abonnes = ?, dollars = ? WHERE id = ?').run(chiffres.vues, chiffres.abonnes, chiffres.dollars, r.id);
+    return { resultat: resultat(r.id) };
+  }
+
+  // « C'est bon, actualise » : les résultats approuvés entrent dans les totaux.
+  // niveauDe(id) donne l'appartenance actuelle du membre (accompagnement, community ou gratuit).
+  function actualiser({ niveauDe = () => null, pseudoDe = () => null } = {}) {
+    const decides = decidesNonAppliques();
+    const approuves = decides.filter((r) => r.statut === 'approuve');
+    const clubsAvant = new Map();
+    const wins = [];
+    db.exec('BEGIN');
+    try {
+      for (const r of approuves) {
+        let m = db.prepare('SELECT * FROM membres WHERE id = ?').get(r.auteur_id);
+        if (!m) {
+          db.prepare('INSERT INTO membres (id, pseudo) VALUES (?, ?)').run(r.auteur_id, r.pseudo);
+          m = db.prepare('SELECT * FROM membres WHERE id = ?').get(r.auteur_id);
+        }
+        if (!clubsAvant.has(m.id)) clubsAvant.set(m.id, clubDe(m.total_dollars));
+        db.prepare(`UPDATE membres SET total_dollars = total_dollars + ?, total_vues = total_vues + ?, total_abonnes = total_abonnes + ?,
+          record_vues = MAX(record_vues, ?), record_abonnes = MAX(record_abonnes, ?), nb_resultats = nb_resultats + 1 WHERE id = ?`)
+          .run(r.dollars, r.vues, r.abonnes, r.vues, r.abonnes, m.id);
+      }
+      for (const id of clubsAvant.keys()) {
+        const niveau = niveauDe(id);
+        const pseudo = pseudoDe(id);
+        if (niveau) db.prepare('UPDATE membres SET niveau = ? WHERE id = ?').run(niveau, id);
+        if (pseudo) db.prepare('UPDATE membres SET pseudo = ? WHERE id = ?').run(pseudo, id);
+      }
+      for (const r of approuves) {
+        const champ = grosWin(r);
+        if (champ) {
+          const niveau = db.prepare('SELECT niveau FROM membres WHERE id = ?').get(r.auteur_id).niveau;
+          wins.push({ resultat: r, champ, valeur: r[champ], niveau });
+        }
+      }
+      if (decides.length) db.prepare(`UPDATE resultats SET applique = 1 WHERE id IN (${decides.map(() => '?').join(',')})`).run(...decides.map((r) => r.id));
+      db.exec('COMMIT');
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw e;
+    }
+    const clubs = [];
+    for (const [id, avant] of clubsAvant) {
+      const apres = clubDe(db.prepare('SELECT total_dollars FROM membres WHERE id = ?').get(id).total_dollars);
+      if (rangClub(apres) > rangClub(avant)) clubs.push({ id, avant, apres });
+    }
+    regler('derniere_actualisation', maintenant());
+    return { approuves: approuves.length, refuses: decides.length - approuves.length, decides: decides.map((r) => resultat(r.id)), wins, clubs };
+  }
+
+  const membresClasses = () => db.prepare('SELECT * FROM membres WHERE nb_resultats > 0').all();
+  const membre = (id) => db.prepare('SELECT * FROM membres WHERE id = ?').get(String(id)) || null;
+
+  // La notification du soir : à partir de 19 h 50, une fois par jour, s'il y a quelque chose à vérifier.
+  function doitNotifier() {
+    const { jour, minutes } = heureLocale(maintenant(), fuseau);
+    if (minutes < minutesNotif || reglage('derniere_notif') === jour) return false;
+    const a = enAttente();
+    return a.aDecider + a.approuves + a.refuses > 0;
+  }
+  const marquerNotifie = () => regler('derniere_notif', heureLocale(maintenant(), fuseau).jour);
+
+  // Les résultats sans chiffres depuis 24 h : un rappel, une seule fois.
+  function aRelancer() {
+    const liste = db.prepare("SELECT * FROM resultats WHERE statut = 'incomplet' AND relance_le IS NULL AND cree_le <= ?").all(maintenant() - 24 * 3600 * 1000);
+    for (const r of liste) db.prepare('UPDATE resultats SET relance_le = ? WHERE id = ?').run(maintenant(), r.id);
+    return liste;
+  }
+
+  const noterReponse = (id, reponseId) => db.prepare('UPDATE resultats SET reponse_id = ? WHERE id = ?').run(String(reponseId), Number(id));
+  const majNiveau = (id, niveau, pseudo) => db.prepare('UPDATE membres SET niveau = ?, pseudo = COALESCE(?, pseudo) WHERE id = ?').run(niveau, pseudo || null, String(id));
+
+  return {
+    db, reglage, regler, resultat, parMessage, nouveauResultat, prerempli, completer, supprimerMessage,
+    aDecider, enAttente, decider, corriger, actualiser, membresClasses, membre, doitNotifier, marquerNotifie, aRelancer, noterReponse, majNiveau,
+  };
+}
+
+module.exports = { creerFloh, ouvrirBase, heureLocale };

@@ -1,0 +1,13 @@
+{
+  "name": "floh",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Floh, le bot Discord d'OVM Space : résultats des membres, validation, clubs, classement Overmaxx 30 et gros wins",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  },
+  "engines": { "node": ">=22.13" },
+  "dependencies": { "discord.js": "14.27.0" }
+}

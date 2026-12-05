@@ -1,28 +1,31 @@
-# Flowbot : cahier des charges (brouillon)
+# Floh : cahier des charges (brouillon)
 
-Brouillon du 5 décembre 2026, d'après ton message vocal. Rien n'est codé. Les points marqués **❓** attendent ta réponse.
+Version du 5 décembre 2026. Floh est codé dans le dossier `floh/` (installation : `floh/README.md`). Tout est en **dollars**.
 
 Le bot s'appelle **Floh** (Flohbot). Il remplace tous les anciens bots (Bob, PlugBot…), supprimés du serveur OVM Space. Le coaching n'est pas automatisé pour l'instant : tu envoies toi-même les liens.
 
 ## 1. Poster un résultat
 
 1. Le membre poste dans **#résultats** : une capture (ou vidéo) + une description de son résultat.
-2. Flowbot répond sous le message : « Ton résultat a l'air intéressant ! Donne-nous les chiffres » avec un bouton **Compléter mon résultat**.
+2. Floh répond sous le message : « Ton résultat a l'air intéressant ! Donne-nous les chiffres » avec un bouton **Compléter mon résultat**.
    - Seul l'auteur peut cliquer.
    - Le bouton ouvre une fenêtre que **lui seul voit**, avec 3 champs : **vues**, **abonnés gagnés**, **dollars gagnés** (0 si rien).
-3. Une fois rempli, le message de Flowbot affiche les 3 chiffres sous le résultat.
-4. Sans réponse au bout de 24 h : un rappel en message privé (❓ à confirmer).
+3. Une fois rempli, le message de Floh affiche les 3 chiffres sous le résultat.
+4. Sans réponse au bout de 24 h : un rappel en message privé.
 
-Flowbot peut lire les messages (autorisation « Message Content » de Discord). Mais « 1,2M », « 12k vues », « +300 abos » sont trop variables pour être lus sans erreur : il **pré-remplit** les champs avec ce qu'il a compris, et le membre corrige.
+Floh peut lire les messages (autorisation « Message Content » de Discord). Mais « 1,2M », « 12k vues », « +300 abos » sont trop variables pour être lus sans erreur : il **pré-remplit** les champs avec ce qu'il a compris, et le membre corrige.
 
-## 2. La validation
+## 2. La validation (chaque soir)
 
-❓ Proposition : chaque résultat complété arrive dans un salon privé **#validation** (toi seul), avec les chiffres, la capture et deux boutons **Valider** / **Refuser**.
-Un résultat ne compte (totaux, classement, rôles, salons win) **qu'une fois validé**, pour éviter les faux chiffres.
+1. À **19 h 50 (GMT)**, s'il y a des résultats, Floh t'envoie un message privé avec un bouton « Voir les résultats ».
+2. Pour chaque résultat : **Approuver**, **Refuser** ou **Corriger les chiffres**.
+3. Quand tout est vérifié : **C'est bon, actualiser le classement**. C'est seulement là que les totaux, les rôles, les gros wins et le classement sont mis à jour, puis Floh mentionne @everyone dans le salon stats.
+4. Tu as tout ton temps. Si tu n'actualises pas, la notification revient le lendemain à 19 h 50.
+5. `/valider` permet de le faire à n'importe quelle heure.
 
 ## 3. Les totaux de chaque membre
 
-Pour chaque membre, Flowbot additionne ses résultats validés : **vues totales**, **abonnés totaux**, **dollars totaux**.
+Pour chaque membre, Floh additionne ses résultats validés : **vues totales**, **abonnés totaux**, **dollars totaux**.
 On ne garde ni les images ni les vidéos, seulement les chiffres.
 
 ## 4. Les rôles (clubs)
@@ -61,7 +64,7 @@ Les pseudos sont coupés à 10 caractères pour que les colonnes tiennent sur t�
 
 ## 6. Les gros wins
 
-Quand un résultat validé atteint **au moins un palier** : **100 000 vues**, **500 abonnés** ou **50 $** en une seule vidéo, Flowbot le publie dans le salon win du niveau du membre :
+Quand un résultat validé atteint **au moins un palier** : **100 000 vues**, **500 abonnés** ou **50 $** en une seule vidéo, Floh le publie dans le salon win du niveau du membre :
 
 | Niveau du membre (selon son rôle) | Salon | Message sous le résultat | Lien en bas |
 |---|---|---|---|
@@ -76,14 +79,12 @@ Quand un résultat validé atteint **au moins un palier** : **100 000 vues**, **
 
 ## 7. Technique
 
-- Un nouveau petit programme `flowbot`, dans son propre conteneur Docker sur le même serveur.
+- Un nouveau petit programme `floh`, dans son propre conteneur Docker sur le même serveur.
 - Sa propre base (les membres, leurs résultats et leurs totaux).
-- Tu crées l'application « Flowbot » sur le portail développeur Discord ; je te donne la procédure pas à pas.
+- Tu crées l'application « Floh » sur le portail développeur Discord : la procédure est dans `floh/README.md`.
 
-## 8. À me donner
+## 8. Les réglages
 
-- La liste des salons et des rôles du serveur (ou je te propose une organisation complète).
-- Les liens des offres (Community, Accompagnement).
-- Une capture d'exemple du classement.
+Les salons, les rôles et les liens des offres se règlent dans Discord avec `/configurer` : pas besoin de me les donner.
 
 Les paiements sont coupés pour l'instant. Le site sera refait plus tard, de A à Z ; Floh ne gère pas les rôles de paiement pour le moment.
