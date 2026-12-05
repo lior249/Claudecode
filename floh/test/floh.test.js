@@ -488,11 +488,14 @@ test('concours au mérite : lots par place, classement des participants (🚀) s
   assert.deepEqual(k.aLivrer().map((g) => g.rang), [2]);
 });
 
-test('salon des résultats : seul un message avec une image (ou vidéo) est un résultat', () => {
+test('salon des résultats : seul un message avec une image est un résultat', () => {
   const { estResultat } = require('../src/bot');
   const msg = (pieces) => ({ attachments: new Map(pieces.map((p, n) => [String(n), p])) });
   assert.equal(estResultat(msg([])), false);
   assert.equal(estResultat(msg([{ name: 'doc.pdf', contentType: 'application/pdf' }])), false);
   assert.equal(estResultat(msg([{ name: 'capture.png', contentType: 'image/png' }])), true);
-  assert.equal(estResultat(msg([{ name: 'video.mov' }])), true);
+  assert.equal(estResultat(msg([{ name: 'voice-message.ogg', contentType: 'audio/ogg' }])), false);
+  assert.equal(estResultat(msg([{ name: 'video.mp4', contentType: 'video/mp4' }])), false);
+  assert.equal(estResultat(msg([{ name: 'notes.txt', contentType: 'text/plain' }])), false);
+  assert.equal(estResultat(msg([{ name: 'capture.jpg' }])), true);
 });

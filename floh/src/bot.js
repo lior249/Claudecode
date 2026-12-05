@@ -77,8 +77,9 @@ function commandes() {
 
 const bouton = (id, label, style = ButtonStyle.Secondary) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
 const lien = (url, label) => new ButtonBuilder().setURL(url).setLabel(label).setStyle(ButtonStyle.Link);
-// Une pièce jointe est une image ou une vidéo (par son type, ou par son extension si Discord ne le donne pas).
-const estMedia = (a) => /^(image|video)\//.test(a.contentType || '') || /\.(png|jpe?g|gif|webp|heic|mp4|mov|webm)$/i.test(a.name || '');
+// Seule une image compte (par son type, ou par son extension si Discord ne le donne pas).
+// Audio, message vocal, vidéo, fichier, lien ou texte seul : ce n'est pas un résultat.
+const estMedia = (a) => /^image\//.test(a.contentType || '') || (!a.contentType && /\.(png|jpe?g|gif|webp|heic)$/i.test(a.name || ''));
 const estResultat = (msg) => [...msg.attachments.values()].some(estMedia);
 const rangee = (...b) => new ActionRowBuilder().addComponents(...b.filter(Boolean));
 const lienPost = (guildId, r) => `https://discord.com/channels/${guildId}/${r.salon_id}/${r.message_id}`;
@@ -617,7 +618,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
       if (!msg.guild || msg.author.bot || msg.guild.id !== config.guildId) return;
       const test = msg.channelId === R('salon_test');
       if (!test && msg.channelId !== R('salon_resultats')) return;
-      // Un résultat = une capture (ou une vidéo) jointe. Un message sans image, c'est de la discussion : Floh ne fait rien.
+      // Un résultat = une image jointe (capture). Un message sans image, c'est de la discussion : Floh ne fait rien.
       if (!estResultat(msg)) return;
       const r = f.nouveauResultat({ messageId: msg.id, salonId: msg.channelId, auteurId: msg.author.id, pseudo: msg.member?.displayName || msg.author.username, description: msg.content, test });
       if (r.reponse_id) return;
