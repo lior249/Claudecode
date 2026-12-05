@@ -83,22 +83,27 @@ const STYLE_CLASSEMENT = `<style>
   table.cl .membre-cl .avatar-cl { width:34px; height:34px; font-size:14px; }
   table.cl .membre-cl a { color:#fff; text-decoration:none; font-weight:600; } table.cl .membre-cl small { display:block; color:var(--doux); font-size:12px; }
   .ma-place { border:1px solid var(--bord-fort); border-radius:14px; padding:12px 14px; margin-bottom:14px; font-size:14px; }
-  /* Téléphone : tout en lignes. */
+  /* Téléphone : textes plus petits, toutes les colonnes sauf le rôle. */
   @media (max-width: 760px) {
     .cl-stats { grid-template-columns:1fr 1fr; } .cl-stat.evenements { grid-column:1 / -1; } .cl-stat b { font-size:22px; }
     .podium { grid-template-columns:1fr; gap:10px; }
-    .metal > .interieur, .metal.or > .interieur { padding:12px 14px; flex-direction:row; align-items:center; gap:10px; }
+    .metal > .interieur, .metal.or > .interieur { padding:12px 14px; gap:10px; }
     .medaille { width:34px; height:52px; top:-8px; right:10px; }
-    .qui { flex:1; padding-right:0; } .avatar-cl { width:42px; height:42px; font-size:16px; }
-    .chiffres { display:block; text-align:right; } .chiffres > div:not(.gros) { display:none; } .chiffres small { display:none; }
-    .chiffres .gros b, .metal.or .chiffres .gros b { font-size:18px; }
-    .metal.or .chiffres { margin-right:34px; }
+    .qui { padding-right:40px; gap:10px; } .avatar-cl { width:38px; height:38px; font-size:15px; }
+    .qui .nom { font-size:14.5px; } .qui .pseudo { font-size:11.5px; }
+    .chiffres { grid-template-columns:1.3fr 1fr 1fr; gap:6px; } .chiffres .gros { grid-column:auto; }
+    .chiffres small { font-size:9.5px; letter-spacing:.04em; }
+    .chiffres b, .chiffres .gros b, .metal.or .chiffres .gros b { font-size:15px; }
     .roles { display:none; }
-    table.cl thead { display:none; }
-    table.cl, table.cl tbody, table.cl tr { display:block; } table.cl { border:0; }
-    table.cl tr { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:10px; padding:10px 4px; border-bottom:1px solid var(--bord); }
-    table.cl td { padding:0; border:0; background:none !important; } table.cl td.optionnel { display:none; }
-    table.cl tr.moi { background:#1b1b10; border-radius:12px; padding:10px 8px; }
+    .classement { padding:12px 8px; } .classement h2 { font-size:18px; margin:0 0 10px 6px; }
+    table.cl { font-size:12px; border:0; table-layout:auto; }
+    table.cl th { font-size:10.5px; padding:6px 4px; } table.cl td { padding:8px 4px; }
+    table.cl th:first-child, table.cl td:first-child { padding-left:2px; }
+    table.cl .role-cl, table.cl .long, table.cl .membre-cl small, table.cl .tr-cl span { display:none; }
+    table.cl .n { min-width:20px; height:20px; font-size:10.5px; }
+    table.cl .membre-cl { gap:6px; } table.cl .membre-cl .avatar-cl { width:24px; height:24px; font-size:11px; }
+    table.cl .membre-cl a { display:block; max-width:24vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    table.cl td:nth-child(n+3), table.cl th:nth-child(n+3) { white-space:nowrap; }
   }
 </style>`;
 
@@ -168,11 +173,11 @@ function pageClassement(config, { espace, top, totalRevenus, totalMembres, monRa
   ${podium.length ? `<section class="podium" aria-label="Podium">${podium.map((m, i) => cartePodium(m, metaux[i])).join('')}</section>`
     : '<div class="carte"><p class="doux" style="margin:0">Le classement apparaîtra avec les premiers comptes rendus validés.</p></div>'}
   ${reste.length ? `<section class="classement"><h2>Classement général</h2>
-    <table class="cl"><thead><tr><th>Rang</th><th>Membre</th><th>Revenus générés</th><th class="optionnel">Vues</th><th class="optionnel">Jours</th><th class="optionnel">Rôle</th></tr></thead><tbody>
+    <table class="cl"><thead><tr><th>Rang</th><th>Membre</th><th>Revenus<span class="long"> générés</span></th><th>Vues</th><th>Jours</th><th class="role-cl">Rôle</th></tr></thead><tbody>
     ${reste.map((m) => `<tr${m.id === moi ? ' class="moi"' : ''} data-lien="/classement/${encodeURIComponent(m.id)}"><td><span class="n">${m.rang}</span></td>
       <td><div class="membre-cl">${avatar(m)}<div><a href="/classement/${encodeURIComponent(m.id)}">${echapper(m.nom)}</a><small>@${echapper(m.pseudo || '')}</small>${trophee(m)}</div></div></td>
-      <td><b>${dollars(m.revenus)}</b></td><td class="optionnel">${vuesCourtes(m.vues)}</td><td class="optionnel">${feu(m.chaine)}${m.jours}</td>
-      <td class="optionnel">${pastilleRole(roleLePlusHaut(m.recompenses) || (m.elite ? 'elite' : 'membre'))}</td></tr>`).join('')}
+      <td><b>${dollars(m.revenus)}</b></td><td>${vuesCourtes(m.vues)}</td><td>${feu(m.chaine)}${m.jours}</td>
+      <td class="role-cl">${pastilleRole(roleLePlusHaut(m.recompenses) || (m.elite ? 'elite' : 'membre'))}</td></tr>`).join('')}
     </tbody></table></section>` : ''}
   <script>document.querySelectorAll('[data-lien]').forEach(function (el) { el.addEventListener('click', function (e) {
     if (e.target.closest('a, button, form')) return; location.href = el.getAttribute('data-lien'); }); });</script>`, espace, 'classement');
