@@ -22,7 +22,7 @@ function configTest(extra = {}) {
     SASPAY_API_KEY: 'k', SASPAY_WEBHOOK_SECRET: SECRET_WEBHOOK, WHOP_API_KEY: 'k',
     DISCORD_CLIENT_ID: '1', DISCORD_CLIENT_SECRET: 's', DISCORD_GUILD_ID: '300000000000000001',
     DISCORD_ADMIN_ID: ADMIN, DISCORD_ROLE_COMMUNITY: ROLES.community, DISCORD_ROLE_ELITE: ROLES.elite, DISCORD_ROLE_GOAT: ROLES.goat, DISCORD_ROLE_ATTENTE: ROLES.attente,
-    LIEN_DISCORD: 'https://discord.gg/test', TALLY_SIGNING_SECRET: 'tallysecret', FLOH_CLE: 'cle-floh-test', ...extra,
+    LIEN_DISCORD: 'https://discord.gg/test', TALLY_SIGNING_SECRET: 'tallysecret', FLOH_CLE: 'cle-floh-test', PARCOURS_OVM: 'non', ...extra,
   };
   const avant = { ...process.env };
   for (const k of Object.keys(process.env)) if (/^(PRIX_|WHOP_|SASPAY_|DISCORD_|TALLY_|WISTIA_|DUREE_|COACHING_)/.test(k)) delete process.env[k];

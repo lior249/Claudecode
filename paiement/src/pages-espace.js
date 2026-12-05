@@ -69,6 +69,7 @@ function navEspace(espace = {}) {
       { cle: 'traiter', libelle: 'À traiter', lien: '/admin/a-traiter', icone: 'traiter', badge: espace.aTraiterParcours || null },
       { cle: 'calendrier', libelle: 'Calendrier', lien: '/admin', icone: 'calendrier' },
       { cle: 'eleves', libelle: 'Élèves Elite', lien: '/admin/eleves', icone: 'eleves' },
+      { cle: 'gros-coachings', libelle: 'Gros coachings', lien: '/admin/gros-coachings', icone: 'calendrier' },
       { cle: 'formation', libelle: 'Formation', lien: '/formation', icone: 'formation' },
       ...(espace.ressources ? [{ cle: 'ressources', libelle: 'Ressources', lien: '/ressources', icone: 'ressources' }] : []));
   }
@@ -101,7 +102,7 @@ function pageEspace(titre, contenu, espace, actif, options = {}) {
       { cle: 'coach', libelle: 'Profil', lien: '/coach', icone: 'profil', actifs: ['coach', 'classement'] },
       { cle: 'traiter', libelle: 'À traiter', lien: '/admin/a-traiter', icone: 'traiter', badge: espace.aTraiterParcours || 0 },
       { cle: 'calendrier', libelle: 'Calendrier', lien: '/admin', icone: 'calendrier' },
-      { cle: 'gestion', libelle: 'Gestion', lien: '/admin/gestion', icone: 'gestion', actifs: ['gestion', 'planifier', 'eleves', 'ressources', 'formation'] }]
+      { cle: 'gestion', libelle: 'Gestion', lien: '/admin/gestion', icone: 'gestion', actifs: ['gestion', 'planifier', 'eleves', 'ressources', 'formation', 'gros-coachings'] }]
       : espace && espace.parcours ? [
       { cle: 'profil', libelle: 'Profil', lien: '/profil', icone: 'profil', actifs: ['profil', 'communaute', 'notifications'], badge: espace.notifsNonLues || 0 },
       { cle: 'parcours', libelle: 'Parcours', lien: '/parcours', icone: 'drapeau', actifs: ['parcours', 'formation'] },

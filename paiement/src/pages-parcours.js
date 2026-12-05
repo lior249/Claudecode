@@ -526,11 +526,12 @@ function fenetreAFaire(r) {
     setTimeout(function () { d.showModal(); }, 300); // la fenêtre arrive 0,3 s après la page
   })();</script>`;
 }
-function pageParcours(config, { espace, parcours: p, tache, prochain, derniere, formation, stats, rappel, activite = {}, aujourdhui, chaine = 0, lienWhop = null }) {
+function pageParcours(config, { espace, parcours: p, tache, prochain, derniere, formation, stats, rappel, activite = {}, aujourdhui, chaine = 0, lienWhop = null, avant = '' }) {
   return page('Mon parcours', `
   <div class="titre-page"><div><p class="etiquette">Overmaxx Elite · jour ${jourDe(p)} sur 90</p><h1>Mon parcours</h1></div></div>
   ${frise(p.etape)}
   ${fenetreAFaire(rappel)}
+  ${avant}
   <div class="colonnes-2">
     <div>
       <div class="carte a-faire">

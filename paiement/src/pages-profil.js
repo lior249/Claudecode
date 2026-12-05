@@ -365,7 +365,7 @@ function pageTrophees(config, { espace, salle, membre, mesures = {}, detenteurs 
 }
 
 function pageMonProfil(config, { espace, parcours: p, prenom, avatar, stats, role, jourDepuis, jours, chaine, flamme, derniers7, tache, suivis, concurrents = [], activite = {}, aujourdhui, nbSuivis, nbConcurrents, invitations, notifications, rappel,
-  rang, totalClasses, revenusMois, objectif, seances = [], remarquesNouvelles = 0, annonce, salleTrophees: salle }) {
+  rang, totalClasses, revenusMois, objectif, seances = [], remarquesNouvelles = 0, annonce, salleTrophees: salle, coachingReserve = null }) {
   const nom = prenom || p.pseudo || 'Membre';
   const roue = jours.map((d) => `<button type="button" class="roue-jour${d.aujourdhui ? ' aujourdhui' : ''}${d.futur ? ' futur' : ''}" data-jour="${d.j}" data-e="${d.e}" aria-label="${echapper(jourLisible(d.j))}">
       <span class="pts"><i></i></span><small>${JOURS_COURTS[new Date(`${d.j}T12:00:00Z`).getUTCDay()]}</small><b>${Number(d.j.slice(8))}</b></button>`).join('');
@@ -383,6 +383,7 @@ function pageMonProfil(config, { espace, parcours: p, prenom, avatar, stats, rol
   ${fenetreAFaire(rappel)}
   <div class="pf">
     ${carteAnnonce(annonce)}
+    ${coachingReserve ? `<a class="carte" href="/parcours" style="display:block;margin:0 0 16px;border-color:#3d4a14;color:#fff;text-decoration:none"><p class="etiquette" style="margin:0 0 4px;color:#c8f23a">Coaching</p><b>${echapper(coachingReserve)}</b></a>` : ''}
     <div class="pf-haut">
       <div class="pf-groupe">
         <label class="pf-icone pf-menu" for="menu-ouvert" aria-label="Ouvrir le menu">${ICONES.menu}</label>

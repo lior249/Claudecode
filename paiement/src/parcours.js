@@ -134,6 +134,7 @@ function creerParcours({ db, config, maintenant = () => new Date() }) {
       const finLe = fin ? new Date(fin) : new Date(debut.getTime() + 90 * 24 * H);
       q.creer.run(discordId, pseudo || null, nom || null, iso(), debut.toISOString(), finLe.toISOString(), iso(), iso());
       q.rouvrir.run(iso(), discordId); // accès rouvert : il retrouve son parcours là où il en était
+      if (api.demarrage) api.demarrage.accueillir(q.get.get(discordId));
       return q.get.get(discordId);
     },
     // Accès au site refusé : son parcours ne s'ouvre plus et sort des listes (rien n'est effacé).
@@ -549,6 +550,9 @@ function creerParcours({ db, config, maintenant = () => new Date() }) {
     tache(discordId) {
       const p = q.get.get(discordId);
       if (!p) return null;
+      // Nouveau parcours (coaching de démarrage, tests, BANANA13) : sa propre tâche jusqu'à la maintenance.
+      const nouvelle = api.demarrage && api.demarrage.tache(discordId);
+      if (nouvelle) return nouvelle;
       const depuis = new Date(p.etape_depuis).getTime();
       const fin = (duree) => ({ fin: new Date(depuis + duree).toISOString(), duree });
       const envois = EMPLACEMENTS[p.etape] ? q.soumissionsEtape.all(discordId, p.etape) : [];
@@ -585,6 +589,8 @@ function creerParcours({ db, config, maintenant = () => new Date() }) {
 
     // Le suivi de l'étape 4 (src/suivi.js), branché par l'application.
     suivi: null,
+    // Le nouveau parcours (src/demarrage.js), branché par l'application.
+    demarrage: null,
 
     // Pour la page À traiter du coach.
     aTraiter() {

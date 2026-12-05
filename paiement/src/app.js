@@ -32,6 +32,8 @@ const { creerEvenements } = require('./evenements');
 const { creerUpdatesMois } = require('./updates-mois');
 const { lienCompte } = require('./tiktok');
 const PF = require('./pages-profil');
+const DM = require('./pages-demarrage');
+const { creerDemarrage } = require('./demarrage');
 const { roleLePlusHaut } = require('./pages-classement');
 const { verifierReponses } = require('./formulaires');
 const { creerExercices } = require('./exercices');
@@ -60,6 +62,9 @@ function creerApp({ config, commandes, whop, coaching, oauth, bob, candidatures,
   const suivi = suiviDonne || creerSuivi({ db: commandes.db, parcours });
   const sinistres = sinistresDonnes || creerSinistres({ db: commandes.db, parcours });
   if (!parcours.suivi) parcours.suivi = suivi;
+  // Nouveau parcours : coaching de démarrage, 7 tests, BANANA13 (les élèves déjà là passent en maintenance au lancement).
+  const demarrage = creerDemarrage({ db: commandes.db, config, parcours, maintenant: (coaching && coaching.maintenant) || (() => new Date()) });
+  parcours.demarrage = demarrage;
   const push = pushDonne || require('./push').creerPush({ db: commandes.db, config });
   // Rôles donnés à la main : les réponses du coach (Oui / Non), partagées avec Bob.
   const acces = accesManuels || (bob && bob.acces) || creerAccesManuels({ db: commandes.db, parcours, coaching });
@@ -1368,19 +1373,152 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     compter('SELECT jour j, COUNT(*) n FROM comptes_rendus WHERE discord_id = ? AND envoye_le IS NOT NULL AND jour >= ? GROUP BY j');
     return n;
   }
+  // Le nouveau parcours, tant que le coaching de démarrage n'est pas validé.
+  const PHASES_DEMARRAGE = ['reserver1', 'tests', 'pret', 'delai'];
+  const enDemarrage = (id) => { const e = demarrage.etat(id); return e && PHASES_DEMARRAGE.includes(e.phase) ? e : null; };
   app.get('/parcours', (req, res) => {
     const x = membreParcours(req, res, '/parcours');
     if (!x) return;
+    const dm = enDemarrage(x.session.id);
+    if (dm && dm.phase === 'reserver1') return res.redirect(303, '/parcours/gros-coaching');
+    if (dm) {
+      const fait = { reserve: 'Ton coaching de démarrage est réservé. Commence les tests.', confirme: 'C\'est confirmé : ton coach est notifié.', demande: 'Demande envoyée à ton coach.' }[req.query.fait];
+      return res.send(DM.pageDemarrage(config, { espace: x.espace, etat: dm, message: fait ? { texte: fait } : null }));
+    }
     const prochaine = coaching.prochainesSeances(x.session.id, 14)[0];
     res.send(V.pageParcours(config, { espace: x.espace, parcours: x.p, tache: parcours.tache(x.session.id), rappel: aFaireDe(x.p),
       prochain: prochaine ? prochaine.debut : null, derniere: parcours.remarques(x.session.id)[0] || null, formation: formationDe(x.session.id),
       stats: x.p.etape >= 4 ? suivi.stats(x.session.id) : null, activite: activiteDe(x.session.id), aujourdhui: aujourdhuiDe(x.p),
-      chaine: communaute.chaine(x.session.id), lienWhop: config.offres.elite.lienFormation || null }));
+      chaine: communaute.chaine(x.session.id), lienWhop: config.offres.elite.lienFormation || null, avant: DM.encartGros2(demarrage.etat(x.session.id)) }));
   });
+
+  // ---- Nouveau parcours : coaching de démarrage, tests, BANANA13 ----
+  app.get('/parcours/gros-coaching', (req, res) => {
+    const x = membreParcours(req, res, '/parcours/gros-coaching');
+    if (!x) return;
+    const e = demarrage.etat(x.session.id);
+    if (!e || !['reserver1', 'reserver2'].includes(e.phase)) return res.redirect(303, '/parcours');
+    res.send(DM.pageGrille(config, { espace: x.espace, numero: e.phase === 'reserver2' ? 2 : 1, jours: demarrage.grille(x.session.id),
+      message: req.query.erreur ? { erreur: true, texte: String(req.query.erreur).slice(0, 200) } : null }));
+  });
+  app.post('/parcours/gros-coaching', formulaire, (req, res) => {
+    const x = membreParcours(req, res, '/parcours/gros-coaching');
+    if (!x) return;
+    const [date, bloc] = String(req.body.creneau || '').split('|');
+    const r = demarrage.reserver(x.session.id, date, bloc);
+    if (r.erreur) return res.redirect(303, `/parcours/gros-coaching?erreur=${encodeURIComponent(r.erreur)}`);
+    const quand = `${DM.dateLongue(date)}, ${require('./demarrage').BLOCS[bloc].libelle} GMT`;
+    prevenir('activiteEleve', x.p, `a réservé son **${r.numero === 1 ? 'coaching de démarrage' : '2e gros coaching'}** : ${quand}.`, `/admin/gros-coachings/${encodeURIComponent(x.session.id)}`);
+    res.redirect(303, r.numero === 1 ? '/parcours?fait=reserve' : '/parcours');
+  });
+  app.get('/parcours/test/:n', (req, res) => {
+    const x = membreParcours(req, res, `/parcours/test/${encodeURIComponent(req.params.n)}`);
+    if (!x) return;
+    const e = enDemarrage(x.session.id);
+    const test = require('./demarrage').TESTS.find((t) => String(t.n) === req.params.n);
+    if (!e || !test || !['tests', 'pret'].includes(e.phase)) return res.redirect(303, '/parcours');
+    res.send(DM.pageTest(config, { espace: x.espace, test, envois: e.envois.filter((y) => y.test === test.n), verrouille: Boolean(e.banana_le),
+      message: req.query.erreur ? { erreur: true, texte: String(req.query.erreur).slice(0, 200) } : req.query.fait ? { texte: `Partie ${Number(req.query.fait) === 2 ? 2 : 1} envoyée.` } : null }));
+  });
+  app.post('/parcours/test/:n/:partie', express.urlencoded({ extended: false, limit: '200kb' }), (req, res) => {
+    const x = membreParcours(req, res, '/parcours');
+    if (!x) return;
+    const r = demarrage.envoyerTest(x.session.id, req.params.n, req.params.partie, { texte: req.body.texte, fichiers: req.body.fichiers });
+    const n = encodeURIComponent(req.params.n);
+    if (r.erreur) return res.redirect(303, `/parcours/test/${n}?erreur=${encodeURIComponent(r.erreur)}`);
+    if (r.etat.nbEnvois === r.etat.total) prevenir('activiteEleve', x.p, `a envoyé ses **${r.etat.total} parties des tests**.`, `/admin/gros-coachings/${encodeURIComponent(x.session.id)}`);
+    res.redirect(303, Number(req.params.partie) === 1 ? `/parcours/test/${n}?fait=1#partie-2` : '/parcours');
+  });
+  app.post('/api/demarrage/fichier', async (req, res) => {
+    const m = membreApi(req);
+    if (m.erreur) { req.resume(); return res.status(m.statut).json({ erreur: m.erreur }); }
+    const e = enDemarrage(m.session.id);
+    if (!e || e.phase !== 'tests') { req.resume(); return res.status(403).json({ erreur: 'Les tests ne sont pas ouverts.' }); }
+    try {
+      const r = await demarrage.recevoirFichier(m.session.id, req, { type: req.get('content-type'), taille: Number(req.get('content-length')) || 0 });
+      if (r.erreur) { req.resume(); return res.status(400).json(r); }
+      return res.json(r);
+    } catch (err) {
+      console.error('[demarrage] fichier :', err.message);
+      return res.status(500).json({ erreur: 'L\'envoi a échoué. Réessaie.' });
+    }
+  });
+  app.get('/parcours/confirmer', (req, res) => {
+    const x = membreParcours(req, res, '/parcours/confirmer');
+    if (!x) return;
+    const e = enDemarrage(x.session.id);
+    if (!e || e.phase !== 'tests' || e.nbEnvois < e.total) return res.redirect(303, '/parcours');
+    res.send(DM.pageConfirmer(config, { espace: x.espace, message: req.query.erreur ? { erreur: true, texte: String(req.query.erreur).slice(0, 200) } : null }));
+  });
+  app.post('/parcours/confirmer', formulaire, (req, res) => {
+    const x = membreParcours(req, res, '/parcours/confirmer');
+    if (!x) return;
+    const r = demarrage.confirmer(x.session.id, { mot: String(req.body.mot || '').trim(), capture: imageDe(req.body.capture, x.session.id) });
+    if (r.erreur) return res.redirect(303, `/parcours/confirmer?erreur=${encodeURIComponent(r.erreur)}`);
+    const pr = r.etat.prochain;
+    prevenir('activiteEleve', x.p, `a **confirmé son coaching de démarrage** (BANANA13)${pr ? ` : ${DM.dateLongue(pr.date)}, ${require('./demarrage').BLOCS[pr.bloc].libelle} GMT` : ''}. Écris-lui sur Discord pour le préparer.`, `/admin/gros-coachings/${encodeURIComponent(x.session.id)}`);
+    res.redirect(303, '/parcours?fait=confirme');
+  });
+  app.post('/parcours/demander', formulaire, (req, res) => {
+    const x = membreParcours(req, res, '/parcours');
+    if (!x) return;
+    const r = demarrage.demander(x.session.id, req.body.texte);
+    if (!r.erreur) prevenir('activiteEleve', x.p, `**demande le coaching de démarrage** (délai dépassé)${r.etat.demande_texte ? ` : « ${r.etat.demande_texte.slice(0, 300)} »` : ''}. Autorise-le quand vous en avez parlé.`, '/admin/gros-coachings');
+    res.redirect(303, r.erreur ? '/parcours' : '/parcours?fait=demande');
+  });
+
+  // Coach : disponibilités des gros coachings, élèves bloqués, étapes à valider, tests des élèves.
+  const nomEleveGc = (id) => (qProfils.get.get(id) || {}).prenom || ((parcours.get(id) || {}).pseudo) || id;
+  const MESSAGES_GC = { autorise: 'Autorisé : il peut choisir un nouveau créneau.', valide1: 'Étape validée : maintenance ouverte et 2e gros coaching à réserver.', valide2: 'Étape validée : il passe en maintenance.' };
+  app.get('/admin/gros-coachings', (req, res) => {
+    if (!estAdmin(req, res, '/admin/gros-coachings')) return;
+    const session = lireSession(req, config.secretApp);
+    res.send(DM.pageGrosCoachings(config, { espace: espaceDe(session), jours: demarrage.planning(4), eleves: demarrage.eleves(), nomDe: nomEleveGc,
+      maintenant: (coaching.maintenant || (() => new Date()))(),
+      message: req.query.erreur ? { erreur: true, texte: String(req.query.erreur).slice(0, 200) } : MESSAGES_GC[req.query.fait] ? { texte: MESSAGES_GC[req.query.fait] } : null }));
+  });
+  app.post('/admin/gros-coachings/dispo', formulaire, (req, res) => {
+    if (!estAdmin(req, res, '/admin/gros-coachings')) return;
+    const [date, bloc] = String(req.body.creneau || '').split('|');
+    const r = demarrage.basculerDispo(date, bloc);
+    res.redirect(303, r.erreur ? `/admin/gros-coachings?erreur=${encodeURIComponent(r.erreur)}` : '/admin/gros-coachings');
+  });
+  app.get('/admin/gros-coachings/:id', (req, res) => {
+    if (!estAdmin(req, res, '/admin/gros-coachings')) return;
+    const session = lireSession(req, config.secretApp);
+    const e = demarrage.etat(req.params.id);
+    if (!e) return res.status(404).send(P.pageMessage(config, 'Introuvable', 'Cet élève n\'est pas dans le nouveau parcours.', { lien: '/admin/gros-coachings', texteLien: 'Gros coachings' }));
+    res.send(DM.pageEleveDemarrage(config, { espace: espaceDe(session), etat: e, nom: nomEleveGc(e.discord_id), fichiers: demarrage.fichier }));
+  });
+  app.post('/admin/gros-coachings/:id/autoriser', formulaire, (req, res) => {
+    if (!estAdmin(req, res, '/admin/gros-coachings')) return;
+    const r = demarrage.autoriser(req.params.id);
+    if (!r.erreur) prevenir('messageEleve', parcours.get(req.params.id), 'Ton coach t\'autorise à replanifier ton **coaching de démarrage** : choisis un nouveau créneau.', '/parcours/gros-coaching');
+    res.redirect(303, r.erreur ? `/admin/gros-coachings?erreur=${encodeURIComponent(r.erreur)}` : '/admin/gros-coachings?fait=autorise');
+  });
+  app.post('/admin/gros-coachings/:id/valider', formulaire, (req, res) => {
+    if (!estAdmin(req, res, '/admin/gros-coachings')) return;
+    const numero = Number(req.body.numero) === 2 ? 2 : 1;
+    const r = demarrage.valider(req.params.id, numero);
+    if (!r.erreur) prevenir('messageEleve', parcours.get(req.params.id), numero === 1
+      ? 'Ton **coaching de démarrage** est validé : tu peux réserver tes coachings de maintenance et ton 2e gros coaching.'
+      : 'Ton **2e gros coaching** est validé : place à la maintenance.', '/parcours');
+    res.redirect(303, r.erreur ? `/admin/gros-coachings?erreur=${encodeURIComponent(r.erreur)}` : `/admin/gros-coachings?fait=valide${numero}`);
+  });
+  app.get('/admin/demarrage/fichier/:nom', (req, res) => {
+    const session = lireSession(req, config.secretApp);
+    const f = demarrage.fichier(req.params.nom);
+    const chemin = demarrage.cheminFichier(req.params.nom);
+    if (!session || !f || !chemin || (!estLeCoach(session) && session.id !== f.discord_id)) return res.status(404).end();
+    res.set('Cache-Control', 'private, max-age=86400');
+    res.type(f.type).sendFile(chemin, (err) => { if (err && !res.headersSent) res.status(404).end(); });
+  });
+
   app.get('/parcours/etape-:n', (req, res) => {
     const n = Number(req.params.n);
     const x = membreParcours(req, res, `/parcours/etape-${n}`);
     if (!x) return;
+    if (enDemarrage(x.session.id)) { res.redirect(302, '/parcours'); return; }
     if (![1, 2, 3, 4].includes(n) || x.p.etape < n) { res.redirect(302, '/parcours'); return; }
     const commun = { espace: x.espace, parcours: x.p, tache: parcours.tache(x.session.id), maxMo };
     if (n === 4) { res.send(pageEtape4(x, commun, MESSAGES_ETAPE4[req.query.ok] ? { texte: MESSAGES_ETAPE4[req.query.ok] } : null)); return; }
@@ -2313,7 +2451,8 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
   app.get('/profil', (req, res) => {
     const x = membreParcours(req, res, '/profil', { sinistreOk: true });
     if (!x) return;
-    res.send(PF.pageMonProfil(config, { espace: x.espace, ...donneesMonProfil(x.p), rappel: aFaireDe(x.p) }));
+    const dm = demarrage.etat(x.session.id);
+    res.send(PF.pageMonProfil(config, { espace: x.espace, ...donneesMonProfil(x.p), rappel: aFaireDe(x.p), coachingReserve: dm && dm.prochain ? DM.phraseCoaching(dm.prochain) : null }));
   });
 
   // ---- Communauté : suivre (10 places), concurrences (3), invitations ----

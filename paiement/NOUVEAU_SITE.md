@@ -126,7 +126,7 @@ Toutes répondues. Prochaine étape : ta DA (image), puis je code.
 ## 10. Avancement
 
 1. ✅ **Classement public relié à Discord + nouvelle DA** : Floh envoie chaque résultat validé (ou retiré) au site, et tout renvoie au démarrage puis toutes les 6 heures. Le classement `/classement` garde ton ancien affichage (top 100, podium, classement général, événements), visible sans connexion, avec les chiffres de Discord. Sous l'Overmaxx 30, sur Discord, un lien y mène. Barre du bas : Profil, Parcours, Coach, Classement, l'onglet actif en rond vert lumineux. Couleurs, profil et barre de progression : comme avant.
-2. ⏳ Parcours et gros coachings.
+2. ✅ **Parcours et gros coachings** : au lancement, tous les élèves déjà là passent en maintenance (étape 4). Un nouvel élève réserve son coaching de démarrage (grille orange, J+4 à J+8, 14 h – 16 h ou 16 h 30 – 18 h 30 GMT), envoie les 7 tests × 2 parties (texte de Gemini + vidéo ou photos), puis confirme avec la capture et BANANA13. Délai dépassé : coaching annulé, il demande à son coach, qui l'autorise. Le coach ouvre ses créneaux, voit les tests et valide chaque gros coaching dans **Gros coachings** ; la 1re validation ouvre la maintenance et le 2e gros coaching. Le profil affiche « Ton coaching est réservé pour le…, dans X jours ». Reste : le parcours Community (avec l'étape 4 du site Community) et les vrais noms des 7 tests.
 3. ⏳ Maintenance et tableau Kanban.
 4. ⏳ Chat avec le coach.
 5. ⏳ Trophées sur Discord.
