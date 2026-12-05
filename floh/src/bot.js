@@ -364,17 +364,33 @@ function demarrerBot({ floh: f, config, journal = console }) {
 
   // Un ancien post (avant Floh, ou pas suivi) : tu ajoutes ⭐ dessus, Floh demande à l'auteur de le compléter.
   // C'est facultatif pour le membre ; une fois rempli, le résultat suit le parcours normal.
+  const ETOILES = ['⭐', '🌟'];
   async function etoile(reaction, user) {
-    if (reaction.emoji?.name !== '⭐' || user.bot || !estAdmin(user.id)) return;
+    if (!ETOILES.includes(reaction.emoji?.name) || user.id === client.user.id) return;
     if (reaction.partial) await reaction.fetch();
     const msg = reaction.message.partial ? await reaction.message.fetch() : reaction.message;
-    if (!msg.guild || msg.guild.id !== config.guildId || msg.author?.bot) return;
-    if (msg.channelId === R('salon_test')) return;
-    const r = f.nouveauResultat({ messageId: msg.id, salonId: msg.channelId, auteurId: msg.author.id, pseudo: msg.member?.displayName || msg.author.username, description: msg.content, test: false });
-    if (r.statut !== 'incomplet' || r.reponse_id) return;
-    const rep = await msg.reply({ ...reponseResultat(r), allowedMentions: { parse: [], repliedUser: false } }).catch(() => null);
-    if (rep) f.noterReponse(r.id, rep.id);
-    await msg.author.send(`⭐ Le coach a remarqué ton résultat 👉 ${lienPost(config.guildId, r)}\nViens le compléter (bouton « Compléter mon résultat » sous ton post) pour qu'il entre dans le classement et parte dans les gros wins. C'est facultatif.`).catch(() => {});
+    if (!msg.guild || msg.guild.id !== config.guildId) return;
+    // Toi, ou tout membre qui a la permission « Gérer le serveur ».
+    const qui = await msg.guild.members.fetch(user.id).catch(() => null);
+    if (!estAdmin(user.id) && !qui?.permissions.has(PermissionFlagsBits.ManageGuild)) return;
+    journal.log(`Floh : ⭐ de ${user.id} sur ${msg.id}`);
+    const dire = (texte) => notifier({ content: `⭐ ${texte}`, allowedMentions: { parse: [] } }).catch(() => {});
+    if (msg.author?.bot) return dire('Ce message a été posté par un bot : rien à faire.');
+    if (msg.channelId === R('salon_test')) return dire('Salon de test : la ⭐ ne sert pas ici.');
+    let r = f.nouveauResultat({ messageId: msg.id, salonId: msg.channelId, auteurId: msg.author.id, pseudo: msg.member?.displayName || msg.author.username, description: msg.content, test: false });
+    const nom = `**${r.pseudo}** 👉 ${lienPost(config.guildId, r)}`;
+    if (r.statut === 'complet') return dire(`Le résultat de ${nom} est déjà rempli : sa carte est à valider ici.`);
+    if (r.statut === 'approuve') return dire(`Le résultat de ${nom} est déjà validé.`);
+    if (r.statut === 'refuse') return dire(`Le résultat de ${nom} a été refusé.`);
+    // Le bouton « Compléter mon résultat » sous le post (remis s'il a disparu).
+    const ancienne = r.reponse_id ? await message(r.salon_id, r.reponse_id) : null;
+    if (!ancienne) {
+      const rep = await msg.reply({ ...reponseResultat(r), allowedMentions: { parse: [], repliedUser: false } }).catch((e) => { journal.error('Floh : ⭐ réponse', e.message); return null; });
+      f.noterReponse(r.id, rep ? rep.id : null);
+      r = f.resultat(r.id);
+    }
+    const enPrive = await msg.author.send(`⭐ Le coach a remarqué ton résultat 👉 ${lienPost(config.guildId, r)}\nViens le compléter (bouton « Compléter mon résultat » sous ton post) pour qu'il entre dans le classement et parte dans les gros wins. C'est facultatif.`).then(() => true).catch(() => false);
+    return dire(`${nom} : ${r.reponse_id ? 'bouton « Compléter mon résultat » sous le post' : '⚠️ impossible de répondre sous le post (permissions de Floh dans ce salon)'}, ${enPrive ? 'message privé envoyé' : 'messages privés fermés'}.`);
   }
   client.on(Events.MessageReactionAdd, (reaction, user) => {
     etoile(reaction, user).catch((e) => journal.error('Floh : ⭐', e.message));
