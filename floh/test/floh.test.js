@@ -487,3 +487,12 @@ test('concours au mérite : lots par place, classement des participants (🚀) s
   assert.equal(k.aRetirer().length, 0);
   assert.deepEqual(k.aLivrer().map((g) => g.rang), [2]);
 });
+
+test('salon des résultats : seul un message avec une image (ou vidéo) est un résultat', () => {
+  const { estResultat } = require('../src/bot');
+  const msg = (pieces) => ({ attachments: new Map(pieces.map((p, n) => [String(n), p])) });
+  assert.equal(estResultat(msg([])), false);
+  assert.equal(estResultat(msg([{ name: 'doc.pdf', contentType: 'application/pdf' }])), false);
+  assert.equal(estResultat(msg([{ name: 'capture.png', contentType: 'image/png' }])), true);
+  assert.equal(estResultat(msg([{ name: 'video.mov' }])), true);
+});
