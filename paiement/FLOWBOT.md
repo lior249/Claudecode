@@ -32,16 +32,32 @@ Donnés et mis à jour automatiquement selon les **dollars totaux** :
 - **5K club** : 5 000 $ ;
 - **10K club** : 10 000 $.
 
-## 5. Le salon #stats : « Overmaxx 15 »
+## 5. Le salon #stats : « Overmaxx 30 »
 
-Un seul message, mis à jour tout seul à chaque validation : le **top 15 des membres qui ont gagné le plus d'argent** (dollars totaux), et rien d'autre.
+Un seul message (une carte), mis à jour tout seul à chaque validation, sur le modèle de ta capture « Top 10 PvP Players » : des colonnes alignées dans des blocs sombres.
 
-- **Segmenté par club** (le rôle récompense) : 10K club, puis 5K club, puis GOAT, puis les autres.
-- **La couleur du nom montre l'appartenance** : bleu pour l'accompagnement (Elite), rouge pour la Community payante, gris pour la communauté gratuite.
-- Discord n'affiche pas une mention de membre dans la couleur de son rôle (seulement en bleu surligné). Deux solutions :
-  - une pastille devant le nom (🔵 / 🔴 / ⚪) ;
-  - ou le classement en **image** générée par Floh, où les couleurs sont libres.
-- ❓ Tu m'envoies une capture d'exemple du classement voulu.
+**3 colonnes par membre :**
+1. **Total $** : l'argent gagné au total. C'est la seule colonne qui décide de l'ordre.
+2. **Vues** : son record de vues en une seule vidéo.
+3. **Abos** : son record d'abonnés gagnés en une seule vidéo.
+
+**Segmenté par club** (le rôle récompense), du plus haut au plus bas :
+- 💎 10K club ;
+- 🔥 5K club ;
+- 🐐 GOAT ;
+- 👥 Communauté (tous les autres).
+
+Un club vide affiche un tiret « — ».
+
+**30 membres au maximum** au total. Les clubs se remplissent dans l'ordre : s'il y a 30 membres dans le 10K club, seul le 10K club s'affiche.
+
+**Couleur du nom** = l'appartenance : bleu pour l'accompagnement, rouge pour la Community, gris pour le gratuit.
+- Les couleurs s'affichent sur ordinateur.
+- Sur téléphone, Discord affiche ces blocs sans couleur : le nom reste lisible, mais en blanc.
+
+En bas : « Mis à jour il y a 2 minutes ».
+
+Les pseudos sont coupés à 10 caractères pour que les colonnes tiennent sur téléphone.
 
 ## 6. Les gros wins
 
