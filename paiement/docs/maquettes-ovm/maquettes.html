@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<style>
+:root{--fond:#0a0a0a;--panneau:#171717;--panneau2:#1f1f1f;--trait:rgba(255,255,255,.07);--texte:#f4f4f4;--doux:#8d8d8d;--gris:#555;
+--rose:#ff3fa4;--rose2:#ff8fd0;--orange:#ff8a00;--ok:#3ddc84;--r:28px;--police:"Inter","Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:#000;font:14px/1.45 var(--police);color:var(--texte);display:flex;flex-wrap:wrap;gap:40px;padding:40px}
+.ecran{position:relative;width:390px;height:844px;overflow:hidden;background:radial-gradient(120% 60% at 50% -10%,#1b1b1b 0,#0a0a0a 55%);border-radius:0}
+.cont{padding:22px 18px 120px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.panneau{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015)) ,var(--panneau);border:1px solid var(--trait);border-radius:var(--r);padding:18px;margin-bottom:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 20px 50px -30px #000}
+.etiq{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--doux);font-weight:600}
+h1{font-size:26px;letter-spacing:-.03em;margin:4px 0 2px;font-weight:700}
+h2{font-size:17px;letter-spacing:-.02em;margin:0 0 4px;font-weight:650}
+.doux{color:var(--doux)}
+.rose-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:54px;border:0;border-radius:999px;color:#1a0010;font:700 15px var(--police);
+background:radial-gradient(120% 140% at 30% 20%,#ffb3dd 0,#ff5cb4 35%,#ff2f97 70%,#e0157f 100%);box-shadow:0 0 0 1px rgba(255,255,255,.25) inset,0 10px 30px -6px rgba(255,47,151,.65),0 0 40px -8px rgba(255,47,151,.6)}
+.btn2{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:50px;border-radius:999px;border:1px solid var(--trait);background:var(--panneau2);color:#fff;font:600 14.5px var(--police)}
+/* barre du bas : pilule flottante */
+.nav{position:absolute;left:14px;right:14px;bottom:18px;height:74px;border-radius:37px;background:rgba(28,28,28,.82);backdrop-filter:blur(14px);border:1px solid var(--trait);display:grid;grid-template-columns:repeat(4,1fr);align-items:center;box-shadow:0 20px 40px -10px #000}
+.nav.n3{grid-template-columns:repeat(3,1fr)}
+.nav a{display:flex;flex-direction:column;align-items:center;gap:4px;color:#7c7c7c;font-size:10.5px;font-weight:600;text-decoration:none}
+.nav a i{display:grid;place-items:center;width:42px;height:42px;border-radius:50%}
+.nav a.actif{color:#fff}.nav a.actif i{color:#1a0010;background:radial-gradient(120% 140% at 30% 20%,#ffb3dd 0,#ff5cb4 35%,#ff2f97 75%);box-shadow:0 0 22px -2px rgba(255,47,151,.75)}
+.nav a.actif span{display:none}
+.ligne{display:flex;align-items:center;gap:12px}
+.av{width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#444,#222);border:2px solid #2c2c2c;display:grid;place-items:center;font-weight:700;font-size:20px}
+.pastille{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:rgba(80,140,255,.14);color:#8fb4ff;font-size:12px;font-weight:600;border:1px solid rgba(80,140,255,.25)}
+.chiffres{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chiffres div{background:var(--panneau2);border:1px solid var(--trait);border-radius:20px;padding:12px 10px}
+.chiffres b{display:block;font-size:19px;letter-spacing:-.02em}.chiffres small{color:var(--doux);font-size:11.5px}
+.flamme{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:12px}
+.flamme span{height:34px;border-radius:12px;background:var(--panneau2);border:1px solid var(--trait);display:grid;place-items:center;font-size:11px;color:var(--doux)}
+.flamme span.on{background:linear-gradient(180deg,#ff6bbd,#ff2f97);color:#2a0018;font-weight:700;border:0;box-shadow:0 0 16px -4px rgba(255,47,151,.8)}
+.compte-a-rebours{display:flex;align-items:baseline;gap:6px}.compte-a-rebours b{font-size:44px;letter-spacing:-.04em;line-height:1}
+.trophees{display:flex;gap:10px}.trophees img{width:64px;height:64px;object-fit:contain;filter:drop-shadow(0 6px 14px rgba(0,0,0,.6))}
+/* parcours */
+.etape{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--trait)}.etape:first-child{border-top:0;padding-top:0}
+.rond{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--panneau2);border:1px solid var(--trait);color:var(--doux);font-weight:700;font-size:13px}
+.rond.fait{background:rgba(61,220,132,.14);color:var(--ok);border-color:rgba(61,220,132,.35)}
+.rond.cours{color:#fff;border-color:var(--rose);box-shadow:0 0 14px -3px rgba(255,47,151,.8)}
+.rond svg{width:17px;height:17px;stroke-width:2.2}
+.barre-prog{height:8px;border-radius:9px;background:#262626;overflow:hidden;margin:10px 0 4px}.barre-prog i{display:block;height:100%;width:57%;border-radius:9px;background:linear-gradient(90deg,#ff2f97,#ff8fd0)}
+.tests{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:12px}
+.tests span{aspect-ratio:1;border-radius:14px;display:grid;place-items:center;font-weight:700;background:var(--panneau2);border:1px solid var(--trait);color:var(--doux);position:relative}
+.tests span.fait{background:rgba(61,220,132,.12);color:var(--ok);border-color:rgba(61,220,132,.3)}
+.tests span.demi::after{content:"";position:absolute;bottom:5px;width:14px;height:3px;border-radius:2px;background:var(--rose)}
+.tests span.cours{color:#fff;border-color:var(--rose);box-shadow:0 0 14px -4px rgba(255,47,151,.9)}
+.partie{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:20px;background:var(--panneau2);border:1px solid var(--trait);margin-top:8px}
+.partie .t{flex:1}.partie small{display:block;color:var(--doux);font-size:12px}
+.cadenas{opacity:.55}
+.code{display:flex;gap:8px;margin-top:12px}.code input{flex:1;height:50px;border-radius:999px;border:1px solid var(--trait);background:#0d0d0d;color:#fff;padding:0 18px;font:600 15px var(--police);letter-spacing:.08em}
+/* grilles de réservation */
+.grille{display:grid;gap:6px}
+.g8{grid-template-columns:52px repeat(8,1fr)}.g7{grid-template-columns:44px repeat(7,1fr)}
+.grille .tete{text-align:center;font-size:11px;font-weight:700;color:var(--doux);line-height:1.15}.grille .tete small{display:block;font-weight:500;color:var(--gris);font-size:10px}
+.grille .tete.off{opacity:.35}
+.grille .h{font-size:10.5px;color:var(--doux);font-weight:600;display:flex;align-items:center;line-height:1.1}
+.c{border-radius:10px;background:#1c1c1c;border:1px solid #232323}
+.c.off{background:repeating-linear-gradient(135deg,#141414 0 5px,#191919 5px 10px);border-color:#1b1b1b}
+.c.libre{background:linear-gradient(180deg,#ffa53a,#ff8a00);border:0;box-shadow:0 0 12px -5px rgba(255,138,0,.8)}
+.c.choisi{background:#fff;border:0;box-shadow:0 0 0 3px rgba(255,47,151,.9),0 0 18px rgba(255,47,151,.7)}
+.c.pris{background:#2a2a2a}
+.big .c{height:88px}.mini .c{height:30px;border-radius:8px}
+.legende{display:flex;gap:14px;font-size:11.5px;color:var(--doux);margin:12px 0 0}.legende i{display:inline-block;width:11px;height:11px;border-radius:4px;margin-right:6px;vertical-align:-1px}
+.onglets{display:grid;grid-template-columns:1fr 1fr;padding:5px;border-radius:999px;background:var(--panneau);border:1px solid var(--trait);margin-bottom:14px}
+.onglets span{text-align:center;padding:10px;border-radius:999px;font-weight:600;color:var(--doux);font-size:13.5px}.onglets span.on{background:#2a2a2a;color:#fff}
+/* chat */
+.chat-tete{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--trait);background:rgba(20,20,20,.8)}
+.fil{padding:16px 16px 0;display:flex;flex-direction:column;gap:10px}
+.bulle{max-width:78%;padding:11px 14px;border-radius:22px;font-size:14px;line-height:1.4}
+.bulle.lui{align-self:flex-start;background:var(--panneau2);border:1px solid var(--trait);border-bottom-left-radius:8px}
+.bulle.moi{align-self:flex-end;background:linear-gradient(180deg,#ff5cb4,#ff2f97);color:#22000f;border-bottom-right-radius:8px;font-weight:500}
+.vu{align-self:flex-end;font-size:11px;color:var(--doux);margin-top:-4px}
+.jour{align-self:center;font-size:11px;color:var(--gris);padding:4px 10px;border-radius:999px;background:#151515}
+.aide{align-self:flex-end;max-width:84%;border-radius:22px;border-bottom-right-radius:8px;border:1px solid rgba(255,47,151,.4);background:rgba(255,47,151,.08);padding:12px 14px}
+.aide b{color:var(--rose2);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.compose{position:absolute;left:12px;right:12px;bottom:104px}
+.choix{display:flex;gap:8px;margin-bottom:10px}
+.choix span{padding:9px 14px;border-radius:999px;border:1px solid var(--trait);background:var(--panneau);font-size:13px;font-weight:600}
+.choix span.on{border-color:var(--rose);color:#fff;box-shadow:0 0 14px -6px rgba(255,47,151,.9)}
+.saisie{display:flex;gap:8px;align-items:center;padding:6px 6px 6px 18px;border-radius:999px;background:var(--panneau);border:1px solid var(--trait)}
+.saisie span{flex:1;color:var(--gris)}.saisie i{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#22000f;background:radial-gradient(120% 140% at 30% 20%,#ffb3dd 0,#ff5cb4 35%,#ff2f97 75%);box-shadow:0 0 18px -4px rgba(255,47,151,.8)}
+/* classement */
+.total{text-align:center;padding:24px 18px}.total b{display:block;font-size:40px;letter-spacing:-.04em;line-height:1.05;background:linear-gradient(90deg,#fff,#ffc2e4);-webkit-background-clip:text;color:transparent}
+.club{display:flex;align-items:center;gap:8px;margin:16px 4px 8px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:var(--doux)}
+.club::after{content:"";flex:1;height:1px;background:var(--trait)}
+.rang{display:grid;grid-template-columns:26px 36px 1fr auto;align-items:center;gap:10px;padding:10px 12px;border-radius:20px;background:var(--panneau);border:1px solid var(--trait);margin-bottom:6px}
+.rang .n{color:var(--doux);font-weight:700;font-size:13px;text-align:center}
+.rang .a{width:36px;height:36px;border-radius:50%;background:#2a2a2a;display:grid;place-items:center;font-weight:700;font-size:13px}
+.rang b{font-size:14px}.rang small{display:block;color:var(--doux);font-size:11.5px}
+.rang .m{font-weight:700;font-size:15px;text-align:right}
+.bleu{color:#79a6ff}.rouge{color:#ff6b6b}.grisn{color:#bdbdbd}
+.lien-pub{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 14px;border-radius:999px;background:var(--panneau);border:1px solid var(--trait);font-size:12.5px;color:var(--doux)}
+/* carte trophée 1:1 */
+.carre{width:540px;height:540px;border-radius:44px;overflow:hidden;position:relative;background:radial-gradient(70% 60% at 50% 38%,rgba(255,200,60,.22),transparent 70%),radial-gradient(120% 80% at 50% 0,#222,#0b0b0b 70%);border:1px solid #262626;display:flex;flex-direction:column;align-items:center;padding:34px 36px}
+.carre .rayons{position:absolute;left:50%;top:205px;width:520px;height:520px;margin:-260px 0 0 -260px;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(255,214,90,.12) 0 8deg,transparent 8deg 20deg);-webkit-mask:radial-gradient(circle,#000 20%,transparent 66%)}
+.carre .haut{position:relative;width:100%;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--doux);font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+.carre img{position:relative;width:250px;height:250px;object-fit:contain;margin:18px 0 8px;filter:drop-shadow(0 18px 40px rgba(255,190,40,.35))}
+.carre .nom{position:relative;font-size:40px;font-weight:800;letter-spacing:-.04em;line-height:1}
+.carre .action{position:relative;margin-top:10px;font-size:18px;color:#d9d9d9;text-align:center;max-width:420px}
+.carre .membre{position:relative;margin-top:auto;display:flex;align-items:center;gap:10px;padding:8px 16px 8px 8px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid #2a2a2a;font-weight:600}
+.carre .membre i{width:30px;height:30px;border-radius:50%;background:#333;display:grid;place-items:center;font-style:normal;font-size:12px}
+.logo{font-weight:800;letter-spacing:-.05em;background:linear-gradient(90deg,#8a8a8a,#fff 45%,#fff 60%,#9a9a9a);-webkit-background-clip:text;color:transparent}
+.titre-ecran{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.rondb{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--panneau);border:1px solid var(--trait);color:#cfcfcf}
+</style></head><body>
+
+<!-- ICÔNES (style Onyx : trait arrondi) -->
+<svg style="display:none"><defs>
+<symbol id="i-profil" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c1-3.6 3.8-5.6 7-5.6s6 2 7 5.6"/></symbol>
+<symbol id="i-parcours" viewBox="0 0 24 24"><path d="M5 20V5.5M5 5.5h11l-2 3.5 2 3.5H5"/></symbol>
+<symbol id="i-coach" viewBox="0 0 24 24"><path d="M4.5 6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10l-4.5 3.5v-3.5h0a2 2 0 0 1-1-1.7z"/><path d="M8.5 9.5h7M8.5 12.5h4"/></symbol>
+<symbol id="i-classement" viewBox="0 0 24 24"><path d="M4 8l3.5 3L12 5l4.5 6L20 8l-1.5 10h-13z"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></symbol>
+<symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M20 4L3.5 11l7 2.5L13 20.5z"/><path d="M20 4l-9.5 9.5"/></symbol>
+<symbol id="i-cloche" viewBox="0 0 24 24"><path d="M6.5 16V11a5.5 5.5 0 1 1 11 0v5l1.5 2h-14z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></symbol>
+<symbol id="i-img" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4.5 17l4.5-4.5 3.5 3.5 2.5-2.5 4.5 4"/></symbol>
+<symbol id="i-texte" viewBox="0 0 24 24"><path d="M7 4h7l4 4v11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M14 4v4h4M9 13h6M9 16.5h4"/></symbol>
+<symbol id="i-retour" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-aide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/></symbol>
+<symbol id="i-lien" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+</defs></svg>
+
+<!-- 1. MON PROFIL -->
+<div class="ecran" id="profil"><div class="cont">
+  <div class="titre-ecran"><span class="logo" style="font-size:20px">OVERMAXX</span><span class="rondb"><svg><use href="#i-cloche"/></svg></span></div>
+  <div class="ligne" style="margin-bottom:16px"><div class="av">L</div><div><h1 style="font-size:22px;margin:0">Lucas</h1><span class="pastille">● Elite · accompagnement</span></div></div>
+  <div class="panneau">
+    <div class="etiq">Ton coaching de démarrage</div>
+    <div class="ligne" style="justify-content:space-between;margin-top:8px"><div class="compte-a-rebours"><b>5</b><span class="doux">jours</span></div><div style="text-align:right"><b>Jeudi 11 déc.</b><div class="doux">14 h – 16 h</div></div></div>
+    <p class="doux" style="margin:10px 0 0;font-size:13px">Termine les 7 tests et entre le code avant ce jour-là, sinon le coaching est annulé.</p>
+  </div>
+  <div class="panneau">
+    <div class="ligne" style="justify-content:space-between"><div><div class="etiq">Régularité</div><h2 style="margin-top:4px">🔥 4 jours d'affilée</h2></div><span class="doux" style="font-size:12px">Record : 9</span></div>
+    <div class="flamme"><span class="on">L</span><span class="on">M</span><span class="on">M</span><span class="on">J</span><span>V</span><span>S</span><span>D</span></div>
+    <p class="doux" style="margin:10px 0 0;font-size:13px">Poste un résultat sur Discord aujourd'hui pour passer à 5.</p>
+  </div>
+  <div class="chiffres" style="margin-bottom:14px"><div><b>1 250 $</b><small>Total gagné</small></div><div><b>1,3M</b><small>Record vues</small></div><div><b>820</b><small>Record abonnés</small></div></div>
+  <div class="panneau" style="padding:14px 16px"><div class="etiq" style="margin-bottom:8px">Mes trophées</div><div class="trophees"><img src="revenus-or.png"><img src="banger-or.png"><img src="regularite-argent.png"></div></div>
+</div>
+<nav class="nav"><a class="actif"><i><svg><use href="#i-profil"/></svg></i><span>Profil</span></a><a><i><svg><use href="#i-parcours"/></svg></i><span>Parcours</span></a><a><i><svg><use href="#i-coach"/></svg></i><span>Coach</span></a><a><i><svg><use href="#i-classement"/></svg></i><span>Classement</span></a></nav>
+</div>
+
+<!-- 2. MON PARCOURS -->
+<div class="ecran" id="parcours"><div class="cont">
+  <div class="etiq">Mon parcours</div><h1>Prépare ton coaching</h1>
+  <p class="doux" style="margin:0 0 16px">Coaching de démarrage le jeudi 11 déc. à 14 h, dans 5 jours.</p>
+  <div class="panneau">
+    <div class="ligne" style="justify-content:space-between"><h2>Les 7 tests</h2><b style="color:var(--rose2)">8 / 14</b></div>
+    <div class="barre-prog"><i></i></div>
+    <div class="tests"><span class="fait">1</span><span class="fait">2</span><span class="fait">3</span><span class="cours demi">4</span><span>5</span><span>6</span><span>7</span></div>
+  </div>
+  <div class="panneau">
+    <div class="etiq">Test 4</div><h2 style="margin-top:4px">Le hook en 3 secondes</h2>
+    <div class="partie"><span class="rond fait"><svg><use href="#i-ok"/></svg></span><div class="t"><b>Partie 1</b><small>Texte Gemini + 1 vidéo envoyés</small></div></div>
+    <div class="partie" style="border-color:rgba(255,47,151,.45)"><span class="rond cours">2</span><div class="t"><b>Partie 2</b><small>Colle le résultat de Gemini et ta réalisation</small></div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><div class="btn2" style="height:46px"><svg><use href="#i-texte"/></svg>Texte Gemini</div><div class="btn2" style="height:46px"><svg><use href="#i-img"/></svg>Vidéo / photos</div></div>
+  </div>
+  <div class="panneau cadenas">
+    <div class="ligne"><span class="rond"><svg><use href="#i-lock"/></svg></span><div><h2>Confirme ton coaching</h2><div class="doux" style="font-size:13px">Après les 14 envois : la capture de fin de formation et le code.</div></div></div>
+  </div>
+</div>
+<nav class="nav"><a><i><svg><use href="#i-profil"/></svg></i><span>Profil</span></a><a class="actif"><i><svg><use href="#i-parcours"/></svg></i><span>Parcours</span></a><a><i><svg><use href="#i-coach"/></svg></i><span>Coach</span></a><a><i><svg><use href="#i-classement"/></svg></i><span>Classement</span></a></nav>
+</div>
+
+<!-- 3. CONFIRMER (BANANA13) -->
+<div class="ecran" id="code"><div class="cont">
+  <div class="etiq">Mon parcours</div><h1>Confirme ton coaching</h1>
+  <p class="doux" style="margin:0 0 16px">Les 14 envois sont faits. Dernière étape avant ton coaching de jeudi.</p>
+  <div class="panneau">
+    <h2>1. La capture de fin de formation</h2>
+    <div style="margin-top:10px;height:150px;border-radius:22px;border:1.5px dashed #333;display:grid;place-items:center;color:var(--doux);text-align:center"><div><svg style="width:30px;height:30px"><use href="#i-img"/></svg><div style="font-size:13px;margin-top:6px">Ajouter la capture</div></div></div>
+  </div>
+  <div class="panneau">
+    <h2>2. Le code de fin de formation</h2>
+    <div class="doux" style="font-size:13px">Il est donné à la fin de la dernière vidéo.</div>
+    <div class="code"><input value="BANANA13"></div>
+  </div>
+  <button class="rose-btn">Confirmer mon coaching</button>
+</div>
+<nav class="nav"><a><i><svg><use href="#i-profil"/></svg></i><span>Profil</span></a><a class="actif"><i><svg><use href="#i-parcours"/></svg></i><span>Parcours</span></a><a><i><svg><use href="#i-coach"/></svg></i><span>Coach</span></a><a><i><svg><use href="#i-classement"/></svg></i><span>Classement</span></a></nav>
+</div>
+
+<!-- 4. RÉSERVER LE GROS COACHING -->
+<div class="ecran" id="gros"><div class="cont">
+  <div class="titre-ecran"><span class="rondb"><svg><use href="#i-retour"/></svg></span><span class="etiq">Coaching de démarrage · 2 h</span><span style="width:42px"></span></div>
+  <h1>Choisis ton créneau</h1><p class="doux" style="margin:0 0 16px">Entre 4 et 8 jours à partir d'aujourd'hui.</p>
+  <div class="panneau" style="padding:14px 12px">
+    <div class="grille g8 big">
+      <span></span><span class="tete off">Sa<small>6</small></span><span class="tete off">Di<small>7</small></span><span class="tete off">Lu<small>8</small></span><span class="tete off">Ma<small>9</small></span><span class="tete">Me<small>10</small></span><span class="tete">Je<small>11</small></span><span class="tete">Ve<small>12</small></span><span class="tete">Sa<small>13</small></span>
+      <span class="h">14 h<br>16 h</span><span class="c off"></span><span class="c off"></span><span class="c off"></span><span class="c off"></span><span class="c libre"></span><span class="c choisi"></span><span class="c pris"></span><span class="c libre"></span>
+      <span class="h">16 h 30<br>18 h 30</span><span class="c off"></span><span class="c off"></span><span class="c off"></span><span class="c off"></span><span class="c pris"></span><span class="c libre"></span><span class="c libre"></span><span class="c"></span>
+    </div>
+    <div class="legende"><span><i style="background:#ff8a00"></i>Libre</span><span><i style="background:#2a2a2a"></i>Pris</span><span><i style="background:#fff;box-shadow:0 0 0 2px #ff2f97"></i>Ton choix</span></div>
+  </div>
+  <div class="panneau" style="padding:14px 18px"><div class="ligne"><svg style="color:var(--rose2)"><use href="#i-cal"/></svg><div><b>Jeudi 11 décembre</b><div class="doux" style="font-size:13px">14 h – 16 h (GMT) · dans 5 jours</div></div></div></div>
+  <button class="rose-btn">Réserver ce créneau</button>
+</div></div>
+
+<!-- 5. MAINTENANCE -->
+<div class="ecran" id="maintenance"><div class="cont">
+  <div class="etiq">Coach</div><h1>Coachings de maintenance</h1>
+  <div class="onglets" style="margin-top:12px"><span class="on">Maintenance · 10 min</span><span>Gros coaching · 2 h</span></div>
+  <div class="ligne" style="justify-content:space-between;margin-bottom:10px"><span class="doux">Semaine du 8 déc.</span><span class="pastille" style="background:rgba(255,47,151,.12);color:var(--rose2);border-color:rgba(255,47,151,.3)">2 / 4 cette semaine</span></div>
+  <div class="panneau" style="padding:12px 10px">
+    <div class="grille g7 mini">
+      <span></span><span class="tete">Lu<small>8</small></span><span class="tete">Ma<small>9</small></span><span class="tete">Me<small>10</small></span><span class="tete">Je<small>11</small></span><span class="tete">Ve<small>12</small></span><span class="tete">Sa<small>13</small></span><span class="tete">Di<small>14</small></span>
+      <span class="h">21:00</span><span class="c pris"></span><span class="c libre"></span><span class="c libre"></span><span class="c"></span><span class="c libre"></span><span class="c libre"></span><span class="c"></span>
+      <span class="h">21:10</span><span class="c choisi"></span><span class="c libre"></span><span class="c pris"></span><span class="c"></span><span class="c libre"></span><span class="c libre"></span><span class="c"></span>
+      <span class="h">21:20</span><span class="c pris"></span><span class="c libre"></span><span class="c libre"></span><span class="c"></span><span class="c pris"></span><span class="c libre"></span><span class="c"></span>
+      <span class="h">21:30</span><span class="c libre"></span><span class="c pris"></span><span class="c libre"></span><span class="c"></span><span class="c libre"></span><span class="c libre"></span><span class="c"></span>
+      <span class="h">21:40</span><span class="c libre"></span><span class="c libre"></span><span class="c choisi"></span><span class="c"></span><span class="c libre"></span><span class="c pris"></span><span class="c"></span>
+      <span class="h">21:50</span><span class="c libre"></span><span class="c libre"></span><span class="c libre"></span><span class="c"></span><span class="c libre"></span><span class="c libre"></span><span class="c"></span>
+      <span class="h">22:00</span><span class="c pris"></span><span class="c libre"></span><span class="c libre"></span><span class="c"></span><span class="c libre"></span><span class="c libre"></span><span class="c"></span>
+      <span class="h">22:10</span><span class="c libre"></span><span class="c libre"></span><span class="c pris"></span><span class="c"></span><span class="c libre"></span><span class="c libre"></span><span class="c"></span>
+      <span class="h">22:20</span><span class="c libre"></span><span class="c pris"></span><span class="c libre"></span><span class="c"></span><span class="c libre"></span><span class="c libre"></span><span class="c"></span>
+      <span class="h">22:30</span><span class="c libre"></span><span class="c libre"></span><span class="c libre"></span><span class="c"></span><span class="c pris"></span><span class="c libre"></span><span class="c"></span>
+      <span class="h">22:40</span><span class="c libre"></span><span class="c libre"></span><span class="c libre"></span><span class="c"></span><span class="c libre"></span><span class="c libre"></span><span class="c"></span>
+      <span class="h">22:50</span><span class="c libre"></span><span class="c libre"></span><span class="c libre"></span><span class="c"></span><span class="c libre"></span><span class="c libre"></span><span class="c"></span>
+    </div>
+    <div class="legende"><span><i style="background:#ff8a00"></i>Libre</span><span><i style="background:#2a2a2a"></i>Pris</span><span><i style="background:#fff;box-shadow:0 0 0 2px #ff2f97"></i>Tes séances</span></div>
+  </div>
+  <p class="doux" style="font-size:12.5px;margin:0">Réservation au plus tard 4 h avant. Colonnes grises : ton coach n’est pas disponible ce jour-là.</p>
+</div>
+<nav class="nav"><a><i><svg><use href="#i-profil"/></svg></i><span>Profil</span></a><a><i><svg><use href="#i-parcours"/></svg></i><span>Parcours</span></a><a class="actif"><i><svg><use href="#i-coach"/></svg></i><span>Coach</span></a><a><i><svg><use href="#i-classement"/></svg></i><span>Classement</span></a></nav>
+</div>
+
+<!-- 6. CHAT COACH -->
+<div class="ecran" id="chat">
+  <div class="chat-tete"><div class="av" style="width:42px;height:42px;font-size:15px;background:linear-gradient(135deg,#ff5cb4,#7a1250)">C</div><div><b>Ton coach</b><div class="doux" style="font-size:12px">Répond en général dans la journée</div></div></div>
+  <div class="fil">
+    <span class="jour">Hier</span>
+    <div class="bulle lui">Salut Lucas ! Ton coaching de démarrage est jeudi. Pense à finir le test 4 avant 👊</div>
+    <div class="bulle moi">Oui c'est en cours, je l'envoie ce soir.</div>
+    <span class="vu">Vu ✓✓</span>
+    <span class="jour">Aujourd'hui</span>
+    <div class="aide"><b>Demande d'aide · Vues</b><div style="margin-top:6px;font-size:14px">Mes 3 dernières vidéos sont sous 500 vues. Ce qui bloque d'après moi : le hook.</div></div>
+    <span class="vu">Envoyé</span>
+  </div>
+  <div class="compose">
+    <div class="choix"><span class="on">✉️ Envoyer un message</span><span>🆘 Demander de l'aide</span></div>
+    <div class="saisie"><span>Écris à ton coach…</span><i><svg><use href="#i-send"/></svg></i></div>
+  </div>
+  <nav class="nav"><a><i><svg><use href="#i-profil"/></svg></i><span>Profil</span></a><a><i><svg><use href="#i-parcours"/></svg></i><span>Parcours</span></a><a class="actif"><i><svg><use href="#i-coach"/></svg></i><span>Coach</span></a><a><i><svg><use href="#i-classement"/></svg></i><span>Classement</span></a></nav>
+</div>
+
+<!-- 7. CLASSEMENT PUBLIC -->
+<div class="ecran" id="classement"><div class="cont">
+  <div class="titre-ecran"><span class="logo" style="font-size:20px">OVERMAXX</span><span class="lien-pub"><svg style="width:16px;height:16px"><use href="#i-lien"/></svg>overmaxx.online/classement</span></div>
+  <div class="panneau total"><div class="etiq">Généré dans OVM Space</div><b>48 720 $</b><div class="doux" style="font-size:13px;margin-top:4px">212 membres classés · 31,4M vues</div></div>
+  <div class="club">💎 10K Club</div>
+  <div class="rang"><span class="n">1</span><span class="a">S</span><div><b class="bleu">Samuel</b><small>Record 2,1M vues · 1,4K abonnés</small></div><span class="m">12 400 $</span></div>
+  <div class="club">🔥 5K Club</div>
+  <div class="rang"><span class="n">2</span><span class="a">A</span><div><b class="bleu">Awa</b><small>Record 980K vues · 900 abonnés</small></div><span class="m">6 150 $</span></div>
+  <div class="rang"><span class="n">3</span><span class="a">K</span><div><b class="rouge">Kofi</b><small>Record 1,1M vues · 2,3K abonnés</small></div><span class="m">5 020 $</span></div>
+  <div class="club">🐐 GOAT</div>
+  <div class="rang"><span class="n">4</span><span class="a">L</span><div><b class="bleu">Lucas</b><small>Record 1,3M vues · 820 abonnés</small></div><span class="m">1 250 $</span></div>
+  <div class="club">👥 Communauté</div>
+  <div class="rang"><span class="n">5</span><span class="a">M</span><div><b class="grisn">Mariam</b><small>Record 420K vues · 610 abonnés</small></div><span class="m">380 $</span></div>
+</div>
+<nav class="nav"><a><i><svg><use href="#i-profil"/></svg></i><span>Profil</span></a><a><i><svg><use href="#i-parcours"/></svg></i><span>Parcours</span></a><a><i><svg><use href="#i-coach"/></svg></i><span>Coach</span></a><a class="actif"><i><svg><use href="#i-classement"/></svg></i><span>Classement</span></a></nav>
+</div>
+
+<!-- 8. CARTE TROPHÉE 1:1 (Discord + site) -->
+<div class="carre" id="trophee"><div class="rayons"></div>
+  <div class="haut"><span class="logo" style="font-size:20px;letter-spacing:-.05em;text-transform:none">OVERMAXX</span><span>Nouveau trophée</span></div>
+  <img src="banger-or.png">
+  <div class="nom">Banger Or</div>
+  <div class="action">Une vidéo à 1 000 000 de vues en 24 h</div>
+  <div class="membre"><i>L</i>Lucas</div>
+</div>
+</body></html>
