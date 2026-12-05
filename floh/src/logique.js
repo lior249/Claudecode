@@ -16,9 +16,9 @@ const MAX_CLASSEMENT = 30;
 
 // Les niveaux d'appartenance (rôle du membre), et leur couleur.
 const NIVEAUX = {
-  accompagnement: { nom: 'Accompagnement', ansi: 34, couleur: 0x4f9cf5, salon: 'salon_win_accompagnement', lien: 'lien_accompagnement', bouton: "Découvrir l'accompagnement" },
-  community: { nom: 'Community', ansi: 31, couleur: 0xf0524f, salon: 'salon_win_community', lien: 'lien_community', bouton: 'Rejoindre la Community' },
-  gratuit: { nom: 'Gratuit', ansi: 30, couleur: 0x9aa0a6, salon: 'salon_win_gratuit', lien: 'lien_community', bouton: 'Rejoindre la Community' },
+  accompagnement: { nom: 'Accompagnement', ansi: 34, couleur: 0x4f9cf5, salon: 'salon_win_accompagnement' },
+  community: { nom: 'Community', ansi: 31, couleur: 0xf0524f, salon: 'salon_win_community' },
+  gratuit: { nom: 'Gratuit', ansi: 30, couleur: 0x9aa0a6, salon: 'salon_win_gratuit' },
 };
 
 function clubDe(total) {
@@ -85,35 +85,99 @@ function carteClassement(membres, maintenant = Date.now()) {
   };
 }
 
-// 5 messages par niveau, tirés au hasard. {membre} et {chiffre} sont remplis par Floh.
-const MODELES = {
-  gratuit: [
-    "🚀 {membre} vient de faire **{chiffre}** en une seule vidéo !\nEt tout ça avec la formation **gratuite** : la preuve qu'on peut faire ce genre de résultat dès le départ.",
-    "🔥 **{chiffre}** en une seule vidéo pour {membre} !\nPas besoin de payer pour commencer à performer : ce résultat a été fait avec la formation gratuite.",
-    "👀 Regardez ça : {membre} a fait **{chiffre}** avec une seule vidéo.\nMême avec la formation gratuite, ce genre de résultat est possible. La preuve est là.",
-    "💥 Gros win ! {membre} décroche **{chiffre}** en une seule vidéo.\nUniquement avec la formation gratuite. Imagine ce que tu peux faire en appliquant.",
-    "🏆 Bravo {membre} : **{chiffre}** en une seule vidéo !\nLa formation gratuite suffit pour faire ce genre de résultat, quand on applique sérieusement.",
+// Ce qu'on met en avant dans un gros win. L'argent passe toujours en premier :
+// s'il y a de l'argent, on annonce « X $ pour Y vues » ; sinon les vues ; sinon les abonnés.
+function casDuWin(r) {
+  if ((Number(r.dollars) || 0) > 0) return (Number(r.vues) || 0) > 0 ? 'argent' : 'argent_seul';
+  if ((Number(r.vues) || 0) >= PALIERS.vues) return 'vues';
+  return 'abonnes';
+}
+
+// 5 accroches par cas, tirées au hasard. {membre}, {vues}, {abonnes} et {dollars} sont remplis par Floh.
+const ACCROCHES = {
+  argent: [
+    '💰 {membre} vient de faire **{dollars}** pour **{vues}** !',
+    '🤑 **{dollars}** générés avec **{vues}** : bravo {membre} !',
+    '💸 {membre} encaisse **{dollars}** pour **{vues}** sur une seule vidéo.',
+    '🔥 Gros win ! {membre} transforme **{vues}** en **{dollars}**.',
+    '🏆 {membre} vient de générer **{dollars}** avec **{vues}** !',
   ],
-  community: [
-    "🚀 {membre} vient de faire **{chiffre}** en une seule vidéo !\nVoilà ce qu'une bonne formation et une bonne communauté permettent de faire.",
-    "🔥 **{chiffre}** en une seule vidéo pour {membre} !\nLa formation et la communauté Overmaxx, appliquées sérieusement, ça donne ça.",
-    "👀 Regardez ça : {membre} a fait **{chiffre}** avec une seule vidéo.\nLa bonne méthode, entouré des bonnes personnes : voilà le résultat.",
-    "💥 Gros win ! {membre} décroche **{chiffre}** en une seule vidéo.\nC'est ce que la Community permet : une méthode claire et des gens qui avancent avec toi.",
-    "🏆 Bravo {membre} : **{chiffre}** en une seule vidéo !\nUne bonne formation et une communauté qui pousse : des résultats comme celui-ci.",
+  argent_seul: [
+    '💰 {membre} vient de générer **{dollars}** en une seule vidéo !',
+    '🤑 **{dollars}** encaissés en une seule vidéo : bravo {membre} !',
+    '💸 {membre} vient de faire **{dollars}** avec une seule vidéo.',
+    '🔥 Gros win ! {membre} décroche **{dollars}** en une seule vidéo.',
+    '🏆 {membre} vient de faire **{dollars}** sur une seule vidéo !',
   ],
-  accompagnement: [
-    "🚀 {membre} vient de faire **{chiffre}** en une seule vidéo !\nVoilà ce qu'un suivi personnalisé, rien que pour toi, peut te permettre d'obtenir.",
-    "🔥 **{chiffre}** en une seule vidéo pour {membre} !\nUn coach qui corrige tes erreurs une par une : voilà où ça mène.",
-    "👀 Regardez ça : {membre} a fait **{chiffre}** avec une seule vidéo.\nAvec un accompagnement sur mesure, les résultats arrivent plus vite.",
-    "💥 Gros win ! {membre} décroche **{chiffre}** en une seule vidéo.\nC'est la force d'un suivi personnel : une stratégie pensée pour toi.",
-    "🏆 Bravo {membre} : **{chiffre}** en une seule vidéo !\nAccompagné de près, chaque vidéo compte. La preuve.",
+  vues: [
+    '🚀 {membre} vient de faire **{vues}** en une seule vidéo !',
+    '🔥 **{vues}** en une seule vidéo pour {membre} !',
+    '👀 Regardez ça : {membre} a fait **{vues}** avec une seule vidéo.',
+    '💥 Nouveau gros win ! {membre} décroche **{vues}** en une seule vidéo.',
+    '🏆 Bravo {membre} : **{vues}** sur une seule vidéo !',
+  ],
+  abonnes: [
+    '🚀 {membre} vient de gagner **{abonnes}** en une seule vidéo !',
+    '📈 **{abonnes}** gagnés en une seule vidéo pour {membre} !',
+    '👀 Regardez ça : {membre} a pris **{abonnes}** avec une seule vidéo.',
+    '💥 Nouveau gros win ! {membre} décroche **{abonnes}** en une seule vidéo.',
+    '🏆 Bravo {membre} : **{abonnes}** sur une seule vidéo !',
   ],
 };
 
-function messageWin(niveau, membreMention, champ, valeur, hasard = Math.random) {
-  const liste = MODELES[niveau] || MODELES.gratuit;
-  const modele = liste[Math.min(liste.length - 1, Math.floor(hasard() * liste.length))];
-  return modele.replaceAll('{membre}', membreMention).replaceAll('{chiffre}', enMots(champ, valeur));
+// 5 phrases par niveau du membre, sous l'accroche.
+const PHRASES = {
+  gratuit: [
+    "Et tout ça avec la formation **gratuite** : la preuve qu'on peut faire ce genre de résultat dès le départ.",
+    'Pas besoin de payer pour commencer à performer : ce résultat a été fait avec la formation gratuite.',
+    'Même avec la formation gratuite, ce genre de résultat est possible. La preuve est là.',
+    'Uniquement avec la formation gratuite. Imagine ce que tu peux faire en appliquant.',
+    'La formation gratuite suffit pour faire ce genre de résultat, quand on applique sérieusement.',
+  ],
+  community: [
+    "Voilà ce qu'une bonne formation et une bonne communauté permettent de faire.",
+    'La formation et la communauté Overmaxx, appliquées sérieusement, ça donne ça.',
+    'La bonne méthode, entouré des bonnes personnes : voilà le résultat.',
+    "C'est ce que la Community permet : une méthode claire et des gens qui avancent avec toi.",
+    'Une bonne formation et une communauté qui pousse : des résultats comme celui-ci.',
+  ],
+  accompagnement: [
+    "Voilà ce qu'un suivi personnalisé, rien que pour toi, peut te permettre d'obtenir.",
+    'Un coach qui corrige tes erreurs une par une : voilà où ça mène.',
+    'Avec un accompagnement sur mesure, les résultats arrivent plus vite.',
+    "C'est la force d'un suivi personnel : une stratégie pensée pour toi.",
+    'Accompagné de près, chaque vidéo compte. La preuve.',
+  ],
+};
+
+const tirer = (liste, hasard) => liste[Math.min(liste.length - 1, Math.floor(hasard() * liste.length))];
+
+function messageWin(niveau, membreMention, r, hasard = Math.random) {
+  const accroche = tirer(ACCROCHES[casDuWin(r)], hasard)
+    .replaceAll('{membre}', membreMention)
+    .replaceAll('{vues}', enMots('vues', Number(r.vues) || 0))
+    .replaceAll('{abonnes}', enMots('abonnes', Number(r.abonnes) || 0))
+    .replaceAll('{dollars}', enMots('dollars', Number(r.dollars) || 0));
+  return `${accroche}\n${tirer(PHRASES[niveau] || PHRASES.gratuit, hasard)}`;
 }
 
-module.exports = { PALIERS, CLUBS, NIVEAUX, MAX_CLASSEMENT, MODELES, clubDe, rangClub, grosWin, nomCourt, classement, carteClassement, messageWin };
+// La fenêtre d'aide avant de remplir son résultat.
+const AIDE_RESULTAT = [
+  '**Comment présenter ton résultat** ✍️',
+  'Raconte en quelques lignes, par exemple :',
+  '• le temps que la vidéo t\'a pris ;',
+  '• depuis quand elle est postée ;',
+  '• ce que tu as ressenti en voyant le résultat ;',
+  '• le conseil que tu donnerais à quelqu\'un qui se lance.',
+  '',
+  '⚠️ **Ne dévoile surtout pas ta niche.**',
+  '',
+  '**Exemple :**',
+  '> 🚀 J\'ai fait 10k en une vidéo 🚀',
+  '> J\'ai posté cette vidéo il y a un mois sans y passer vraiment de temps, ça m\'a pris 30 minutes environ.',
+  '> La vidéo n\'a rien de spécial en elle-même, j\'ai juste suivi les méthodes de la formation 👌',
+  '',
+  'Ensuite, donne tes chiffres : vues, abonnés gagnés et dollars (0 si rien).',
+].join('\n');
+
+module.exports = { PALIERS, CLUBS, NIVEAUX, MAX_CLASSEMENT, ACCROCHES, PHRASES, AIDE_RESULTAT, clubDe, rangClub, grosWin, casDuWin, nomCourt, classement, carteClassement, messageWin };

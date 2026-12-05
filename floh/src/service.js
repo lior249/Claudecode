@@ -39,6 +39,9 @@ function ouvrirBase(fichier) {
     );
     CREATE TABLE IF NOT EXISTS reglages (cle TEXT PRIMARY KEY, valeur TEXT);
   `);
+  const colonnes = db.prepare('PRAGMA table_info(resultats)').all().map((c) => c.name);
+  if (!colonnes.includes('test')) db.exec('ALTER TABLE resultats ADD COLUMN test INTEGER NOT NULL DEFAULT 0');
+  if (!colonnes.includes('notif_id')) db.exec('ALTER TABLE resultats ADD COLUMN notif_id TEXT');
   return db;
 }
 
@@ -51,10 +54,10 @@ function heureLocale(ms, fuseau) {
 
 const LIMITE_DESCRIPTION = 1500;
 
-function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidjan', heureNotif = '19:50' } = {}) {
+function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidjan', heureMaj = '18:00' } = {}) {
   const db = base || ouvrirBase(':memoire:');
-  const [hh, mm] = heureNotif.split(':').map(Number);
-  const minutesNotif = hh * 60 + mm;
+  const [hh, mm] = heureMaj.split(':').map(Number);
+  const minutesMaj = hh * 60 + mm;
 
   const reglage = (cle) => db.prepare('SELECT valeur FROM reglages WHERE cle = ?').get(cle)?.valeur ?? null;
   const regler = (cle, valeur) => {
@@ -66,12 +69,13 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
   const parMessage = (messageId) => db.prepare('SELECT * FROM resultats WHERE message_id = ?').get(String(messageId)) || null;
 
   // Un membre poste une capture dans #résultats.
-  function nouveauResultat({ messageId, salonId, auteurId, pseudo, description }) {
+  // test = posté dans le salon de test : jamais compté, jamais notifié.
+  function nouveauResultat({ messageId, salonId, auteurId, pseudo, description, test = false }) {
     const existant = parMessage(messageId);
     if (existant) return existant;
     const desc = String(description || '').trim().slice(0, LIMITE_DESCRIPTION);
-    const { lastInsertRowid } = db.prepare('INSERT INTO resultats (message_id, salon_id, auteur_id, pseudo, description, cree_le) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(String(messageId), String(salonId), String(auteurId), String(pseudo), desc, maintenant());
+    const { lastInsertRowid } = db.prepare('INSERT INTO resultats (message_id, salon_id, auteur_id, pseudo, description, cree_le, test) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(String(messageId), String(salonId), String(auteurId), String(pseudo), desc, maintenant(), test ? 1 : 0);
     return resultat(lastInsertRowid);
   }
 
@@ -109,7 +113,7 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
     return resultat(r.id);
   }
 
-  const aDecider = () => db.prepare("SELECT * FROM resultats WHERE statut = 'complet' ORDER BY complete_le, id").all();
+  const aDecider = () => db.prepare("SELECT * FROM resultats WHERE statut = 'complet' AND test = 0 ORDER BY complete_le, id").all();
   const decidesNonAppliques = () => db.prepare("SELECT * FROM resultats WHERE statut IN ('approuve', 'refuse') AND applique = 0 ORDER BY decide_le, id").all();
 
   function enAttente() {
@@ -118,10 +122,11 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
   }
 
   // Ta décision sur un résultat (modifiable tant que le classement n'est pas actualisé).
+  // decision : 'approuve', 'refuse', ou 'complet' pour annuler ta décision.
   function decider(id, decision) {
     const r = resultat(id);
-    if (!r) return { erreur: 'Résultat introuvable.' };
-    if (!['approuve', 'refuse'].includes(decision)) return { erreur: 'Décision inconnue.' };
+    if (!r || r.test) return { erreur: 'Résultat introuvable.' };
+    if (!['approuve', 'refuse', 'complet'].includes(decision)) return { erreur: 'Décision inconnue.' };
     if (r.applique) return { erreur: 'Ce résultat est déjà dans le classement.' };
     if (!['complet', 'approuve', 'refuse'].includes(r.statut)) return { erreur: 'Ce résultat n\'est pas prêt.' };
     db.prepare('UPDATE resultats SET statut = ?, decide_le = ? WHERE id = ?').run(decision, maintenant(), r.id);
@@ -193,28 +198,39 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
   const membresClasses = () => db.prepare('SELECT * FROM membres WHERE nb_resultats > 0').all();
   const membre = (id) => db.prepare('SELECT * FROM membres WHERE id = ?').get(String(id)) || null;
 
-  // La notification du soir : à partir de 19 h 50, une fois par jour, s'il y a quelque chose à vérifier.
-  function doitNotifier() {
+  // Le rappel, 10 minutes avant la mise à jour, s'il reste des résultats sans avis (une fois par jour).
+  function doitRappeler() {
     const { jour, minutes } = heureLocale(maintenant(), fuseau);
-    if (minutes < minutesNotif || reglage('derniere_notif') === jour) return false;
-    const a = enAttente();
-    return a.aDecider + a.approuves + a.refuses > 0;
+    if (minutes < minutesMaj - 10 || minutes >= minutesMaj || reglage('dernier_rappel') === jour) return false;
+    if (!aDecider().length) return false;
+    regler('dernier_rappel', jour);
+    return true;
   }
-  const marquerNotifie = () => regler('derniere_notif', heureLocale(maintenant(), fuseau).jour);
+
+  // La mise à jour du jour (18 h par défaut) : une fois par jour. Vrai s'il y a des résultats approuvés à ajouter.
+  // Ce que tu approuves après l'heure attend la mise à jour du lendemain.
+  function doitActualiser() {
+    const { jour, minutes } = heureLocale(maintenant(), fuseau);
+    if (minutes < minutesMaj || reglage('derniere_maj') === jour) return false;
+    regler('derniere_maj', jour);
+    const a = enAttente();
+    return a.approuves + a.refuses > 0;
+  }
 
   // Les résultats sans chiffres depuis 24 h : un rappel, une seule fois.
   function aRelancer() {
-    const liste = db.prepare("SELECT * FROM resultats WHERE statut = 'incomplet' AND relance_le IS NULL AND cree_le <= ?").all(maintenant() - 24 * 3600 * 1000);
+    const liste = db.prepare("SELECT * FROM resultats WHERE statut = 'incomplet' AND test = 0 AND relance_le IS NULL AND cree_le <= ?").all(maintenant() - 24 * 3600 * 1000);
     for (const r of liste) db.prepare('UPDATE resultats SET relance_le = ? WHERE id = ?').run(maintenant(), r.id);
     return liste;
   }
 
+  const noterNotif = (id, notifId) => db.prepare('UPDATE resultats SET notif_id = ? WHERE id = ?').run(String(notifId), Number(id));
   const noterReponse = (id, reponseId) => db.prepare('UPDATE resultats SET reponse_id = ? WHERE id = ?').run(String(reponseId), Number(id));
   const majNiveau = (id, niveau, pseudo) => db.prepare('UPDATE membres SET niveau = ?, pseudo = COALESCE(?, pseudo) WHERE id = ?').run(niveau, pseudo || null, String(id));
 
   return {
     db, reglage, regler, resultat, parMessage, nouveauResultat, prerempli, completer, supprimerMessage,
-    aDecider, enAttente, decider, corriger, actualiser, membresClasses, membre, doitNotifier, marquerNotifie, aRelancer, noterReponse, majNiveau,
+    aDecider, enAttente, decider, corriger, actualiser, membresClasses, membre, doitRappeler, doitActualiser, aRelancer, noterReponse, noterNotif, majNiveau,
   };
 }
 

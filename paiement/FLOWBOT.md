@@ -6,22 +6,26 @@ Le bot s'appelle **Floh** (Flohbot). Il remplace tous les anciens bots (Bob, Plu
 
 ## 1. Poster un résultat
 
-1. Le membre poste dans **#wins-free** : une capture (ou vidéo) + une description de son résultat.
-2. Floh répond sous le message : « Ton résultat a l'air intéressant ! Donne-nous les chiffres » avec un bouton **Compléter mon résultat**.
-   - Seul l'auteur peut cliquer.
-   - Le bouton ouvre une fenêtre que **lui seul voit**, avec 3 champs : **vues**, **abonnés gagnés**, **dollars gagnés** (0 si rien).
-3. Une fois rempli, le message de Floh affiche les 3 chiffres sous le résultat.
-4. Sans réponse au bout de 24 h : un rappel en message privé.
+1. Le membre poste dans **#wins-free** : une capture (ou un lien) + une description de son résultat.
+2. Floh répond sous le message avec un bouton **Compléter mon résultat** (seul l'auteur peut cliquer).
+3. Le bouton affiche d'abord, au membre seul, des conseils et un exemple :
+   - le temps que la vidéo a pris, depuis quand elle est postée, son ressenti, un conseil pour ceux qui se lancent ;
+   - ⚠️ « Ne dévoile surtout pas ta niche » ;
+   - l'exemple : « 🚀 J'ai fait 10k en une vidéo 🚀 J'ai posté cette vidéo il y a un mois sans y passer vraiment de temps, ça m'a pris 30 minutes environ. La vidéo n'a rien de spécial en elle-même, j'ai juste suivi les méthodes de la formation 👌 ».
+4. Puis « Remplir mon résultat » : description, **vues**, **abonnés gagnés**, **dollars gagnés** (0 si rien). Floh pré-remplit ce qu'il a lu dans le message.
+5. Le membre peut modifier tant que tu n'as pas décidé. Sans réponse au bout de 24 h : un rappel en message privé.
 
-Floh peut lire les messages (autorisation « Message Content » de Discord). Mais « 1,2M », « 12k vues », « +300 abos » sont trop variables pour être lus sans erreur : il **pré-remplit** les champs avec ce qu'il a compris, et le membre corrige.
+## 2. La validation
 
-## 2. La validation (chaque soir)
+1. Chaque résultat rempli arrive **tout de suite** dans ton **salon de notifications** (privé), avec une mention pour la notification sur ton téléphone.
+2. Boutons : **Approuver**, **Refuser**, **Corriger les chiffres**, **Voir le post**. Tu peux annuler ta décision jusqu'à la mise à jour.
+3. À **17 h 50 (GMT)**, s'il reste des résultats sans avis, Floh te le rappelle.
+4. À **18 h (GMT)**, la mise à jour du jour, s'il y a des résultats approuvés : totaux, rôles de club, gros wins, classement, puis @everyone dans #ranking-stats.
+5. Ce que tu approuves après 18 h passe le lendemain. `/valider` permet de mettre à jour tout de suite.
 
-1. À **19 h 50 (GMT)**, s'il y a des résultats, Floh t'envoie un message privé avec un bouton « Voir les résultats ».
-2. Pour chaque résultat : **Approuver**, **Refuser** ou **Corriger les chiffres**.
-3. Quand tout est vérifié : **C'est bon, actualiser le classement**. C'est seulement là que les totaux, les rôles, les gros wins et le classement sont mis à jour, puis Floh mentionne @everyone dans le salon stats.
-4. Tu as tout ton temps. Si tu n'actualises pas, la notification revient le lendemain à 19 h 50.
-5. `/valider` permet de le faire à n'importe quelle heure.
+## 2 bis. Le salon de test
+
+Un résultat posté dans le salon de test suit le même parcours. À la fin, « Confirmer et voir l'aperçu » publie **dans le salon de test** le gros win exactement comme il serait publié, sans mentionner personne. Rien n'est compté ni notifié.
 
 ## 3. Les totaux de chaque membre
 
@@ -64,18 +68,26 @@ Les pseudos sont coupés à 10 caractères pour que les colonnes tiennent sur t�
 
 ## 6. Les gros wins
 
-Quand un résultat validé atteint **au moins un palier** : **100 000 vues**, **500 abonnés** ou **50 $** en une seule vidéo, Floh le publie dans le salon win du niveau du membre :
+Un résultat approuvé est un gros win s'il atteint **au moins un palier** : **100 000 vues**, **500 abonnés** ou **50 $** en une seule vidéo. Floh le publie à la mise à jour de 18 h :
+- membre gratuit ou Community (rôle Space) : **#wins-ovm** ;
+- accompagnement (rôle Elite) : **#wins-elite**.
 
-| Niveau du membre (selon son rôle) | Salon | Message sous le résultat | Lien en bas |
-|---|---|---|---|
-| Communauté gratuite | #wins-ovm | « Même avec la formation gratuite, on peut faire ce genre de résultat : il en est la preuve. » | la Community |
-| Community (payante, rôle Space) | #wins-ovm | « Voici ce qu'une bonne formation et une bonne communauté permettent de faire. » | la Community |
-| Accompagnement (rôle Elite) | #wins-elite | « Voici ce qu'un suivi personnalisé, rien que pour toi, peut te permettre d'obtenir. » | l'Accompagnement |
+**Ce qui est mis en avant : l'argent passe toujours en premier.**
+- S'il y a de l'argent : « @membre vient de faire **250 $** pour **400 000 vues** ! »
+- Sinon, les vues : « @membre vient de faire **400 000 vues** en une seule vidéo ! »
+- Sinon, les abonnés : « @membre vient de gagner **800 abonnés** en une seule vidéo ! »
 
-- Le message mentionne **@everyone** et le membre.
-- Il met en avant **le chiffre le plus impressionnant** : celui qui dépasse le plus son palier. Par exemple : « @Lucas vient de faire 2,4 M de vues en une seule vidéo ! »
-- **5 modèles de messages par niveau**, tirés au hasard.
-- En dessous : une belle carte (embed) avec la capture, les 3 chiffres, et un bouton lien vers l'offre.
+**La publication :**
+1. un message : @everyone, l'accroche (5 formulations par cas, tirées au hasard), puis une phrase selon le niveau (5 par niveau) :
+   - gratuit : « Même avec la formation gratuite, ce genre de résultat est possible… » ;
+   - Community : « Voilà ce qu'une bonne formation et une bonne communauté permettent de faire… » ;
+   - accompagnement : « Voilà ce qu'un suivi personnalisé, rien que pour toi, peut te permettre d'obtenir… » ;
+2. une carte avec le commentaire du membre, copié tel quel ;
+3. une carte avec le résultat (dollars, vues, abonnés) et sa capture ;
+4. les boutons **⬆️ Upgrade** (vers le salon upgrade) et **Voir le post** ;
+5. les réactions 😱 🔥 🚀 👍.
+
+Les 5 formulations de chaque cas sont dans `floh/src/logique.js`.
 
 ## 7. Technique
 
@@ -92,6 +104,9 @@ Quand un résultat validé atteint **au moins un palier** : **100 000 vues**, **
 | `win_gratuit` | #wins-ovm |
 | `win_community` | #wins-ovm (le même salon que les gratuits) |
 | `win_accompagnement` | #wins-elite |
+| `upgrade` | le salon upgrade |
+| `notifications` | ton salon privé de notifications |
+| `test` | ton salon de test |
 | `role_accompagnement` | Elite |
 | `role_community` | Space |
 | `role_goat` | GOAT (à créer) |

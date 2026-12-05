@@ -1,6 +1,6 @@
 # Floh, le bot d'OVM Space
 
-Floh accueille les résultats des membres, te les fait vérifier chaque soir, tient le classement **Overmaxx 30**, donne les rôles de club (GOAT, 5K club, 10K club) et publie les gros wins.
+Floh accueille les résultats des membres, te les fait vérifier, tient le classement **Overmaxx 30**, donne les rôles de club (GOAT, 5K club, 10K club) et publie les gros wins.
 
 Le cahier des charges complet est dans `../paiement/FLOWBOT.md`.
 
@@ -60,41 +60,65 @@ cd /opt/overmaxx/floh && ./deploy/floh.sh
 
 Le script doit afficher « ✅ Floh tourne » et « Floh connecté ».
 
-### 5. Régler les salons, les rôles et les liens
+### 5. Régler les salons et les rôles
 
 Dans n'importe quel salon d'OVM Space, tape `/configurer` et remplis :
-- `resultats` : le salon où les membres postent leurs résultats ;
-- `stats` : le salon du classement ;
-- `win_gratuit`, `win_community`, `win_accompagnement` : les 3 salons win ;
-- `role_accompagnement` (bleu), `role_community` (rouge) : les rôles d'appartenance ;
-- `role_goat`, `role_5k`, `role_10k` : les rôles de club ;
-- `lien_community`, `lien_accompagnement` : les liens des offres (en `https://`).
+
+| Champ | Sur OVM Space |
+|---|---|
+| `resultats` | #wins-free (tout le monde y poste ses résultats) |
+| `stats` | #ranking-stats |
+| `win_gratuit` | #wins-ovm |
+| `win_community` | #wins-ovm |
+| `win_accompagnement` | #wins-elite |
+| `upgrade` | ton salon upgrade (le bouton « ⬆️ Upgrade » sous les gros wins y mène) |
+| `notifications` | ton salon privé de notifications (visible par toi seul) |
+| `test` | ton salon de test |
+| `role_accompagnement` | Elite |
+| `role_community` | Space |
+| `role_goat` | GOAT |
+| `role_5k` | $5k Club |
+| `role_10k` | $10k Club |
 
 Tu peux tout remplir en une fois ou en plusieurs. Floh répond avec la liste des réglages : ✅ réglé, ⚠️ à faire.
 
-Pour que l'@everyone marche, Floh doit avoir le droit « Mentionner @everyone » dans `stats` et les 3 salons win.
+Floh doit pouvoir écrire dans tous ces salons, et mentionner @everyone dans #ranking-stats, #wins-ovm et #wins-elite.
 
 ---
 
 ## Au quotidien
 
-**Les membres** postent une capture (ou un lien) avec une description dans `resultats`. Floh répond « Compléter mon résultat » : le membre remplit vues, abonnés et dollars dans une fenêtre que lui seul voit. Il peut modifier tant que tu n'as pas vérifié. Sans réponse au bout de 24 h, Floh lui envoie un rappel en privé.
+**Les membres** postent une capture (ou un lien) dans #wins-free.
+1. Floh répond « Compléter mon résultat ».
+2. Le bouton affiche d'abord, au membre seul, des conseils et un exemple (le temps passé, depuis quand c'est posté, le ressenti, un conseil), avec l'avertissement « Ne dévoile surtout pas ta niche ».
+3. Le membre appuie sur « Remplir mon résultat » : sa description, ses vues, ses abonnés gagnés et ses dollars.
+4. Il peut modifier tant que tu n'as pas décidé. Sans réponse au bout de 24 h, Floh lui envoie un rappel en privé.
 
-**Toi, à 19 h 50 (GMT)**, s'il y a des résultats, Floh t'écrit en privé : « Voir les résultats ».
-1. Pour chaque résultat : **Approuver**, **Refuser** ou **Corriger les chiffres** (puis approuver). « Voir le post » ouvre le message d'origine.
-2. Quand tout est vérifié : **C'est bon, actualiser le classement**.
-3. Floh alors :
-   - ajoute les chiffres aux totaux et records des membres ;
-   - donne les nouveaux rôles de club ;
-   - publie les gros wins (100 000 vues, 500 abonnés ou 50 $ en une vidéo) dans le salon win du niveau du membre, avec @everyone ;
-   - met à jour le classement Overmaxx 30 et prévient tout le monde (@everyone) dans `stats`.
+**Toi, à tout moment** : chaque résultat rempli arrive dans ton salon de notifications (avec une mention, pour la notification sur ton téléphone).
+- **Approuver**, **Refuser** ou **Corriger les chiffres**.
+- Tu peux **annuler ta décision** jusqu'à la mise à jour.
+- À 17 h 50, s'il reste des résultats sans avis, Floh te le rappelle.
 
-Tu as tout ton temps : si tu n'actualises pas, la notification revient le lendemain à 19 h 50. Rien ne compte tant que tu n'as pas actualisé.
+**À 18 h (GMT), la mise à jour du jour**, s'il y a des résultats approuvés :
+- les chiffres s'ajoutent aux totaux et aux records ;
+- les nouveaux rôles de club sont donnés ;
+- les gros wins (100 000 vues, 500 abonnés ou 50 $ en une vidéo) sont publiés dans #wins-ovm ou #wins-elite, avec @everyone ;
+- le classement Overmaxx 30 est mis à jour, avec @everyone dans #ranking-stats.
+
+Ce que tu approuves après 18 h passe le lendemain.
+
+**Un gros win publié**, c'est :
+1. un message qui mentionne @everyone et le membre. L'argent passe toujours en premier : « @Lucas vient de faire **250 $** pour **400 000 vues** ! ». Sans argent : les vues, sinon les abonnés. Puis une phrase selon son niveau (gratuit, Community, accompagnement). 5 formulations pour chaque cas, tirées au hasard ;
+2. une carte avec le commentaire du membre, copié tel quel ;
+3. une carte avec le résultat (dollars, vues, abonnés) et sa capture ;
+4. les boutons « ⬆️ Upgrade » et « Voir le post », et les réactions 😱 🔥 🚀 👍.
+
+**Le salon de test** : poste un résultat dans ton salon de test, remplis-le, puis appuie sur « Confirmer et voir l'aperçu ». Floh publie dans le salon de test le gros win exactement comme il serait publié, sans mentionner personne. Rien n'est compté, rien n'arrive dans tes notifications.
 
 **Commandes (réservées à toi)** :
-- `/valider` : vérifier les résultats à n'importe quelle heure ;
-- `/classement` : republier le classement sans rien valider (par exemple après avoir changé un rôle) ;
-- `/configurer` : changer un salon, un rôle ou un lien.
+- `/valider` : la liste des résultats en attente, et un bouton pour mettre à jour le classement tout de suite sans attendre 18 h ;
+- `/classement` : republier le classement sans rien ajouter (par exemple après avoir changé un rôle) ;
+- `/configurer` : changer un salon ou un rôle.
 
 ---
 

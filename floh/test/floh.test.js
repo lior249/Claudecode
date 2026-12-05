@@ -53,13 +53,24 @@ test('clubs et gros wins', () => {
   assert.equal(L.grosWin({ vues: 0, abonnes: 0, dollars: 500 }), 'dollars');
 });
 
-test('message de gros win, tiré parmi 5 modèles', () => {
-  for (const niveau of ['gratuit', 'community', 'accompagnement']) assert.equal(L.MODELES[niveau].length, 5);
-  const m = L.messageWin('gratuit', '<@1>', 'vues', 2400000, () => 0);
-  assert.match(m, /<@1> vient de faire \*\*2,4 millions de vues\*\* en une seule vidéo/);
-  assert.match(m, /gratuite/);
-  assert.match(L.messageWin('accompagnement', '<@1>', 'dollars', 80, () => 0.99), /80 \$/);
-  assert.match(L.messageWin('community', '<@1>', 'abonnes', 600, () => 0), /communauté/);
+test("gros win : l'argent passe en premier, 5 formulations par cas", () => {
+  for (const cas of ['argent', 'argent_seul', 'vues', 'abonnes']) assert.equal(L.ACCROCHES[cas].length, 5);
+  for (const niveau of ['gratuit', 'community', 'accompagnement']) assert.equal(L.PHRASES[niveau].length, 5);
+  assert.equal(L.casDuWin({ vues: 300000, abonnes: 2000, dollars: 60 }), 'argent');
+  assert.equal(L.casDuWin({ vues: 300000, abonnes: 2000, dollars: 0 }), 'vues');
+  assert.equal(L.casDuWin({ vues: 20000, abonnes: 900, dollars: 0 }), 'abonnes');
+  assert.equal(L.casDuWin({ vues: 0, abonnes: 0, dollars: 80 }), 'argent_seul');
+  const argent = L.messageWin('gratuit', '<@1>', { vues: 400000, abonnes: 50, dollars: 250 }, () => 0);
+  assert.equal(argent.split('\n')[0], '💰 <@1> vient de faire **250 $** pour **400 000 vues** !');
+  assert.match(argent.split('\n')[1], /gratuite/);
+  assert.match(L.messageWin('community', '<@1>', { vues: 2400000, abonnes: 0, dollars: 0 }, () => 0), /\*\*2,4 millions de vues\*\* en une seule vidéo[\s\S]*communauté/);
+  assert.match(L.messageWin('accompagnement', '<@1>', { vues: 1000, abonnes: 800, dollars: 0 }, () => 0.99), /\*\*800 abonnés\*\*[\s\S]*Accompagné/);
+  for (const cas of Object.values(L.ACCROCHES)) for (const a of cas) assert.match(a, /\{membre\}/);
+});
+
+test("l'aide avant de remplir : exemple et avertissement sur la niche", () => {
+  assert.match(L.AIDE_RESULTAT, /Ne dévoile surtout pas ta niche/);
+  assert.match(L.AIDE_RESULTAT, /J'ai fait 10k en une vidéo/);
 });
 
 test('pseudo court pour le classement', () => {
@@ -135,12 +146,12 @@ test('parcours complet : poster, compléter, valider le soir, actualiser', () =>
   f.completer(r3.id, 'u3', { vues: '0', abonnes: '0', dollars: '99999' });
   const r4 = f.nouveauResultat({ messageId: 'm4', salonId: 's', auteurId: 'u4', pseudo: 'Oubli', description: 'capture sans chiffres' });
 
-  // Avant 19 h 50 : pas de notification.
-  assert.equal(f.doitNotifier(), false);
-  t = Date.UTC(2026, 11, 5, 19, 50);
-  assert.equal(f.doitNotifier(), true);
-  f.marquerNotifie();
-  assert.equal(f.doitNotifier(), false);
+  // 17 h 50 : rappel une seule fois, car des résultats attendent ton avis.
+  t = Date.UTC(2026, 11, 5, 17, 49);
+  assert.equal(f.doitRappeler(), false);
+  t = Date.UTC(2026, 11, 5, 17, 50);
+  assert.equal(f.doitRappeler(), true);
+  assert.equal(f.doitRappeler(), false);
   assert.deepEqual(f.enAttente(), { aDecider: 3, approuves: 0, refuses: 0 });
   assert.deepEqual(f.aDecider().map((x) => x.id), [r.id, r2.id, r3.id]);
 
@@ -154,11 +165,16 @@ test('parcours complet : poster, compléter, valider le soir, actualiser', () =>
   assert.equal(f.corriger(r.id, { vues: '1,3M', abonnes: '800', dollars: '1100' }).resultat.dollars, 1100);
   assert.deepEqual(f.enAttente(), { aDecider: 0, approuves: 2, refuses: 1 });
 
-  // Tu n'as pas actualisé ce soir : la notification revient le lendemain à 19 h 50.
-  t = Date.UTC(2026, 11, 6, 19, 49);
-  assert.equal(f.doitNotifier(), false);
-  t = Date.UTC(2026, 11, 6, 19, 51);
-  assert.equal(f.doitNotifier(), true);
+  // Tu peux annuler une décision avant la mise à jour.
+  assert.equal(f.decider(r2.id, 'complet').resultat.statut, 'complet');
+  assert.equal(f.decider(r2.id, 'approuve').resultat.statut, 'approuve');
+
+  // 18 h : la mise à jour du jour, une seule fois.
+  t = Date.UTC(2026, 11, 5, 17, 59);
+  assert.equal(f.doitActualiser(), false);
+  t = Date.UTC(2026, 11, 5, 18, 0);
+  assert.equal(f.doitActualiser(), true);
+  assert.equal(f.doitActualiser(), false);
 
   const a = f.actualiser({ niveauDe: (id) => (id === 'u1' ? 'accompagnement' : 'community'), pseudoDe: (id) => (id === 'u1' ? 'Germa' : null) });
   assert.equal(a.approuves, 2);
@@ -169,8 +185,10 @@ test('parcours complet : poster, compléter, valider le soir, actualiser', () =>
   assert.equal(f.membre('u1').record_vues, 1300000);
   assert.equal(f.membre('u3'), null);
   assert.deepEqual(f.membresClasses().map((x) => x.pseudo).sort(), ['Germa', 'Zero']);
-  // Rien de nouveau : plus de notification.
-  assert.equal(f.doitNotifier(), false);
+  // Le lendemain à 18 h, sans rien de nouveau approuvé : pas de mise à jour.
+  t = Date.UTC(2026, 11, 6, 18, 0);
+  assert.equal(f.doitActualiser(), false);
+  assert.equal(f.doitRappeler(), false);
   assert.match(f.decider(r.id, 'refuse').erreur, /déjà dans le classement/);
 
   // Un 2e résultat le lendemain : le total s'additionne, le record reste le plus haut.
@@ -184,6 +202,11 @@ test('parcours complet : poster, compléter, valider le soir, actualiser', () =>
   assert.deepEqual(b.wins.map((w) => w.champ), ['dollars']);
 
   // Le résultat oublié : un rappel au bout de 24 h, une seule fois.
+  // Les résultats du salon de test ne comptent jamais.
+  const rt = f.nouveauResultat({ messageId: 'mt', salonId: 'test', auteurId: 'u1', pseudo: 'Germa', description: 'test', test: true });
+  f.completer(rt.id, 'u1', { vues: '200k', abonnes: '0', dollars: '9999' });
+  assert.equal(f.aDecider().some((x) => x.id === rt.id), false);
+  assert.match(f.decider(rt.id, 'approuve').erreur, /introuvable/);
   assert.deepEqual(f.aRelancer().map((x) => x.id), [r4.id]);
   assert.deepEqual(f.aRelancer(), []);
   // Message supprimé : le résultat ne compte plus ; déjà classé : il reste.
@@ -201,15 +224,26 @@ test('réglages', () => {
 });
 
 test('commandes et réponses Discord', () => {
-  const { commandes, reponseResultat } = require('../src/bot');
+  const { commandes, reponseResultat, carteNotif } = require('../src/bot');
   const c = commandes();
   assert.deepEqual(c.map((x) => x.name), ['configurer', 'valider', 'classement']);
-  assert.equal(c[0].options.length, 12);
+  assert.equal(c[0].options.length, 13);
+  assert.deepEqual(c[0].options.map((o) => o.name).slice(5, 8), ['upgrade', 'notifications', 'test']);
   const base = { id: 7, auteur_id: '42', vues: 120000, abonnes: 800, dollars: 50 };
   const inc = reponseResultat({ ...base, statut: 'incomplet' });
   assert.match(inc.embeds[0].description, /<@42>/);
   assert.equal(inc.components[0].toJSON().components[0].custom_id, 'floh:completer:7');
-  assert.match(reponseResultat({ ...base, statut: 'complet' }).embeds[0].description, /120 000[\s\S]*800[\s\S]*50 \$[\s\S]*ce soir/);
+  assert.match(reponseResultat({ ...base, statut: 'complet' }).embeds[0].description, /120 000[\s\S]*800[\s\S]*50 \$[\s\S]*vérification par le coach/);
   assert.equal(reponseResultat({ ...base, statut: 'approuve' }).components.length, 0);
   assert.match(reponseResultat({ ...base, statut: 'refuse' }).embeds[0].description, /pas été retenu/);
+  const t = reponseResultat({ ...base, statut: 'complet', test: 1 });
+  assert.equal(t.components[0].toJSON().components[0].custom_id, 'floh:apercu:7');
+  // La carte de notification du coach.
+  const r = { ...base, pseudo: 'Germa', description: 'Ma vidéo', salon_id: 's', message_id: 'm', applique: 0 };
+  const n = carteNotif({ ...r, statut: 'complet' }, { guildId: 'g', image: null, heureMaj: '18 h' });
+  assert.deepEqual(n.components[0].toJSON().components.map((b) => b.custom_id || b.url), ['floh:ok:7', 'floh:non:7', 'floh:corr:7', 'https://discord.com/channels/g/s/m']);
+  assert.match(n.embeds[0].description, /Gros win.*l'argent et les vues/);
+  const ok = carteNotif({ ...r, statut: 'approuve' }, { guildId: 'g', image: null, heureMaj: '18 h' });
+  assert.match(ok.embeds[0].title, /Approuvé · ajouté à 18 h/);
+  assert.equal(ok.components[0].toJSON().components[0].custom_id, 'floh:annuler:7');
 });
