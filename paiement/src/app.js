@@ -13,6 +13,7 @@ const N = require('./pages-notifications');
 const K = require('./pages-eleves');
 const A = require('./pages-accueil');
 const T = require('./pages-classement');
+const OVM = require('./pages-ovm');
 const { creerParcours, enregistrerFlux } = require('./parcours');
 const { creerSuivi, QUESTIONS, jourLisible, heureDans } = require('./suivi');
 const { creerSinistres } = require('./sinistres');
@@ -68,6 +69,8 @@ function creerApp({ config, commandes, whop, coaching, oauth, bob, candidatures,
   // Espace notifications du coach : journal des messages de Bob et rappels.
   const notifsAdmin = (bob && bob.notifsAdmin) || creerNotifsAdmin({ db: commandes.db });
   const messages = creerMessages({ db: commandes.db, parcours });
+  // Les résultats validés sur Discord (Floh) : la source du classement.
+  const resultatsDiscord = require('./resultats-discord').creerResultatsDiscord({ db: commandes.db });
   const ressources = creerRessources({ db: commandes.db });
   const validations = creerValidations({ db: commandes.db, coaching, maintenant: coaching.maintenant || (() => new Date()) });
   const trophees = creerTrophees({ db: commandes.db, suivi, parcours });
@@ -290,19 +293,13 @@ function creerApp({ config, commandes, whop, coaching, oauth, bob, candidatures,
     return classementCache.v;
   }
   function calculerClassement() {
-    const maintenant = Date.now();
-    const liste = parcours.tous().map((p) => {
-      if (p.etape >= 4) trophees.verifier(p.discord_id);
-      const st = suivi.stats(p.discord_id) || {};
-      const profil = qProfils.get.get(p.discord_id) || {};
-      return {
-        id: p.discord_id, nom: profil.prenom || p.pseudo || 'Membre', pseudo: p.pseudo, avatar: profil.avatar || null, elite: true,
-        revenus: st.revenusTotal || 0, vues: st.vues || 0, jours: Math.max(1, Math.floor((maintenant - new Date(p.entree_le)) / 864e5) + 1),
-        recompenses: suivi.recompenses(p.discord_id), chaine: communaute.chaine(p.discord_id), trophee: trophees.dernier(p.discord_id),
-      };
-    }).sort((a, b) => b.revenus - a.revenus || b.vues - a.vues || a.nom.localeCompare(b.nom, 'fr'));
-    liste.forEach((m, i) => { m.rang = i + 1; });
-    return liste;
+    // Tous ceux qui ont un résultat validé sur Discord ; les champs d'avant (revenus, vues…) restent pour les pages existantes.
+    for (const p of parcours.tous()) if (p.etape >= 4) trophees.verifier(p.discord_id);
+    return resultatsDiscord.classement().map((m) => {
+      const profil = qProfils.get.get(m.id) || {};
+      return { ...m, nom: m.nom || profil.prenom || 'Membre', pseudo: m.nom, avatar: m.avatar || profil.avatar || null, elite: m.niveau === 'accompagnement',
+        revenus: m.dollars, jours: m.joursActifs, recompenses: [], chaine: m.regularite, trophee: parcours.get(m.id) ? trophees.dernier(m.id) : null };
+    });
   }
   // Classement d'un événement : par stat suivie, depuis le début (tout le monde part de 0).
   const profilCourt = (id) => { const pr = qProfils.get.get(id) || {}; const p = parcours.get(id) || {}; return { nom: pr.prenom || p.pseudo || 'Membre', avatar: pr.avatar || null }; };
@@ -506,41 +503,29 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     evenements.retirer(req.params.id);
     res.redirect(303, '/admin/evenements');
   });
+  // Le classement complet : public, sans connexion, sans limite.
+  const estAccompagnement = (session) => Boolean(session && parcours.get(session.id) && !parcours.get(session.id).retire_le);
   app.get('/classement', (req, res) => {
-    const session = connecte(req, res, '/classement', 'Classement');
-    if (!session) return;
-    const liste = classement();
-    const moi = liste.find((m) => m.id === session.id);
-    const membres = new Set(liste.map((m) => m.id));
-    for (const m of commandes.db.prepare("SELECT DISTINCT discord_id FROM membres WHERE statut = 'actif' AND discord_id IS NOT NULL").all()) membres.add(m.discord_id);
-    for (const m of commandes.db.prepare('SELECT DISTINCT discord_id FROM abonnes_carte WHERE termine_le IS NULL').all()) membres.add(m.discord_id);
-    const actifs = evenements.actifs().map((e) => ({ ...e, etat: evenements.etat(e), nb: evenements.inscrits(e.id).length }));
-    const choisi = req.query.vue === 'evenement' ? (actifs.find((e) => String(e.id) === String(req.query.e)) || actifs.find((e) => e.etat === 'en_cours') || actifs[0]) : null;
-    res.send(T.pageClassement(config, { espace: espaceDe(session), top: liste.slice(0, 100), total: liste.length, monRang: moi ? moi.rang : null,
-      totalRevenus: liste.reduce((t, m) => t + m.revenus, 0), totalMembres: membres.size,
-      evenements: actifs, evenementChoisi: choisi, classements: choisi ? classementsDe(choisi) : {}, moi: session.id }));
+    const session = lireSession(req, config.secretApp);
+    res.send(OVM.pageClassementPublic({ liste: classement(), session, accompagnement: estAccompagnement(session) }));
   });
-  // Profil d'un membre du top 100 (le sien, ou n'importe lequel pour le coach).
   app.get('/classement/:id', (req, res) => {
-    const session = connecte(req, res, `/classement/${encodeURIComponent(req.params.id)}`, 'Classement');
-    if (!session) return;
-    const liste = classement();
-    const m = liste.find((x) => x.id === req.params.id);
-    if (!m || (m.rang > 100 && session.id !== m.id && session.id !== config.discord.adminId)) {
-      res.status(404).send(P.pageMessage(config, 'Profil privé', 'Seuls les profils du top 100 sont visibles.', { lien: '/classement', texteLien: 'Classement' }));
-      return;
-    }
-    const p = parcours.get(m.id);
-    const moi = parcours.get(session.id);
-    const concurrence = moi ? communaute.concurrents(session.id).find((c) => c.autre === m.id) : null;
-    const relation = moi && !moi.retire_le && session.id !== m.id ? {
-      suit: communaute.suit(session.id, m.id), concurrent: Boolean(concurrence), concurrenceId: concurrence && concurrence.id,
-      peutDefier: communaute.peutConcourir(session.id) && communaute.peutConcourir(m.id),
-      message: { suivi: 'Tu le suis : tu recevras ses nouveaux résultats.', retire: 'Tu ne le suis plus.', defi: 'Invitation envoyée : Bob le prévient.' }[req.query.fait],
-      erreur: req.query.erreur ? String(req.query.erreur).slice(0, 200) : null } : null;
-    res.send(PF.pageProfilPublic(config, { espace: espaceDe(session), parcours: p, nom: m.nom, avatar: m.avatar, role: roleLePlusHaut(m.recompenses) || 'elite',
-      stats: suivi.stats(m.id) || {}, jours: m.jours, chaine: m.chaine, trophees: trophees.obtenus(m.id), totalTrophees: trophees.TROPHEES.length,
-      tableau: suivi.tableau(m.id), relation, vueCoach: session.id === config.discord.adminId, badges: evenements.badgesDe(m.id) }));
+    const session = lireSession(req, config.secretApp);
+    const m = classement().find((x) => x.id === req.params.id);
+    if (!m) return res.status(404).send(P.pageMessage(config, 'Introuvable', 'Ce membre n\'a pas encore de résultat validé.', { lien: '/classement', texteLien: 'Classement' }));
+    res.send(OVM.pageProfilPublic({ m, resultats: resultatsDiscord.de(m.id), session, accompagnement: estAccompagnement(session) }));
+  });
+
+  // Floh envoie les résultats validés sur Discord (clé secrète partagée, FLOH_CLE).
+  app.post('/api/floh/resultats', express.json({ limit: '2mb' }), (req, res) => {
+    const cle = config.flohCle;
+    const donnee = String(req.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    if (!cle || donnee.length !== cle.length || !require('crypto').timingSafeEqual(Buffer.from(donnee), Buffer.from(cle))) return res.status(401).json({ erreur: 'clé invalide' });
+    const liste = Array.isArray(req.body && req.body.resultats) ? req.body.resultats : [];
+    classementCache = { t: 0, v: null };
+    if (req.body && req.body.complet) return res.json(resultatsDiscord.synchroniser(liste));
+    const retour = liste.map((r) => resultatsDiscord.recevoir(r));
+    res.json({ recus: retour.filter((x) => !x.erreur).length, erreurs: retour.filter((x) => x.erreur).map((x) => x.erreur) });
   });
 
   // ================= Notifications : Bob ou l'application =================
@@ -2294,8 +2279,8 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     if (!x) return;
     let id = x.p.discord_id;
     const de = String(req.query.de || '');
-    // Ceux qu'il suit, ses concurrents, et tout profil visible au classement (top 100).
-    const visible = (x) => communaute.suivis(id).some((s) => s.suivi === x) || classement().some((c) => c.id === x && c.rang <= 100);
+    // Les trophées des élèves de l'accompagnement sont visibles par les autres membres.
+    const visible = (x) => Boolean(parcours.get(x));
     if (de && de !== id && parcours.get(de) && visible(de)) id = de;
     trophees.verifier(id);
     // Qui a chaque trophée : les élèves de l'accompagnement (prénom ou pseudo, photo).

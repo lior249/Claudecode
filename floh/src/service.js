@@ -184,6 +184,8 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
     return { resultats, membres };
   }
 
+  // Les résultats validés (hors test) : la synchro complète avec le site.
+  const approuves = () => db.prepare("SELECT * FROM resultats WHERE statut = 'approuve' AND test = 0 ORDER BY id").all();
   const membresClasses = () => db.prepare('SELECT * FROM membres WHERE nb_resultats > 0').all();
   const membre = (id) => db.prepare('SELECT * FROM membres WHERE id = ?').get(String(id)) || null;
 
@@ -217,7 +219,7 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
 
   return {
     db, reglage, regler, resultat, parMessage, nouveauResultat, prerempli, completer, supprimerMessage,
-    aDecider, enAttente, decider, corriger, recalculer, membresClasses, membre, reinitialiser, doitRappeler, doitAnnoncer, aRelancer, noterReponse, noterNotif, majNiveau, noterWin, salonsAAnnoncer, marquerAnnonces,
+    aDecider, enAttente, decider, corriger, recalculer, membresClasses, approuves, membre, reinitialiser, doitRappeler, doitAnnoncer, aRelancer, noterReponse, noterNotif, majNiveau, noterWin, salonsAAnnoncer, marquerAnnonces,
   };
 }
 

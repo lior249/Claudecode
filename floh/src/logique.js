@@ -72,7 +72,7 @@ function ligne(m) {
 const ENTETE = `${ESC}[1;37m#  Membre        Total $  Vues  Abos${ESC}[0m`;
 
 // La carte du salon #stats.
-function carteClassement(membres, maintenant = Date.now()) {
+function carteClassement(membres, maintenant = Date.now(), lienComplet = null) {
   const blocs = classement(membres).map((s) => {
     const corps = s.lignes.length ? [ENTETE, ...s.lignes.map(ligne)].join('\n') : '—';
     return `**${s.emoji} ${s.nom}**\n\`\`\`ansi\n${corps}\n\`\`\``;
@@ -81,7 +81,7 @@ function carteClassement(membres, maintenant = Date.now()) {
   return {
     title: '🏆 OVERMAXX 30 🏆',
     color: 0xf0b232,
-    description: `${blocs.join('\n')}\n${legende}\n\nMis à jour <t:${Math.floor(maintenant / 1000)}:R>`,
+    description: `${blocs.join('\n')}\n${legende}${lienComplet ? `\n\n👉 **Pour voir le classement complet, [clique ici](${lienComplet}).**` : ''}\n\nMis à jour <t:${Math.floor(maintenant / 1000)}:R>`,
   };
 }
 

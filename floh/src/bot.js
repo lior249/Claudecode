@@ -223,6 +223,41 @@ function demarrerBot({ floh: f, config, journal = console }) {
     return m;
   }
 
+  // ---------- Le site OVM Online : les résultats validés y sont envoyés (classement complet) ----------
+  // La date du post Discord, lue dans son identifiant (utile pour les anciens posts repris avec ⭐).
+  const dateDuPost = (r) => { try { return new Date(Number((BigInt(r.message_id) >> 22n) + 1420070400000n)).toISOString(); } catch { return new Date(r.cree_le).toISOString(); } };
+  async function versSite(r, membre) {
+    const m = membre === undefined ? await (await serveur()).members.fetch(r.auteur_id).catch(() => null) : membre;
+    return {
+      message_id: r.message_id, discord_id: r.auteur_id, pseudo: m?.displayName || r.pseudo, avatar: m?.displayAvatarURL({ extension: 'png', size: 128 }) || null,
+      niveau: niveauDuMembre(m) || f.membre(r.auteur_id)?.niveau || 'gratuit', vues: r.vues, abonnes: r.abonnes, dollars: r.dollars, description: r.description,
+      lien: lienPost(config.guildId, r), poste_le: dateDuPost(r), valide_le: new Date(r.decide_le || r.cree_le).toISOString(),
+    };
+  }
+  async function envoyerSite(corps) {
+    if (!config.siteUrl || !config.flohCle) return null;
+    try {
+      const rep = await fetch(`${config.siteUrl}/api/floh/resultats`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.flohCle}` }, body: JSON.stringify(corps), signal: AbortSignal.timeout(20000) });
+      if (!rep.ok) journal.error('Floh : site', rep.status, await rep.text().catch(() => ''));
+      return rep.ok ? rep.json().catch(() => null) : null;
+    } catch (e) { journal.error('Floh : site injoignable', e.message); return null; }
+  }
+  // Un résultat validé (ou corrigé) part sur le site ; annulé ou refusé, il en est retiré.
+  async function majSite(r) {
+    if (!r || r.test) return;
+    await envoyerSite({ resultats: [r.statut === 'approuve' ? await versSite(r) : { message_id: r.message_id, statut: 'retire' }] });
+  }
+  // Tout renvoyer (au démarrage, puis toutes les 6 heures) : le site retire ce qui n'est plus validé.
+  async function synchroSite() {
+    if (!config.siteUrl || !config.flohCle) return;
+    const g = await serveur();
+    const membres = await g.members.fetch().catch(() => null);
+    const liste = [];
+    for (const r of f.approuves()) liste.push(await versSite(r, membres ? membres.get(r.auteur_id) || null : undefined));
+    const rep = await envoyerSite({ complet: true, resultats: liste });
+    if (rep) journal.log(`Floh : ${rep.recus} résultat(s) envoyé(s) au site`);
+  }
+
   // ---------- Le classement ----------
   // Le classement : un seul message dans #ranking-stats, modifié à chaque changement, sans aucune mention.
   async function publierClassement() {
@@ -235,7 +270,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
         if (membre) f.majNiveau(m.id, niveauDuMembre(membre), membre.displayName);
       }
     } catch (e) { journal.error('Floh : niveaux du classement', e.message); }
-    const carte = carteClassement(f.membresClasses());
+    const carte = carteClassement(f.membresClasses(), Date.now(), config.siteUrl ? `${config.siteUrl}/classement` : null);
     const ancien = await message(s.id, R('classement_message_id'));
     if (ancien) await ancien.edit({ embeds: [carte] });
     else f.regler('classement_message_id', (await s.send({ embeds: [carte] })).id);
@@ -326,6 +361,9 @@ function demarrerBot({ floh: f, config, journal = console }) {
     // Le classement est toujours affiché, même avant la première mise à jour.
     if (R('salon_stats')) await publierClassement().catch((e) => journal.error('Floh : classement', e.message));
     setInterval(tic, 60 * 1000);
+    // Le site OVM Online reçoit tous les résultats validés au démarrage, puis toutes les 6 heures.
+    synchroSite().catch((e) => journal.error('Floh : synchro du site', e.message));
+    setInterval(() => synchroSite().catch((e) => journal.error('Floh : synchro du site', e.message)), 6 * 3600 * 1000);
     tic();
   });
 
@@ -350,6 +388,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
     const res = f.decider(r.id, 'complet');
     if (res.erreur) return;
     await retirerGrosWin(r);
+    await majSite(res.resultat);
     await marquer(res.resultat);
     await signalerResultat(res.resultat);
     await apresChangement(res.club);
@@ -462,6 +501,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
         if (r.notif_id) await (await message(R('salon_notifications'), r.notif_id))?.delete().catch(() => {});
       }
       await publierClassement().catch(() => {});
+      await synchroSite().catch(() => {});
       return i.editReply(`🧹 Remis à zéro : **${resultats.length}** résultat(s) et **${membres.length}** membre(s) effacés, **${roles}** rôle(s) de club retiré(s), classement vidé. Tes réglages sont gardés.\nMets ⭐ sur les posts à reprendre : les membres les complètent, tu valides, et les gros wins partent tout de suite.`);
     }
     if (i.commandName === 'classement') {
@@ -544,6 +584,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
       // Validé et gros win : publié tout de suite dans le salon win ; annulé ou refusé : retiré s'il était parti.
       const soucis = res.resultat.statut === 'approuve' ? await publierGrosWin(res.resultat) : (await retirerGrosWin(res.resultat), null);
       if (soucis) await i.followUp({ content: `⚠️ ${soucis}`, flags: EPHEMERE }).catch(() => {});
+      await majSite(f.resultat(res.resultat.id));
       return apresChangement(res.club);
     }
     if (action === 'modif') {
@@ -606,6 +647,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
       const res = f.corriger(id, { vues: v('vues'), abonnes: v('abonnes'), dollars: v('dollars') });
       if (res.erreur) return i.reply({ content: res.erreur, flags: EPHEMERE });
       await i.update(await carte(res.resultat));
+      if (res.resultat.statut === 'approuve') await majSite(res.resultat);
       return apresChangement(res.club);
     }
   }

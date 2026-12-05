@@ -366,6 +366,9 @@ const SCRIPT_NOTIF_APP = `(function () {
 })();`;
 
 const ICONES_NAV = {
+  drapeau: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V5.5M5 5.5h11l-2 3.5 2 3.5H5"/></svg>',
+  coach: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10l-4.5 3.5v-3.5h0a2 2 0 0 1-1-1.7z"/><path d="M8.5 9.5h7M8.5 12.5h4"/></svg>',
+  couronne: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l3.5 3L12 5l4.5 6L20 8l-1.5 10h-13z"/></svg>',
   formation: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v4.5c0 1.4 2.5 3 5.5 3s5.5-1.6 5.5-3V11M21.5 9v5"/></svg>',
   aide: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/></svg>',
   calendrier: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
@@ -395,14 +398,17 @@ const STYLE_ESPACE = `
   .espace { min-height:100vh; }
   main.espace-contenu { max-width:1480px; margin:0 auto; padding:20px 20px 56px; }
   /* Barre du bas (élèves, sur téléphone) : Classement, Remarques, Rappels, Profil. */
-  .barre-bas { position:fixed; z-index:25; left:0; right:0; bottom:0; display:grid; grid-template-columns:repeat(4, 1fr); padding:8px 6px calc(8px + env(safe-area-inset-bottom));
-    background:rgba(10,10,10,.94); border-top:1px solid #1d1d1d; backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
-  .barre-bas a { position:relative; display:flex; flex-direction:column; align-items:center; gap:3px; padding:4px 2px; color:#8a8a8a; text-decoration:none; font-size:11.5px; font-weight:600; }
-  .barre-bas svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
-  .barre-bas a.actif { color:#c8f23a; } .barre-bas a.actif::before { content:""; position:absolute; top:-9px; width:34px; height:3px; border-radius:0 0 3px 3px; background:#c8f23a; }
-  .avec-barre-bas main.espace-contenu { padding-bottom:110px; }
-  .barre-bas .icone-bb { position:relative; display:inline-flex; }
-  .barre-bas .compteur-bb { position:absolute; top:-8px; right:-15px; min-width:17px; height:17px; padding:0 4px; border-radius:9px; background:#ff3b30; color:#fff;
+  /* Barre du bas (DA OVM) : pilule flottante, l'onglet actif devient un rond rose lumineux. */
+  .barre-bas { position:fixed; z-index:25; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); display:grid; grid-template-columns:repeat(4, 1fr); align-items:center; height:70px; padding:0 6px;
+    border-radius:35px; background:rgba(28,28,28,.86); border:1px solid rgba(255,255,255,.07); box-shadow:0 20px 40px -10px #000; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
+  .barre-bas a { position:relative; display:flex; flex-direction:column; align-items:center; gap:2px; padding:2px; color:#7c7c7c; text-decoration:none; font-size:10.5px; font-weight:600; }
+  .barre-bas a .icone-bb { display:grid; place-items:center; width:40px; height:40px; border-radius:50%; transition:background .2s, box-shadow .2s; }
+  .barre-bas svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  .barre-bas a.actif { color:#fff; } .barre-bas a.actif > span:last-child { display:none; }
+  .barre-bas a.actif .icone-bb { color:#22000f; background:radial-gradient(120% 140% at 30% 20%,#ffb3dd 0,#ff5cb4 35%,#ff2f97 75%); box-shadow:0 0 22px -2px rgba(255,47,151,.75); }
+  .avec-barre-bas main.espace-contenu { padding-bottom:120px; }
+  .barre-bas .icone-bb { position:relative; }
+  .barre-bas .compteur-bb { position:absolute; top:-3px; right:-6px; min-width:17px; height:17px; padding:0 4px; border-radius:9px; background:#ff3b30; color:#fff;
     font:800 10.5px/17px var(--police); text-align:center; border:2px solid #0a0a0a; box-sizing:content-box; }
   @media (min-width: 960px) { .barre-bas { display:none; } .avec-barre-bas main.espace-contenu { padding-bottom:64px; } }
   .sidebar { position:fixed; z-index:30; top:0; bottom:0; left:-290px; width:264px; display:flex; flex-direction:column; gap:6px;

@@ -103,10 +103,10 @@ function pageEspace(titre, contenu, espace, actif, options = {}) {
       { cle: 'calendrier', libelle: 'Calendrier', lien: '/admin', icone: 'calendrier' },
       { cle: 'gestion', libelle: 'Gestion', lien: '/admin/gestion', icone: 'gestion', actifs: ['gestion', 'planifier', 'eleves', 'ressources', 'formation'] }]
       : espace && espace.parcours ? [
-      { cle: 'profil', libelle: 'Profil', lien: '/profil', icone: 'profil', actifs: ['profil', 'communaute'] },
-      { cle: 'notifications', libelle: 'Mes rappels', lien: '/notifications', icone: 'notifications', badge: espace.notifsNonLues || 0 },
-      { cle: 'remarques', libelle: 'Remarques', lien: '/remarques', icone: 'remarques', badge: espace.remarquesNouvelles || 0 },
-      { cle: 'classement', libelle: 'Classement', lien: '/classement', icone: 'classement' }] : null,
+      { cle: 'profil', libelle: 'Profil', lien: '/profil', icone: 'profil', actifs: ['profil', 'communaute', 'notifications'], badge: espace.notifsNonLues || 0 },
+      { cle: 'parcours', libelle: 'Parcours', lien: '/parcours', icone: 'drapeau', actifs: ['parcours', 'formation'] },
+      { cle: 'coach', libelle: 'Coach', lien: '/remarques', icone: 'coach', actifs: ['remarques', 'aide', 'coaching'], badge: espace.remarquesNouvelles || 0 },
+      { cle: 'classement', libelle: 'Classement', lien: '/classement', icone: 'couronne' }] : null,
     compte: session ? { pseudo: session.pseudo || 'Membre', role: espace.estAdmin ? 'Coach' : 'Membre Elite' } : null,
     // Élèves : pas de barre du haut (tout est en bas) ; le menu s'ouvre depuis Mon profil.
     sansHaut: Boolean(espace && espace.parcours && !espace.estAdmin),

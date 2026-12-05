@@ -11,6 +11,9 @@ const config = {
   fuseau: lire('FUSEAU', 'Africa/Abidjan'),
   heureMaj: lire('HEURE_MAJ', '18:00'),
   fichierBase: lire('FICHIER_BASE', './data/floh.db'),
+  // Le site OVM Online : Floh lui envoie les résultats validés (classement complet). Vide = rien n'est envoyé.
+  siteUrl: lire('SITE_URL', 'https://overmaxx.online').replace(/\/+$/, ''),
+  flohCle: lire('FLOH_CLE'),
 };
 const manque = ['token', 'guildId'].filter((k) => !config[k]);
 if (manque.length) {

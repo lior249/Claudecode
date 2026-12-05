@@ -114,6 +114,7 @@ test('carte du classement : colonnes alignées et couleurs', () => {
   assert.match(carte.description, /<t:1765000000:R>/);
   assert.ok(carte.description.length < 4096);
   // 30 membres : la carte tient dans la limite de Discord.
+  assert.match(L.carteClassement([], 1765000000000, 'https://overmaxx.online/classement').description, /\[clique ici\]\(https:\/\/overmaxx\.online\/classement\)/);
   const gros = L.carteClassement(Array.from({ length: 30 }, (_, i) => m(`Membre${i}xx`, 999999, 999999999, 999999999, 'community')));
   assert.ok(gros.description.length < 4096, String(gros.description.length));
   // L'en-tête est aligné sur les lignes.

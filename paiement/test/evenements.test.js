@@ -82,11 +82,8 @@ test('inscription en 3 étapes (présentation, trophées, règles), classements 
     const apres = await (await m.get(`/evenements/${e.id}`, awa)).text();
     assert.match(apres, /Tu participes à ce challenge[\s\S]*Pour gagner[\s\S]*Validation des résultats[\s\S]*Argent généré[\s\S]*Vues[\s\S]*Abonnés gagnés/);
     assert.doesNotMatch(apres, /Rejoindre le challenge/);
-    const cl = await (await m.get('/classement', awa)).text();
-    assert.doesNotMatch(cl, /class="cl-evts"/, 'plus de cartes d\'événements : la bannière suffit');
-    assert.match(cl, /class="evts"[\s\S]*Overmaxx 1000[\s\S]*Revenus générés sur Overmaxx[\s\S]*Classement all-time[\s\S]*Classement événement/);
-    assert.doesNotMatch(await (await m.get('/coaching', awa)).text(), /class="evts"/, 'la bannière : seulement sur le profil et le classement');
-    assert.match(await (await m.get('/classement?vue=evenement', awa)).text(), /<h2>Overmaxx 1000<\/h2>[\s\S]*Argent généré[\s\S]*class="ev-rang"/);
+    assert.match(await (await m.get('/profil', awa)).text(), /class="evts"[\s\S]*Overmaxx 1000/);
+    assert.doesNotMatch(await (await m.get('/coaching', awa)).text(), /class="evts"/, 'la bannière : seulement sur le profil');
   } finally { await m.fermer(); }
 });
 
@@ -157,10 +154,9 @@ test('coach : bouton « Créer un événement », brouillon sans dates, publicat
     const pub = m.db.prepare('SELECT * FROM evenements WHERE id = ?').get(e.id);
     assert.strictEqual(pub.statut, 'publie'); assert.strictEqual(pub.debut, j(5)); assert.strictEqual(pub.fin, j(14));
     // La carte du challenge (bannière) : le badge à débloquer, la description, « Participer ».
-    const cl = await (await m.get('/classement', coach)).text();
+    const cl = await (await m.get('/coach', coach)).text();
     assert.match(cl, /<dialog class="fenetre evc ev-scene-dlg"[\s\S]*class="ev-scene-rayons"[\s\S]*Défi 1[\s\S]*Badge à débloquer[\s\S]*href="\/evenements\/\d+\?participer=1"[^>]*>Participer/);
     assert.match(cl, /data-carte="evc-0"/);
-    assert.match(await (await m.get('/classement', coach)).text(), /Défi 1/);
     await m.poster('/admin/evenements/2/supprimer', {}, coach);
     assert.strictEqual(m.db.prepare('SELECT COUNT(*) n FROM evenements').get().n, 3);
   } finally { await m.fermer(); }

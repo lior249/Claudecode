@@ -17,6 +17,16 @@ for v in DISCORD_TOKEN DISCORD_GUILD_ID; do
     echo "⚠️  $v est vide dans floh.env (nano $ENV_FILE)"; exit 1
   fi
 done
+# La clé partagée avec le site OVM Online : reprise du fichier de réglages du site si elle manque ici.
+SITE_ENV="$(pwd)/../paiement/overmaxx.env"
+if [ -z "$(grep -E '^FLOH_CLE=' "$ENV_FILE" | tail -1 | cut -d= -f2- | tr -d '"' | xargs)" ] && [ -f "$SITE_ENV" ]; then
+  cle=$(grep -E '^FLOH_CLE=' "$SITE_ENV" | tail -1 | cut -d= -f2- | tr -d '"' | xargs)
+  if [ -n "$cle" ]; then
+    sed -i '/^FLOH_CLE=/d' "$ENV_FILE"; echo "FLOH_CLE=$cle" >> "$ENV_FILE"
+    grep -qE '^SITE_URL=' "$ENV_FILE" || echo "SITE_URL=https://overmaxx.online" >> "$ENV_FILE"
+    echo "✅ Floh est relié au site (clé reprise de overmaxx.env)."
+  fi
+fi
 echo "▶ Construction de Floh…"
 docker build -q -t floh . >/dev/null
 docker rm -f floh >/dev/null 2>&1 || true

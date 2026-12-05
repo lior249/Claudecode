@@ -24,6 +24,13 @@ if [ ! -f "$ENV_FILE" ]; then
   exit 0
 fi
 
+# La clé partagée avec Floh (le bot Discord), créée une seule fois : Floh la reprend toute seule.
+if [ -z "$(valeur FLOH_CLE 2>/dev/null || true)" ]; then
+  sed -i '/^FLOH_CLE=/d' "$ENV_FILE"
+  echo "FLOH_CLE=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')" >> "$ENV_FILE"
+  echo "✅ Clé partagée avec Floh créée (FLOH_CLE)."
+fi
+
 manque=0
 for v in DOMAIN APP_SECRET SASPAY_API_KEY SASPAY_WEBHOOK_SECRET WHOP_API_KEY WHOP_COMPANY_ID; do
   if [ -z "$(valeur "$v")" ]; then echo "⚠️  $v est vide dans overmaxx.env"; manque=1; fi

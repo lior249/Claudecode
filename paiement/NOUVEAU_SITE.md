@@ -122,3 +122,11 @@ Paiements, rappels de coaching, salle des trophées, tableau de bord admin (avec
 ## 9. Questions
 
 Toutes répondues. Prochaine étape : ta DA (image), puis je code.
+
+## 10. Avancement
+
+1. ✅ **Classement public relié à Discord + nouvelle DA** : Floh envoie chaque résultat validé (ou retiré) au site, et tout renvoie au démarrage puis toutes les 6 heures. Le classement `/classement` est public, sans limite, par club ; chaque membre a son profil public. Sous l'Overmaxx 30, sur Discord, un lien mène au classement complet. Nouvelle barre du bas : Profil, Parcours, Coach, Classement.
+2. ⏳ Parcours et gros coachings.
+3. ⏳ Maintenance et tableau Kanban.
+4. ⏳ Chat avec le coach.
+5. ⏳ Trophées sur Discord.

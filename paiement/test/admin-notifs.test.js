@@ -63,11 +63,8 @@ test('profil du classement : Suivre puis Ne plus suivre, retour sur le profil', 
   try {
     for (const id of ['A', 'B']) { m.parcours.assurer(id, { pseudo: `p_${id}` }); }
     const a = { cookie: cookieSession('A', 'p_A') };
-    const profil = await (await m.get('/classement/B', a)).text();
-    assert.match(profil, /action="\/communaute\/suivre"[\s\S]*>Suivre</);
     const r = await m.poster('/communaute/suivre', { id: 'B', retour: '/classement/B' }, a);
     assert.strictEqual(r.headers.get('location'), '/classement/B?fait=suivi');
-    assert.match(await (await m.get('/classement/B', a)).text(), /Ne plus suivre/);
     assert.strictEqual((await m.poster('/communaute/suivre', { id: 'B', retour: 'https://evil.com' }, a)).headers.get('location'), '/communaute?fait=suivi');
   } finally { await m.fermer(); }
 });
@@ -101,7 +98,7 @@ test('événement du coach : bannière en haut des pages (lien, couleur), notifi
     // Bannière seule (sans notification), puis retirée.
     await m.poster('/admin/annonces', { titre: 'Défi de la semaine', texte: '3 vidéos', fin: '2099-01-01' }, coach);
     assert.strictEqual(envois.length, 1, 'pas de notification');
-    assert.match(await (await m.get('/classement', { cookie: cookieSession('A', 'p_A') })).text(), /Défi de la semaine[\s\S]*Live ce soir/);
+    assert.match(await (await m.get('/profil', { cookie: cookieSession('A', 'p_A') })).text(), /Défi de la semaine[\s\S]*Live ce soir/);
     const id = m.db.prepare("SELECT id FROM annonces WHERE titre = 'Défi de la semaine'").get().id;
     await m.poster(`/admin/annonces/${id}/retirer`, {}, coach);
     assert.doesNotMatch(await (await m.get('/classement', { cookie: cookieSession('A', 'p_A') })).text(), /Défi de la semaine/);
@@ -121,8 +118,8 @@ test('élève : pastilles rouges (9+) sur la cloche et la bulle, remises à zér
     assert.match(profil, /aria-label="Notifications : 12 non lue\(s\)">[\s\S]*?<span class="compteur">9\+<\/span>/);
     assert.match(profil, /aria-label="Remarques du coach : 1 nouvelle\(s\)">[\s\S]*?<span class="compteur">1<\/span>/);
     assert.match(profil, /class="pf-avatar piece" style="--piece:#5b6cff"/, 'pièce bleue : Elite');
-    assert.match(profil, /aria-label="Remarques : 1 nouveau\(x\)">[\s\S]*?compteur-bb">1</, 'barre du bas : remarques');
-    assert.match(profil, /aria-label="Mes rappels : 12 nouveau\(x\)">[\s\S]*?compteur-bb">9\+</, 'barre du bas : rappels');
+    assert.match(profil, /aria-label="Coach : 1 nouveau\(x\)">[\s\S]*?compteur-bb">1</, 'barre du bas : coach');
+    assert.match(profil, /aria-label="Profil : 12 nouveau\(x\)">[\s\S]*?compteur-bb">9\+</, 'barre du bas : profil (rappels)');
     assert.match(profil, /var n = 13;[\s\S]*setAppBadge\(n\)/, 'nombre sur l\'icône de l\'application');
     assert.match(await (await m.get('/notifications', a)).text(), /Message 11[\s\S]*Message 0/);
     await m.get('/remarques', a);
@@ -182,7 +179,7 @@ test('coach : Envoyer un message (destinataires, accusés 👎 👍 👁️, rel
     // Modifier : jamais supprimer ; A l'avait lu → prévenu, et sa bulle se rallume.
     assert.strictEqual((await m.poster(`/admin/messages/${id}`, { titre: 'Pense à ton update', texte: 'Ce soir avant 22 h.' }, coach)).headers.get('location'), '/admin/planifier?onglet=message&fait=modifie');
     assert.deepStrictEqual(modifs, ['A']);
-    assert.match(await (await m.get('/profil', eleveA)).text(), /Remarques : 1 nouveau/);
+    assert.match(await (await m.get('/profil', eleveA)).text(), /Coach : 1 nouveau/);
     assert.match(await (await m.get('/remarques', eleveA)).text(), /avant 22 h/);
     assert.strictEqual(m.db.prepare('SELECT COUNT(*) n FROM remarques').get().n, 2, 'une remarque par élève, rien de supprimé');
     assert.doesNotMatch(await (await m.get('/profil', eleveA)).text(), /class="evenements/, 'un message ne va pas dans la bannière');

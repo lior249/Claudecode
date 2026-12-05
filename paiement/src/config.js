@@ -37,6 +37,8 @@ function chargerConfig({ strict = true } = {}) {
     wistiaAccueil: lire('WISTIA_ACCUEIL', ''), // vidéo de présentation de la page d'accueil
     contactSupport: lire('CONTACT_SUPPORT', ''),
     secretApp: lire('APP_SECRET'),
+    // Clé partagée avec Floh (le bot Discord) pour recevoir les résultats validés : FLOH_CLE, la même dans floh.env.
+    flohCle: lire('FLOH_CLE', ''),
     // Correction des exercices par l'IA : la clé reste sur le serveur (.env), jamais dans le code.
     gemini: { cle: lire('GEMINI_API_KEY', ''), modele: lire('GEMINI_MODELE', 'gemini-2.5-flash') },
 

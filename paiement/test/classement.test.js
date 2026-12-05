@@ -21,38 +21,45 @@ test('vues abrégées et rôle le plus élevé', () => {
   assert.strictEqual(roleLePlusHaut([{ role: '5000', confirme_le: null }, { role: 'goat', confirme_le: 'x' }]), 'goat', 'pas encore confirmé : ne compte pas');
 });
 
-test('classement : podium or / argent / bronze, top 100, sa place, profils publics du top 100 seulement', async () => {
+const { series } = require('../src/resultats-discord');
+
+test('régularité : série en cours et record', () => {
+  assert.deepStrictEqual(series(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-05', '2026-12-06'], '2026-12-07'), { record: 3, enCours: 2 });
+  assert.deepStrictEqual(series(['2026-12-01'], '2026-12-05'), { record: 1, enCours: 0 });
+});
+
+// Les résultats arrivent de Floh (Discord) : le classement est public, ouvert à tous ceux qui ont un résultat validé.
+test('classement public : résultats envoyés par Floh, clubs, ordre par dollars, profil public', async () => {
   const m = await monter();
   try {
-    const jour = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-    const eleves = [['A1', 'awa_27', 'Awa', 4210, 1250000], ['A2', 'kodjo.tt', 'Kodjo', 9800, 3400000], ['A3', 'esi_creat', 'Esi', 870, 45872], ['A4', 'yao_k', 'Yao', 2100, 999]];
-    for (const [id, pseudo, prenom, total, vues] of eleves) {
-      m.parcours.assurer(id, { pseudo, nom: `${prenom} Nom-de-famille` });
-      m.db.prepare('INSERT INTO profils_membres (discord_id, prenom, maj_le) VALUES (?, ?, ?)').run(id, prenom, new Date().toISOString());
-      resultat(m, id, jour, total, vues);
-    }
-    m.db.prepare("INSERT INTO recompenses (discord_id, role, atteint_le, confirme_le) VALUES ('A2', '5000', ?, ?)").run(jour, jour);
-    // 100 autres élèves sans résultats : ils passent après.
-    for (let i = 0; i < 100; i++) m.parcours.assurer(`Z${i}`, { pseudo: `eleve${i}` });
-
-    const page = await (await m.get('/classement', { cookie: cookieSession('A3', 'esi_creat') })).text();
-    assert.match(page, /\$16,980/, 'revenus générés sur Overmaxx');
-    const ordre = ['Kodjo', 'Awa', 'Yao', 'Esi'].map((n) => page.indexOf(`>${n}</a>`));
+    const envoyer = (corps, cle = 'cle-floh-test') => fetch(`${m.base}/api/floh/resultats`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cle}` }, body: JSON.stringify(corps) });
+    assert.strictEqual((await envoyer({ resultats: [] }, 'mauvaise')).status, 401);
+    const r = (message, discord, pseudo, niveau, vues, abonnes, dollars, jour) => ({ message_id: message, discord_id: discord, pseudo, niveau, vues, abonnes, dollars, poste_le: `${jour}T10:00:00Z`, valide_le: `${jour}T12:00:00Z` });
+    const rep = await (await envoyer({ resultats: [
+      r('10001', '20001', 'Kodjo', 'accompagnement', 3400000, 2000, 9800, '2026-12-01'),
+      r('10002', '20002', 'Awa', 'community', 1250000, 900, 4210, '2026-12-02'),
+      r('10003', '20003', 'Esi', 'gratuit', 45872, 600, 0, '2026-12-03'),
+      r('10004', '20001', 'Kodjo', 'accompagnement', 100000, 100, 600, '2026-12-02'),
+    ] })).json();
+    assert.strictEqual(rep.recus, 4);
+    // Sans connexion : la page est visible.
+    const page = await (await m.get('/classement', { cookie: '' })).text();
+    assert.match(page, /14 610 \$/, 'total généré dans OVM Space');
+    assert.match(page, /Se connecter/);
+    const ordre = ['Kodjo', 'Awa', 'Esi'].map((n) => page.indexOf(`>${n}</b>`));
     assert.ok(ordre.every((x, i) => x > 0 && (i === 0 || x > ordre[i - 1])), `ordre ${ordre}`);
-    assert.strictEqual((page.match(/class="medaille"/g) || []).length, 1, 'médaille pour le premier seulement');
-    assert.match(page, /class="metal or"[\s\S]*Kodjo[\s\S]*class="metal argent"[\s\S]*Awa[\s\S]*class="metal bronze"[\s\S]*Yao/);
-    assert.match(page, /3\.4M/);
-    assert.match(page, /👑 €5k Club 👑/);
-    assert.match(page, /role-d" style="--rc:#4f46ff">Elite/, "pastille Elite aux couleurs du rôle Discord");
-    assert.doesNotMatch(page, /Nom-de-famille/, 'jamais son nom complet');
-    assert.strictEqual((page.match(/<tr[ >]/g) || []).length - 1, 97, 'top 100 : 3 sur le podium, 97 dans le tableau');
-
-    // Hors du top 100 : il voit sa place ; son profil n'est pas visible des autres.
-    const dernier = await (await m.get('/classement', { cookie: cookieSession('Z99', 'eleve99') })).text();
-    assert.match(dernier, /Tu es <b>104<sup>e<\/sup><\/b> sur 104/);
-    assert.strictEqual((await m.get('/classement/A2', { cookie: cookieSession('Z99', 'eleve99') })).status, 200);
-    assert.strictEqual((await m.get('/classement/Z99', { cookie: cookieSession('A1', 'awa_27') })).status, 404);
-    assert.strictEqual((await m.get('/classement/Z99', { cookie: cookieSession('Z99', 'eleve99') })).status, 200, 'le sien');
-    assert.strictEqual((await m.get('/classement/Z99', { cookie: cookieSession(ADMIN, 'coach') })).status, 200, 'le coach voit tout');
+    assert.match(page, /💎 10K Club[\s\S]*Kodjo[\s\S]*🔥 5K Club[\s\S]*—[\s\S]*🐐 GOAT[\s\S]*Awa[\s\S]*Communauté[\s\S]*Esi/);
+    assert.match(page, /niv-accompagnement">Kodjo/);
+    // Profil public.
+    const profil = await (await m.get('/classement/20001', { cookie: '' })).text();
+    assert.match(profil, /10 400 \$/);
+    assert.match(profil, /2 résultats validés/);
+    assert.strictEqual((await m.get('/classement/99999', { cookie: '' })).status, 404);
+    // Validation annulée sur Discord : le résultat sort.
+    await envoyer({ resultats: [{ message_id: '10004', statut: 'retire' }] });
+    assert.match(await (await m.get('/classement/20001', { cookie: '' })).text(), /9 800 \$/);
+    // Synchro complète : ce qui n'est pas renvoyé disparaît.
+    assert.deepStrictEqual(await (await envoyer({ complet: true, resultats: [r('10002', '20002', 'Awa', 'community', 1250000, 900, 4210, '2026-12-02')] })).json(), { recus: 1, erreurs: 0 });
+    assert.doesNotMatch(await (await m.get('/classement', { cookie: '' })).text(), /Kodjo/);
   } finally { await m.fermer(); }
 });

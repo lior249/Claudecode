@@ -38,7 +38,6 @@ test('widgets : les chiffres de l\'élève (revenus, courbe, voisins au classeme
     const d = await (await m.get(url)).json();
     assert.strictEqual(d.coach, false);
     assert.strictEqual(d.revenus.serie.length, 29);
-    assert.strictEqual(d.classement.voisins.filter((v) => v.moi).length, 1);
     assert.strictEqual((await m.get('/api/widget?t=faux')).status, 401);
     const pc = await (await m.get('/widgets', { cookie: cookieSession(ADMIN, 'coach') })).text();
     const uc = /const URL_DONNEES = &quot;([^&]+)&quot;/.exec(pc)[1].replace(/^https?:\/\/[^/]+/, '');
@@ -47,7 +46,7 @@ test('widgets : les chiffres de l\'élève (revenus, courbe, voisins au classeme
     // Le script, dans tous ses modes, sans erreur.
     const s = scriptWidget('https://overmaxx.online/api/widget?t=x');
     assert.match(await executer(s, d), /OVERMAXX®[\s\S]*Revenus[\s\S]*\$0/);
-    assert.match(await executer(s, d, { famille: 'medium' }), /Revenus[\s\S]*Classement[\s\S]*Toi/);
+    assert.match(await executer(s, d, { famille: 'medium' }), /Revenus[\s\S]*Classement/);
     for (const param of ['classement', 'flamme', 'objectif', 'coaching']) await executer(s, d, { param });
     const sc = scriptWidget('https://overmaxx.online/api/widget?t=x', { coach: true });
     assert.match(await executer(sc, dc), /À traiter/);
