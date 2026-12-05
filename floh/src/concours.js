@@ -69,7 +69,7 @@ function creerConcours(db, maintenant) {
   return {
     SUIVIS,
     un,
-    creer({ titre, description = '', criteres = '', suivi, seuil = null, gagnants, lots, jours, image = null, public: pour = 'tous', roleId = null }) {
+    creer({ titre, description = '', criteres = '', suivi, seuil = null, gagnants, lots, jours, image = null, public: pour = 'tous', roleIds = [] }) {
       if (!PUBLICS[pour]) return { erreur: 'Choisis qui peut participer.' };
       if (!SUIVIS[suivi]) return { erreur: 'Choisis ce que le concours suit.' };
       if (!String(titre || '').trim()) return { erreur: 'Donne un titre au concours.' };
@@ -81,7 +81,7 @@ function creerConcours(db, maintenant) {
       const r = db.prepare('INSERT INTO concours (titre, description, criteres, suivi, seuil, gagnants, lots, image, debut, fin, cree_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
         .run(String(titre).trim().slice(0, 200), String(description).trim().slice(0, 1500), String(criteres).trim().slice(0, 1500), suivi,
           suivi === 'gros' ? Math.max(1, Math.round(Number(seuil) || 100000)) : null, n, JSON.stringify(lots), image, debut, debut + Math.round(j * 86400000), debut);
-      db.prepare('UPDATE concours SET public = ?, role_id = ? WHERE id = ?').run(pour, roleId ? String(roleId) : null, r.lastInsertRowid);
+      db.prepare('UPDATE concours SET public = ?, role_id = ? WHERE id = ?').run(pour, roleIds.length ? roleIds.map(String).join(',') : null, r.lastInsertRowid);
       return { concours: un(r.lastInsertRowid) };
     },
     noterMessage(id, salonId, messageId) {
@@ -136,7 +136,7 @@ function carteConcours(c, { classement = [], gagnants = null } = {}) {
   const lignes = [
     c.description ? `${c.description}\n` : null,
     '**🎯 Pour participer**',
-    c.public !== 'tous' || c.role_id ? `👥 Réservé ${c.role_id ? `à <@&${c.role_id}>` : PUBLICS[c.public]}${c.role_id && c.public !== 'tous' ? ` (${PUBLICS[c.public]})` : ''}.` : null,
+    c.public !== 'tous' || c.role_id ? `👥 Réservé ${c.role_id ? `à ${c.role_id.split(',').map((x) => `<@&${x}>`).join(', ')}` : PUBLICS[c.public]}.` : null,
     ...criteres.map((x, k) => `${k + 1}. ${x}`),
     `${criteres.length + 1}. Tu es d'accord avec tout ça et tu veux participer ? **Clique sur 🚀 juste en dessous** : tu fais partie des participants.`,
     '',

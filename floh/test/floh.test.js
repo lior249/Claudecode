@@ -255,7 +255,7 @@ test('commandes et réponses Discord', () => {
   assert.deepEqual(c.map((x) => x.name), ['configurer', 'valider', 'reinitialiser', 'classement', 'ovm-concours', 'trophees-anciens']);
   assert.equal(c[0].options.length, 15);
   const k = c.find((x) => x.name === 'ovm-concours');
-  assert.deepEqual(k.options.map((o) => o.name), ['suivi', 'gagnants', 'jours', 'reduction', 'mois', 'participants', 'role', 'banniere', 'image']);
+  assert.deepEqual(k.options.map((o) => o.name), ['suivi', 'gagnants', 'jours', 'reduction', 'mois', 'role', 'role2', 'role3', 'banniere', 'image']);
   assert.deepEqual(c[0].options.map((o) => o.name).slice(5, 8), ['upgrade', 'notifications', 'test']);
   const base = { id: 7, auteur_id: '42', vues: 120000, abonnes: 800, dollars: 50 };
   const inc = reponseResultat({ ...base, statut: 'incomplet' });
@@ -445,9 +445,9 @@ test('concours au mérite : lots par place, classement des participants (🚀) s
   assert.match(carte.description, /🥇 1re place : \*\*−100 %\*\* sur la formation pendant \*\*6 mois\*\*/);
   assert.match(carte.description, /🥇 <@u2> · 2 000 000 vues\n🥈 <@u1> · 360 000 vues/);
   // Réservé aux gratuits : affiché dans les conditions.
-  const reserve = k.creer({ titre: 'G', suivi: 'resultats', gagnants: 1, lots: lireLots('100', '12', 1).lots, jours: 12, public: 'gratuit' }).concours;
-  assert.match(carteConcours(reserve).description, /👥 Réservé aux membres gratuits du serveur\./);
-  assert.match(carteConcours({ ...reserve, public: 'tous', role_id: 'r9' }).description, /Réservé à <@&r9>/);
+  const reserve = k.creer({ titre: 'G', suivi: 'resultats', gagnants: 1, lots: lireLots('100', '12', 1).lots, jours: 12, roleIds: ['r9', 'r8'] }).concours;
+  assert.equal(reserve.role_id, 'r9,r8');
+  assert.match(carteConcours(reserve).description, /👥 Réservé à <@&r9>, <@&r8>\./);
   assert.doesNotMatch(carte.description, /Réservé/);
   assert.match(k.creer({ titre: 'X', suivi: 'vues', gagnants: 1, lots: [], jours: 1, public: 'vip' }).erreur, /participer/);
   // Pas encore fini.
