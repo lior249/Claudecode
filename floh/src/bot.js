@@ -8,6 +8,9 @@ const {
 const { groupes, dollars } = require('./nombres');
 const { NIVEAUX, CLUBS, PALIERS, AIDE_RESULTAT, clubDe, rangClub, grosWin, carteClassement, carteRecords, classement, messageWin, messageTrophee, messageTrophees, messageReduction, moisDuRevenu, nomMois } = require('./logique');
 
+const { carteConcours, messageGain, lireLots, SUIVIS } = require('./concours');
+const BANNIERE_CONCOURS = require('node:path').join(__dirname, 'assets', 'challenge.png');
+
 const EPHEMERE = MessageFlags.Ephemeral;
 const REACTIONS = ['😱', '🔥', '🚀', '👍'];
 // L'appel à l'action sous un gros win, selon le produit qui a mené à ce résultat.
@@ -25,6 +28,8 @@ const SALONS = [
   ['upgrade', 'salon_upgrade', 'Le salon upgrade (bouton sous les gros wins)'],
   ['notifications', 'salon_notifications', 'Ton salon privé : les résultats à valider et le rappel de 17 h 30'],
   ['test', 'salon_test', 'Le salon de test : aperçu sans mention, jamais compté'],
+  ['concours', 'salon_concours', 'Le salon des concours (au mérite)'],
+  ['winners', 'salon_winners', 'Le salon winners-deal : un fil privé par gagnant'],
 ];
 const ROLES = [
   ['role_accompagnement', 'role_accompagnement', "Le rôle des membres de l'accompagnement (bleu)"],
@@ -48,6 +53,18 @@ function commandes() {
       .addBooleanOption((o) => o.setName('confirmer').setDescription('Coche « True » pour confirmer : tout sera effacé').setRequired(true)),
     new SlashCommandBuilder().setName('classement').setDescription('Republier le classement Overmaxx 30 (sans rien ajouter)')
       .setDefaultMemberPermissions(PermissionFlagsBits.Administrator).setDMPermission(false),
+    new SlashCommandBuilder().setName('ovm-concours').setDescription('Lancer un concours au mérite (titre, description et critères ensuite)')
+      .setDefaultMemberPermissions(PermissionFlagsBits.Administrator).setDMPermission(false)
+      .addStringOption((o) => o.setName('suivi').setDescription('La stat suivie : le cumul de tous ses résultats pendant le concours').setRequired(true).addChoices(
+        { name: 'Le nombre de résultats postés', value: 'resultats' }, { name: 'Les vues (cumul)', value: 'vues' },
+        { name: 'Les revenus en $ (cumul)', value: 'dollars' }, { name: 'Les abonnés (cumul)', value: 'abonnes' }))
+      .addIntegerOption((o) => o.setName('gagnants').setDescription('Nombre de gagnants').setRequired(true)
+        .addChoices(...[1, 2, 3, 5, 10].map((n) => ({ name: `${n} gagnant${n > 1 ? 's' : ''}`, value: n }))))
+      .addNumberOption((o) => o.setName('jours').setDescription('Durée du concours, en jours (ex. 7 ; 0.5 = 12 h)').setRequired(true).setMinValue(0.04).setMaxValue(90))
+      .addStringOption((o) => o.setName('reduction').setDescription('Réduction sur la formation, en % : 50, ou une par place : 100/75/50').setRequired(true).setMaxLength(40))
+      .addStringOption((o) => o.setName('mois').setDescription('Durée de la réduction, en mois : 3, ou une par place : 6/3/1').setRequired(true).setMaxLength(40))
+      .addAttachmentOption((o) => o.setName('banniere').setDescription('Ta bannière, à la place de « Challenge » (au-dessus du message)'))
+      .addAttachmentOption((o) => o.setName('image').setDescription('Une image du concours (affichée dans le message)')),
     new SlashCommandBuilder().setName('trophees-anciens').setDescription('Annoncer les trophées gagnés sur les résultats déjà validés (résultat + carte du trophée)')
       .setDefaultMemberPermissions(PermissionFlagsBits.Administrator).setDMPermission(false),
   ].map((c) => c.toJSON());
@@ -140,6 +157,8 @@ function demarrerBot({ floh: f, config, journal = console }) {
   const adminId = () => config.adminId || proprietaire;
 
   const serveur = () => client.guilds.fetch(config.guildId);
+  // /ovm-concours : les options attendent la fenêtre (titre, description, critères), 15 minutes au plus.
+  const concoursEnPreparation = new Map();
   async function salon(id) {
     if (!id) return null;
     try { return await client.channels.fetch(id); } catch { return null; }
@@ -242,6 +261,99 @@ function demarrerBot({ floh: f, config, journal = console }) {
     return m;
   }
 
+  // ---------- Les concours (giveaways au mérite) ----------
+  const FUSEE = '🚀';
+  const embedsConcours = (c, o) => [{ color: 0xc8f23a, image: { url: 'attachment://banniere.png' } }, carteConcours(c, o)];
+  // Les participants : ceux qui ont cliqué sur 🚀 sous le message (sans les bots).
+  async function participants(c) {
+    const m = await message(c.salon_id, c.message_id);
+    const r = m?.reactions.cache.find((x) => x.emoji.name === FUSEE);
+    const ids = new Set();
+    if (!r) return ids;
+    let apres;
+    for (let page = 0; page < 50; page++) {
+      const lot = await r.users.fetch({ limit: 100, ...(apres ? { after: apres } : {}) }).catch(() => null);
+      if (!lot || !lot.size) break;
+      for (const u of lot.values()) if (!u.bot) ids.add(u.id);
+      apres = lot.lastKey();
+      if (lot.size < 100) break;
+    }
+    return ids;
+  }
+  async function publierConcours(c, image, banniere) {
+    const s = await salon(R('salon_concours'));
+    if (!s) return null;
+    const charger = async (url) => {
+      try { const rep = await fetch(url); return rep.ok ? Buffer.from(await rep.arrayBuffer()) : null; } catch (e) { journal.error('Floh : image du concours', e.message); return null; }
+    };
+    // La bannière : la tienne si tu en as mis une, sinon « Challenge ».
+    const files = [new AttachmentBuilder((banniere && await charger(banniere.url)) || BANNIERE_CONCOURS, { name: 'banniere.png' })];
+    const img = image && await charger(image.url);
+    if (img) files.push(new AttachmentBuilder(img, { name: c.image.replace('attachment://', '') }));
+    const m = await s.send({ embeds: embedsConcours(c, {}), files, allowedMentions: { parse: [] } });
+    f.concours.noterMessage(c.id, s.id, m.id);
+    await m.react(FUSEE).catch(() => {});
+    return m;
+  }
+  // Le classement en direct, sous le message du concours (après chaque validation, et toutes les 15 minutes).
+  let dernierRafraichissement = 0;
+  async function rafraichirConcours({ force = false } = {}) {
+    if (!force && Date.now() - dernierRafraichissement < 15 * 60000) return;
+    dernierRafraichissement = Date.now();
+    for (const c of f.concours.enCours().filter((x) => x.message_id)) {
+      const m = await message(c.salon_id, c.message_id);
+      if (!m) continue;
+      const classement = f.concours.classement(c, await participants(c));
+      await m.edit({ embeds: embedsConcours(c, { classement }), allowedMentions: { parse: [] } }).catch((e) => journal.error('Floh : concours', e.message));
+    }
+  }
+  // Fin d'un concours : les gagnants dans le message, une annonce, puis leurs gains dans winners-deal.
+  async function terminerConcours(c) {
+    const qui = await participants(c);
+    const classement = f.concours.classement(c, qui);
+    const res = f.concours.terminer(c.id, qui);
+    if (!res) return;
+    const m = await message(c.salon_id, c.message_id);
+    await m?.edit({ embeds: embedsConcours(res.concours, { gagnants: res.gagnants, classement }), allowedMentions: { parse: [] } }).catch(() => {});
+    const s = await salon(c.salon_id);
+    if (s) {
+      await s.send({
+        content: res.gagnants.length
+          ? `🏁 **${c.titre}** est terminé ! Bravo à ${res.gagnants.map((g) => `<@${g.discord_id}>`).join(', ')} 🎉
+Vos gains vous attendent dans ${R('salon_winners') ? `<#${R('salon_winners')}>` : 'winners-deal'}.`
+          : `🏁 **${c.titre}** est terminé. Personne n'a marqué de points cette fois-ci : rendez-vous au prochain concours !`,
+        ...(m ? { reply: { messageReference: m.id, failIfNotExists: false } } : {}),
+        allowedMentions: { users: res.gagnants.map((g) => g.discord_id) },
+      }).catch((e) => journal.error('Floh : fin du concours', e.message));
+    }
+    await livrerGains();
+  }
+  // Chaque gain : le code demandé au site, puis un fil privé dans winners-deal, visible par le gagnant seul (et le coach).
+  async function livrerGains() {
+    const s = await salon(R('salon_winners'));
+    for (const g of f.concours.aLivrer()) {
+      const c = f.concours.un(g.concours_id);
+      if (!g.code) {
+        const rep = await appelSite('/api/floh/gain', { discord_id: g.discord_id, pourcentage: g.pct, mois: g.mois, source: `concours-${g.concours_id}-${g.rang}`,
+          libelle: `${c.titre} · ${g.rang === 1 ? '1re' : `${g.rang}e`} place` });
+        if (!rep || !rep.code) continue; // le site ne répond pas : on réessaie à la prochaine minute
+        f.concours.noterCode(g.concours_id, g.rang, rep.code, rep.lien);
+        Object.assign(g, { code: rep.code, lien: rep.lien });
+      }
+      if (!s) continue;
+      try {
+        const fil = await s.threads.create({ name: `🎁 Ton gain · ${c.titre}`.slice(0, 100), type: ChannelType.PrivateThread, invitable: false, autoArchiveDuration: 10080 });
+        await fil.members.add(g.discord_id);
+        await fil.send({
+          content: messageGain(c, g),
+          components: [rangee(lien(g.lien, 'Profiter de ma réduction'), bouton(`floh:gainok:${g.concours_id}:${g.rang}`, "C'est fait", ButtonStyle.Success))],
+          allowedMentions: { users: [g.discord_id] },
+        });
+        f.concours.noterFil(g.concours_id, g.rang, fil.id);
+      } catch (e) { journal.error('Floh : winners-deal', e.message); }
+    }
+  }
+
   // ---------- Le site OVM Online : les résultats validés y sont envoyés (classement complet) ----------
   // La date du post Discord, lue dans son identifiant (utile pour les anciens posts repris avec ⭐).
   const dateDuPost = (r) => { try { return new Date(Number((BigInt(r.message_id) >> 22n) + 1420070400000n)).toISOString(); } catch { return new Date(r.cree_le).toISOString(); } };
@@ -253,6 +365,14 @@ function demarrerBot({ floh: f, config, journal = console }) {
       type: ['mensuel', 'monetisation'].includes(r.type) ? r.type : 'standard', mois: r.type === 'mensuel' ? r.mois : null,
       lien: lienPost(config.guildId, r), poste_le: dateDuPost(r), valide_le: new Date(r.decide_le || r.cree_le).toISOString(),
     };
+  }
+  async function appelSite(chemin, corps) {
+    if (!config.siteUrl || !config.flohCle) return null;
+    try {
+      const rep = await fetch(`${config.siteUrl}${chemin}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.flohCle}` }, body: JSON.stringify(corps), signal: AbortSignal.timeout(20000) });
+      if (!rep.ok) { journal.error('Floh : site', chemin, rep.status); return null; }
+      return await rep.json().catch(() => null);
+    } catch (e) { journal.error('Floh : site injoignable', e.message); return null; }
   }
   async function envoyerSite(corps) {
     if (!config.siteUrl || !config.flohCle) return null;
@@ -420,6 +540,9 @@ function demarrerBot({ floh: f, config, journal = console }) {
         });
       }
       if (f.doitAnnoncer()) await annoncer();
+      for (const c of f.concours.aTerminer()) await terminerConcours(c);
+      if (f.concours.aLivrer().length) await livrerGains();
+      await rafraichirConcours();
       for (const r of f.aRelancer()) {
         const u = await client.users.fetch(r.auteur_id).catch(() => null);
         await u?.send(`Hey ! Il manque les détails de ton résultat posté hier 👉 ${lienPost(config.guildId, r)}\nAppuie sur « Compléter mon résultat » sous ton post pour entrer dans le classement.`).catch(() => {});
@@ -552,6 +675,25 @@ function demarrerBot({ floh: f, config, journal = console }) {
 
   async function commande(i) {
     if (!estAdmin(i.user.id)) return i.reply({ content: 'Cette commande est réservée au coach.', flags: EPHEMERE });
+    if (i.commandName === 'ovm-concours') {
+      if (!R('salon_concours')) return i.reply({ content: 'Règle d\'abord le salon des concours : `/configurer concours:#concours`.', flags: EPHEMERE });
+      const gagnants = i.options.getInteger('gagnants');
+      const l = lireLots(i.options.getString('reduction'), i.options.getString('mois'), gagnants);
+      if (l.erreur) return i.reply({ content: l.erreur, flags: EPHEMERE });
+      const image = i.options.getAttachment('image'); const banniere = i.options.getAttachment('banniere');
+      if ([image, banniere].some((a) => a && !(a.contentType || '').startsWith('image/'))) return i.reply({ content: 'La bannière et l\'image doivent être des images (PNG, JPG…).', flags: EPHEMERE });
+      const cle = i.id;
+      concoursEnPreparation.set(cle, { suivi: i.options.getString('suivi'), gagnants, jours: i.options.getNumber('jours'), lots: l.lots,
+        image: image ? { url: image.url, nom: image.name } : null, banniere: banniere ? { url: banniere.url } : null, t: Date.now() });
+      for (const [k, v] of concoursEnPreparation) if (Date.now() - v.t > 15 * 60000) concoursEnPreparation.delete(k);
+      const texte = (id, label, style, requis, max, exemple) => new LabelBuilder().setLabel(label).setTextInputComponent(
+        new TextInputBuilder().setCustomId(id).setStyle(style).setRequired(requis).setMaxLength(max).setPlaceholder(exemple));
+      return i.showModal(new ModalBuilder().setCustomId(`floh:concours:${cle}`).setTitle('Nouveau concours').addLabelComponents(
+        texte('titre', 'Titre (en gras automatiquement)', TextInputStyle.Short, true, 120, 'ex. Le concours des 100K'),
+        texte('description', 'Description rapide', TextInputStyle.Paragraph, false, 1000, 'ex. Pendant 7 jours, le plus de vues cumulées gagne.'),
+        texte('criteres', 'Critères pour participer (un par ligne)', TextInputStyle.Paragraph, false, 1000, 'ex. Poster tes résultats dans #resultats\nÊtre membre de la formation'),
+      ));
+    }
     if (i.commandName === 'valider') {
       const liste = f.aDecider();
       const a = f.enAttente();
@@ -679,6 +821,15 @@ function demarrerBot({ floh: f, config, journal = console }) {
     const [, action, id] = i.customId.split(':');
 
     // ----- Boutons des membres -----
+    // Gain de concours : « C'est fait » ferme le fil privé de winners-deal (le gagnant ou le coach).
+    if (action === 'gainok') {
+      const [, , cid, rang] = i.customId.split(':');
+      const g = f.concours.gagnant(cid, rang);
+      if (!g || (g.discord_id !== i.user.id && !estAdmin(i.user.id))) return i.reply({ content: 'Ce bouton est réservé au gagnant.', flags: EPHEMERE });
+      f.concours.fermer(cid, rang);
+      await i.deferUpdate().catch(() => {});
+      return i.channel?.delete().catch(() => i.channel?.setArchived(true).catch(() => {}));
+    }
     // Décliner : seul l'auteur ; la réponse de Floh disparaît du salon, sans rien demander de plus.
     if (action === 'decliner') {
       const res = f.decliner(id, i.user.id);
@@ -731,6 +882,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
       const soucis = res.resultat.statut === 'approuve' ? await publierGrosWin(res.resultat) : (await retirerGrosWin(res.resultat), null);
       if (soucis) await i.followUp({ content: `⚠️ ${soucis}`, flags: EPHEMERE }).catch(() => {});
       const site = await majSite(f.resultat(res.resultat.id));
+      if (res.resultat.statut === 'approuve' || res.resultat.statut === 'complet') rafraichirConcours({ force: true }).catch(() => {});
       const souciTrophee = await annoncerTrophees(f.resultat(res.resultat.id), site?.trophees);
       if (souciTrophee) await i.followUp({ content: `⚠️ ${souciTrophee}`, flags: EPHEMERE }).catch(() => {});
       return apresChangement(res.club);
@@ -769,6 +921,20 @@ function demarrerBot({ floh: f, config, journal = console }) {
   async function fiche(i) {
     const [, action, id] = i.customId.split(':');
     const v = (c) => i.fields.getTextInputValue(c);
+    if (action === 'concours') {
+      if (!estAdmin(i.user.id)) return i.reply({ content: 'Réservé au coach.', flags: EPHEMERE });
+      const o = concoursEnPreparation.get(id);
+      if (!o) return i.reply({ content: 'Cette fenêtre a expiré : relance `/ovm-concours`.', flags: EPHEMERE });
+      concoursEnPreparation.delete(id);
+      const ext = o.image ? (o.image.nom.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') : '';
+      const res = f.concours.creer({ titre: v('titre'), description: v('description'), criteres: v('criteres'), suivi: o.suivi,
+        gagnants: o.gagnants, lots: o.lots, jours: o.jours, image: o.image ? `attachment://concours.${ext || 'png'}` : null });
+      if (res.erreur) return i.reply({ content: res.erreur, flags: EPHEMERE });
+      await i.deferReply({ flags: EPHEMERE });
+      const m = await publierConcours(res.concours, o.image, o.banniere);
+      return i.editReply(m ? `✅ Concours publié 👉 ${m.url}
+Il se termine <t:${Math.floor(res.concours.fin / 1000)}:R> : Floh annonce les gagnants et leur envoie leur gain dans winners-deal.` : 'Le salon des concours est introuvable : vérifie `/configurer`.');
+    }
     if (action === 'fiche' || action === 'fichem') {
       const res = action === 'fichem'
         ? f.completer(id, i.user.id, { description: v('description'), vues: v('vues'), dollars: v('dollars') }, { type: 'mensuel' })

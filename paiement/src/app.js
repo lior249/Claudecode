@@ -756,10 +756,11 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     if (pct >= 100) return '';
     if (pct >= 75) return r.lienCarte75 || '';
     if (pct >= 50) return r.lienCarte50 || '';
+    if (pct >= 25) return r.lienCarte25 || '';
     return offre.id === 'elite' ? (offre.lienCarteMensuel || '') : (offre.lienCarte || '');
   }
   const pageMensuelle = (offre, session, o = {}) => {
-    const pct = commandes.reductionPour(session && session.id);
+    const pct = commandes.reductionPour(session && session.id, offre.id);
     return P.pageFormulaire(config, { offre, type: 'renouvellement', lienCarte: lienCarteMensuel(offre, pct), reduction: pct,
       action: `${offre.base}/renouveler`, ...o });
   };
@@ -886,10 +887,18 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     const code = palier ? commandes.codeReduction(session.id, palier[0]) : null;
     const abonnements = commandes.membresParDiscord(session.id).filter((x) => x.statut === 'actif');
     return { club: palier ? { code: palier[0], nom: palier[1], pourcentage: code.pourcentage } : null, code,
-      pourcentage: commandes.reductionPour(session.id), abonnements };
+      pourcentage: commandes.reductionPour(session.id), abonnements, gains: commandes.gainsDe(session.id) };
   }
+  // Un gain de concours, créé par Floh quand le concours se termine : le code arrive dans le salon winners-deal.
+  app.post('/api/floh/gain', express.json(), (req, res) => {
+    if (!cleFloh(req, res)) return;
+    const b = req.body || {};
+    const c = commandes.creerGain(b.discord_id, { pourcentage: b.pourcentage, mois: b.mois, source: b.source, libelle: b.libelle });
+    if (!c) return res.status(400).json({ erreur: 'gain invalide' });
+    res.json({ code: c.code, applique: Boolean(c.applique_le), lien: `${config.baseUrl}/reduction?code=${encodeURIComponent(c.code)}` });
+  });
   app.get('/reduction', (req, res) => {
-    const session = connecte(req, res, '/reduction', 'Ta réduction de club');
+    const session = connecte(req, res, req.originalUrl.startsWith('/reduction') ? req.originalUrl : '/reduction', 'Ta réduction');
     if (!session) return;
     res.send(P.pageReduction(config, { ...etatReduction(session), prix: (o) => commandes.montantPour(o.id, 'renouvellement', '', session.id) }));
   });
@@ -899,7 +908,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     const r = commandes.appliquerCode((req.body && req.body.code) || '', session.id);
     const etat = etatReduction(session);
     res.status(r.ok ? 200 : 400).send(P.pageReduction(config, { ...etat, prix: (o) => commandes.montantPour(o.id, 'renouvellement', '', session.id),
-      erreur: r.ok ? null : r.raison, applique: r.ok }));
+      erreur: r.ok ? null : r.raison, applique: r.ok ? (r.code && r.code.mois ? 'gain' : true) : false }));
   });
 
   // ---- Suivi du paiement ----

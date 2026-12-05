@@ -252,8 +252,10 @@ test('réglages', () => {
 test('commandes et réponses Discord', () => {
   const { commandes, reponseResultat } = require('../src/bot');
   const c = commandes();
-  assert.deepEqual(c.map((x) => x.name), ['configurer', 'valider', 'reinitialiser', 'classement', 'trophees-anciens']);
-  assert.equal(c[0].options.length, 13);
+  assert.deepEqual(c.map((x) => x.name), ['configurer', 'valider', 'reinitialiser', 'classement', 'ovm-concours', 'trophees-anciens']);
+  assert.equal(c[0].options.length, 15);
+  const k = c.find((x) => x.name === 'ovm-concours');
+  assert.deepEqual(k.options.map((o) => o.name), ['suivi', 'gagnants', 'jours', 'reduction', 'mois', 'banniere', 'image']);
   assert.deepEqual(c[0].options.map((o) => o.name).slice(5, 8), ['upgrade', 'notifications', 'test']);
   const base = { id: 7, auteur_id: '42', vues: 120000, abonnes: 800, dollars: 50 };
   const inc = reponseResultat({ ...base, statut: 'incomplet' });
@@ -401,4 +403,62 @@ test('décliner : seul l\'auteur, la réponse disparaît, pas de relance ni de c
   assert.match(f.decliner(r.id, 'u1').erreur, /n'existe plus/);
   t += 25 * 3600 * 1000;
   assert.equal(f.aRelancer().length, 0);
+});
+
+test('concours au mérite : lots par place, classement des participants (🚀) sur les résultats validés pendant le concours, gagnants', () => {
+  const { lireLots, carteConcours, messageGain } = require('../src/concours');
+  assert.deepEqual(lireLots('100/75/50', '6/3', 4).lots, [{ pct: 100, mois: 6 }, { pct: 75, mois: 3 }, { pct: 50, mois: 3 }, { pct: 50, mois: 3 }]);
+  assert.deepEqual(lireLots('50%', '12', 1).lots, [{ pct: 50, mois: 12 }]);
+  assert.match(lireLots('150', '3', 1).erreur, /1 à 100/);
+  assert.match(lireLots('50', '', 1).erreur, /durée/);
+
+  let t = Date.UTC(2026, 11, 1, 10, 0);
+  const f = creerFloh({ maintenant: () => t });
+  const k = f.concours;
+  assert.match(k.creer({ titre: 'X', suivi: 'vues', gagnants: 0, lots: [], jours: 7 }).erreur, /gagnants/);
+  // Avant le concours : ne compte pas.
+  const avant = f.nouveauResultat({ messageId: 'p0', salonId: 's', auteurId: 'u1', pseudo: 'Germa', description: 'x' });
+  f.completer(avant.id, 'u1', { vues: '900k' }); f.decider(avant.id, 'approuve');
+  t += 1000;
+  const c = k.creer({ titre: 'Le concours des vues', description: 'Le plus de vues cumulées gagne.', criteres: '- Poster tes résultats\n- Être membre de la formation',
+    suivi: 'vues', gagnants: 2, lots: lireLots('100/50', '6/1', 2).lots, jours: 7 }).concours;
+  k.noterMessage(c.id, 'sc', 'mc');
+  const poster = (id, auteur, vues, ok = true) => {
+    t += 60000;
+    const r = f.nouveauResultat({ messageId: id, salonId: 's', auteurId: auteur, pseudo: auteur, description: 'x' });
+    f.completer(r.id, auteur, { vues }); if (ok) f.decider(r.id, 'approuve');
+    return r;
+  };
+  poster('a1', 'u1', '150k'); poster('a2', 'u1', '90k'); poster('a3', 'u1', '120k');
+  poster('b1', 'u2', '2M'); poster('b2', 'u2', '300k', false); // pas validé : ne compte pas
+  poster('c1', 'u3', '500k'); poster('c2', 'u3', '500k'); poster('c3', 'u3', '500k'); // n'a pas cliqué sur 🚀
+  const fusee = new Set(['u1', 'u2']);
+  assert.deepEqual(k.classement(c, fusee).map((x) => [x.id, x.score]), [['u2', 2000000], ['u1', 360000]]);
+  assert.deepEqual(k.classement({ ...c, suivi: 'resultats' }, fusee).map((x) => [x.id, x.score]), [['u1', 3], ['u2', 1]]);
+  assert.deepEqual(k.classement(c).map((x) => x.id), ['u2', 'u3', 'u1'], 'sans filtre 🚀 : tout le monde');
+  const carte = carteConcours(c, { classement: k.classement(c, fusee) });
+  assert.equal(carte.title, 'Le concours des vues');
+  assert.match(carte.description, /1\. Poster tes résultats\n2\. Être membre de la formation\n3\. .*Clique sur 🚀/);
+  assert.match(carte.description, /le cumul des vues de tous tes résultats/);
+  assert.match(carte.description, /Durée\*\* : 1 semaine/);
+  assert.match(carte.description, /classement en direct \(top 10\)/);
+  assert.match(carte.description, /🥇 1re place : \*\*−100 %\*\* sur la formation pendant \*\*6 mois\*\*/);
+  assert.match(carte.description, /🥇 <@u2> · 2 000 000 vues\n🥈 <@u1> · 360 000 vues/);
+  // Pas encore fini.
+  assert.equal(k.aTerminer().length, 0);
+  t = c.fin + 1;
+  // Un résultat posté après la fin ne compte pas.
+  poster('a9', 'u2', '900k');
+  assert.equal(k.aTerminer().length, 1);
+  const fin = k.terminer(c.id, fusee);
+  assert.deepEqual(fin.gagnants.map((g) => [g.rang, g.discord_id, g.score, g.pct, g.mois]), [[1, 'u2', 2000000, 100, 6], [2, 'u1', 360000, 50, 1]]);
+  assert.equal(k.terminer(c.id, fusee), null, 'une seule fois');
+  assert.match(carteConcours(fin.concours, { gagnants: fin.gagnants }).description, /Les gagnants[\s\S]*🥇 <@u2> · 2 000 000 vues → \*\*−100 %[\s\S]*🥈 <@u1>/);
+  // Livraison : le code du site, puis le fil privé.
+  assert.equal(k.aLivrer().length, 2);
+  k.noterCode(c.id, 1, 'WIN-ABCDEF', 'https://site/reduction?code=WIN-ABCDEF');
+  const msg = messageGain(fin.concours, k.gagnant(c.id, 1));
+  assert.match(msg, /<@u2>/); assert.match(msg, /−100 %\*\* sur la formation pendant \*\*6 mois/); assert.match(msg, /WIN-ABCDEF/);
+  k.noterFil(c.id, 1, 'fil1');
+  assert.deepEqual(k.aLivrer().map((g) => g.rang), [2]);
 });

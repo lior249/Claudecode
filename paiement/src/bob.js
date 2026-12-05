@@ -316,7 +316,7 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
   // ---------- Renouvellements ----------
   // Space : 30 €/mois. Elite : 497 € pour 2 mois, puis 30 €/mois pour garder le rôle Elite (sans suivi).
   // Réduction de club appliquée (GOAT −50 %, 5K −75 %) ; 10K (−100 %) : rien à payer, l'accès se prolonge tout seul.
-  const reductionDe = (m) => (commandes && commandes.reductionPour ? commandes.reductionPour(m.discord_id) : 0);
+  const reductionDe = (m) => (commandes && commandes.reductionPour ? commandes.reductionPour(m.discord_id, m.programme) : 0);
   const prixMensuel = (m) => {
     const o = config.offres[m.programme];
     return Math.round(Number(o.prixRenouvellement) * (100 - reductionDe(m)) / 100);

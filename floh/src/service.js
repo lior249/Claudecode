@@ -2,6 +2,7 @@
 // Le cœur de Floh, sans Discord : résultats, validation du soir, totaux, clubs, gros wins.
 const { lireNombre, extraire } = require('./nombres');
 const { clubDe, grosWin, moisDuRevenu } = require('./logique');
+const { creerConcours } = require('./concours');
 
 function ouvrirBase(fichier) {
   const avant = process.emitWarning;
@@ -263,8 +264,10 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
   const noterReponse = (id, reponseId) => db.prepare('UPDATE resultats SET reponse_id = ? WHERE id = ?').run(reponseId ? String(reponseId) : null, Number(id));
   const majNiveau = (id, niveau, pseudo) => db.prepare('UPDATE membres SET niveau = ?, pseudo = COALESCE(?, pseudo) WHERE id = ?').run(niveau, pseudo || null, String(id));
 
+  const concours = creerConcours(db, maintenant);
+
   return {
-    db, reglage, regler, resultat, parMessage, nouveauResultat, prerempli, completer, decliner, supprimerMessage,
+    concours, db, reglage, regler, resultat, parMessage, nouveauResultat, prerempli, completer, decliner, supprimerMessage,
     aDecider, enAttente, decider, corriger, recalculer, recalculerTous, membresClasses, approuves, membre, reinitialiser, doitRappeler, doitAnnoncer, aRelancer, noterReponse, noterNotif, majNiveau, noterWin, salonsAAnnoncer, marquerAnnonces,
   };
 }

@@ -305,3 +305,35 @@ test('nouveaux tarifs (une seule fois) : accès Elite actifs remis à 60 jours, 
     assert.strictEqual(de('a@example.com').prix_renouvellement, '19679.00');
   } finally { await m.fermer(); }
 });
+
+test('gains de concours : code créé par Floh, −X % pendant N mois sur la formation, cumulable avec le club, jamais sur l\'accompagnement', async () => {
+  const m = await monter();
+  try {
+    const gain = (corps, cle = 'cle-floh-test') => fetch(`${m.base}/api/floh/gain`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cle}` }, body: JSON.stringify(corps) });
+    assert.strictEqual((await gain({ discord_id: VISITEUR, pourcentage: 25, mois: 3, source: 'concours-1-1' }, 'mauvaise')).status, 401);
+    assert.strictEqual((await gain({ discord_id: VISITEUR, pourcentage: 130, mois: 3, source: 'concours-1-1' })).status, 400);
+    const r = await (await gain({ discord_id: VISITEUR, pourcentage: 25, mois: 3, source: 'concours-1-1', libelle: 'Concours des vues · 1re place' })).json();
+    assert.match(r.code, /^WIN-[A-Z2-9]{6}$/);
+    assert.match(r.lien, /\/reduction\?code=WIN-/);
+    assert.strictEqual((await (await gain({ discord_id: VISITEUR, pourcentage: 25, mois: 3, source: 'concours-1-1' })).json()).code, r.code, 'le même gain : le même code');
+    assert.strictEqual(m.commandes.reductionPour(VISITEUR), 0, 'pas encore activée');
+    // Page : le gain à activer, puis activé.
+    assert.match(await (await m.get(`/reduction?code=${r.code}`)).text(), /Activer −25 % pendant 3 mois/);
+    const page = await (await m.poster('/reduction', { code: r.code })).text();
+    assert.match(page, /Réduction appliquée/);
+    assert.match(page, /Active jusqu'au/);
+    assert.strictEqual(m.commandes.reductionPour(VISITEUR), 25);
+    assert.strictEqual(m.commandes.reductionPour(VISITEUR, 'elite'), 0, 'pas sur l\'accompagnement');
+    // Cumul avec le club (GOAT −50 %) : −75 %, puis un autre gain −50 % → plafond 100 %.
+    m.commandes.appliquerCode(m.commandes.codeReduction(VISITEUR, 'goat').code, VISITEUR);
+    assert.strictEqual(m.commandes.reductionPour(VISITEUR), 75);
+    assert.strictEqual(m.commandes.reductionPour(VISITEUR, 'elite'), 50);
+    const g2 = m.commandes.creerGain(VISITEUR, { pourcentage: 50, mois: 1, source: 'concours-2-1' });
+    m.commandes.appliquerCode(g2.code, VISITEUR);
+    assert.strictEqual(m.commandes.reductionPour(VISITEUR), 100);
+    // Fin de la durée : la réduction du gain disparaît.
+    m.db.prepare("UPDATE codes_reduction SET expire_le = '2000-01-01T00:00:00.000Z' WHERE mois IS NOT NULL").run();
+    assert.strictEqual(m.commandes.reductionPour(VISITEUR), 50);
+    assert.match(await (await m.get('/reduction')).text(), /Terminée/);
+  } finally { await m.fermer(); }
+});

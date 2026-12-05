@@ -958,7 +958,18 @@ function pageFormulaire(config, { offre = config.offres.community, type, erreur,
 }
 
 // Réduction de club : le code personnel du membre (GOAT −50 %, 5K −75 %, 10K −100 %), à appliquer une fois.
-function pageReduction(config, { club, code, pourcentage = 0, abonnements = [], prix, erreur, applique } = {}) {
+function pageReduction(config, { club, code, pourcentage = 0, abonnements = [], prix, erreur, applique, gains = [] } = {}) {
+  const maintenant = new Date().toISOString();
+  const dateFr = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const duree = (m) => (m >= 12 && m % 12 === 0 ? `${m / 12} an${m > 12 ? 's' : ''}` : `${m} mois`);
+  // Les gains de concours : −X % sur la formation pendant N mois, à activer ; cumulables avec le club (au plus 100 %).
+  const blocGains = gains.length ? `<p class="etiquette" style="margin:18px 0 6px">🏆 Tes gains de concours</p><div class="carte">${gains.map((g) => {
+    const etat = !g.applique_le ? `<form method="post" action="/reduction" style="margin:8px 0 0"><input type="hidden" name="code" value="${echapper(g.code)}">
+      <button class="bouton" type="submit" style="margin:0">Activer −${g.pourcentage} % pendant ${duree(g.mois)}</button></form>`
+      : g.expire_le > maintenant ? `<span class="pastille">Active jusqu'au ${dateFr(g.expire_le)}</span>` : '<span class="doux">Terminée</span>';
+    return `<div style="padding:8px 0;border-bottom:1px solid var(--bord)"><div class="ligne-prix" style="border:0;padding:0"><span><b>−${g.pourcentage} %</b> pendant ${duree(g.mois)}</span><span class="doux petit">${echapper(g.code)}</span></div>
+      ${g.libelle ? `<p class="doux petit" style="margin:2px 0 0">${echapper(g.libelle)}</p>` : ''}<div style="margin-top:6px">${etat}</div></div>`;
+  }).join('')}<p class="doux petit" style="margin:10px 0 0">Sur la formation (30 €/mois) seulement. Elles s'ajoutent à ta réduction de club, jusqu'à 100 %. La durée démarre quand tu actives.</p></div>` : '';
   const PALIERS = [['GOAT', 50, '🐐'], ['5K Club', 75, '🔥'], ['10K Club', 100, '💎']];
   const dejaApplique = code && code.applique_le;
   const ligneAbo = (m) => {
@@ -973,7 +984,7 @@ function pageReduction(config, { club, code, pourcentage = 0, abonnements = [], 
   <div class="carte">
     ${PALIERS.map(([nom, pct, em]) => `<div class="ligne-prix"><span>${em} ${nom}</span><span class="${club && club.nom === nom ? 'pastille' : 'doux'}">−${pct} %</span></div>`).join('')}
   </div>
-  ${applique ? '<div class="carte vive"><p style="margin:0"><b>Réduction appliquée.</b> Elle vaut pour tous tes prochains mois.</p></div>' : ''}
+  ${applique ? `<div class="carte vive"><p style="margin:0"><b>Réduction appliquée.</b> ${applique === 'gain' ? 'Elle vaut pour tes prochains mois de formation, jusqu\'à la date indiquée.' : 'Elle vaut pour tous tes prochains mois.'}</p></div>` : ''}
   ${erreur ? `<p class="erreur-form">${echapper(erreur)}</p>` : ''}
   ${club && code ? `<div class="carte vive">
     <p class="etiquette">Ton code personnel</p>
@@ -982,8 +993,10 @@ function pageReduction(config, { club, code, pourcentage = 0, abonnements = [], 
     : `<form method="post" action="/reduction"><input type="hidden" name="code" value="${echapper(code.code)}">
       <button class="bouton" type="submit">Appliquer ma réduction (−${club.pourcentage} %)</button></form>`}
   </div>` : `<div class="carte"><p style="margin:0">Pas encore de club : atteins <b>1 000 $</b> de revenus validés pour devenir <b>GOAT</b> (−50 %), puis 5 000 $ et 10 000 $.</p></div>`}
+  ${blocGains}
   ${abonnements.length ? `<p class="etiquette" style="margin:18px 0 6px">Tes abonnements</p><div class="carte">${abonnements.map(ligneAbo).join('')}</div>` : ''}
-  ${pourcentage >= 100 ? '<p class="doux centre">10K Club : ton accès se prolonge tout seul, tu n\'as plus rien à payer.</p>'
+  ${pourcentage > 0 ? `<p class="doux centre">Ta réduction totale sur la formation : <b>−${pourcentage} %</b>.</p>` : ''}
+  ${pourcentage >= 100 ? '<p class="doux centre">Réduction de 100 % : ton accès à la formation se prolonge tout seul, tu n\'as plus rien à payer.</p>'
     : abonnements.length ? `<a class="bouton" href="${echapper(config.offres[abonnements[0].programme].base)}/renouveler">Payer mon mois</a>` : ''}
   </div>`);
 }

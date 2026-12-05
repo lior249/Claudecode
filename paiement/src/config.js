@@ -129,6 +129,7 @@ function chargerConfig({ strict = true } = {}) {
     // GOAT 50 %, 5K Club 75 % au total, 10K Club 100 % (plus rien à payer). Par carte : l'offre Whop réduite, si elle existe.
     reductions: {
       paliers: { goat: 50, '5k': 75, '10k': 100 },
+      lienCarte25: lire('LIEN_CARTE_MENSUEL_25', ''), // −25 % (gains de concours)
       lienCarte50: lire('LIEN_CARTE_MENSUEL_50', ''),
       lienCarte75: lire('LIEN_CARTE_MENSUEL_75', ''),
     },

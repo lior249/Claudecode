@@ -42,7 +42,11 @@ function creerCommandes({ db, saspay, whop, config, envoyerEmail, surPaiement, m
     codeReduction: db.prepare('SELECT * FROM codes_reduction WHERE code = ?'),
     insererCode: db.prepare('INSERT INTO codes_reduction (code, discord_id, palier, pourcentage, cree_le) VALUES (?, ?, ?, ?, ?)'),
     appliquerCode: db.prepare('UPDATE codes_reduction SET applique_le = ? WHERE code = ? AND applique_le IS NULL'),
-    meilleureReduction: db.prepare('SELECT MAX(pourcentage) AS p FROM codes_reduction WHERE discord_id = ? AND applique_le IS NOT NULL'),
+    meilleureReduction: db.prepare('SELECT MAX(pourcentage) AS p FROM codes_reduction WHERE discord_id = ? AND applique_le IS NOT NULL AND mois IS NULL'),
+    reductionsConcours: db.prepare('SELECT COALESCE(SUM(pourcentage), 0) AS p FROM codes_reduction WHERE discord_id = ? AND applique_le IS NOT NULL AND mois IS NOT NULL AND expire_le > ?'),
+    gains: db.prepare('SELECT * FROM codes_reduction WHERE discord_id = ? AND mois IS NOT NULL ORDER BY cree_le DESC'),
+    insererGain: db.prepare('INSERT INTO codes_reduction (code, discord_id, palier, pourcentage, cree_le, mois, libelle) VALUES (?, ?, ?, ?, ?, ?, ?)'),
+    expirerCode: db.prepare('UPDATE codes_reduction SET expire_le = ? WHERE code = ?'),
   };
 
   const offre = (programme) => {
@@ -123,14 +127,36 @@ function creerCommandes({ db, saspay, whop, config, envoyerEmail, surPaiement, m
       const mensuel = type !== 'inscription' || programme === 'community';
       if (!mensuel) return Number(o.prixEntree).toFixed(2);
       const m = this.membre(programme, email);
-      const pct = this.reductionPour((m && m.discord_id) || discordId);
+      const pct = this.reductionPour((m && m.discord_id) || discordId, programme);
       return Math.max(0, Math.round(Number(o.prixRenouvellement) * (100 - pct) / 100)).toFixed(2);
     },
 
     // ----- Réductions de club : un code personnel par membre et par palier -----
-    reductionPour(discordId) {
+    // La réduction totale : la meilleure de club (à vie, sur tous les abonnements), plus les réductions gagnées aux
+    // concours encore en cours (formation seulement, jamais l'accompagnement). Au plus 100 %.
+    reductionPour(discordId, programme = 'community') {
       if (!discordId) return 0;
-      return Number((q.meilleureReduction.get(String(discordId)) || {}).p || 0);
+      const club = Number((q.meilleureReduction.get(String(discordId)) || {}).p || 0);
+      const concours = programme === 'elite' ? 0 : Number((q.reductionsConcours.get(String(discordId), maintenant().toISOString()) || {}).p || 0);
+      return Math.min(100, club + concours);
+    },
+    // Un gain de concours : −pourcentage % pendant `mois` mois sur la formation, à partir du jour où il applique son code.
+    // source : identifiant unique du gain (ex. concours-3-1) ; le même gain renvoie le même code.
+    creerGain(discordId, { pourcentage, mois, source, libelle }) {
+      const pct = Math.round(Number(pourcentage)); const m = Math.round(Number(mois));
+      if (!/^\d{5,25}$/.test(String(discordId || '')) || !(pct > 0 && pct <= 100) || !(m >= 1 && m <= 36) || !/^[\w-]{3,60}$/.test(String(source || ''))) return null;
+      const existant = q.codeParPalier.get(String(discordId), String(source));
+      if (existant) return existant;
+      const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      for (let essai = 0; essai < 5; essai++) {
+        const code = `WIN-${Array.from(crypto.randomBytes(6), (o) => ALPHA[o % ALPHA.length]).join('')}`;
+        try { q.insererGain.run(code, String(discordId), String(source), pct, maintenant().toISOString(), m, String(libelle || '').slice(0, 120) || null); return q.codeReduction.get(code); }
+        catch { /* code déjà pris : on réessaie */ }
+      }
+      throw new Error('Code de gain impossible à créer');
+    },
+    gainsDe(discordId) {
+      return discordId ? q.gains.all(String(discordId)) : [];
     },
     codeReduction(discordId, palier) {
       const pct = (config.reductions && config.reductions.paliers || {})[palier];
@@ -149,7 +175,10 @@ function creerCommandes({ db, saspay, whop, config, envoyerEmail, surPaiement, m
     appliquerCode(code, discordId) {
       const c = q.codeReduction.get(String(code || '').trim().toUpperCase());
       if (!c || c.discord_id !== String(discordId)) return { ok: false, raison: 'Ce code ne correspond pas à ton compte.' };
-      q.appliquerCode.run(maintenant().toISOString(), c.code);
+      if (q.appliquerCode.run(maintenant().toISOString(), c.code).changes && c.mois) {
+        const fin = new Date(maintenant().getTime()); fin.setUTCMonth(fin.getUTCMonth() + Number(c.mois));
+        q.expirerCode.run(fin.toISOString(), c.code);
+      }
       return { ok: true, code: q.codeReduction.get(c.code), pourcentage: this.reductionPour(discordId) };
     },
 

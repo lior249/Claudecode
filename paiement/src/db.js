@@ -903,6 +903,17 @@ function migrerV42(db) {
   COMMIT;`);
 }
 
+// Réductions gagnées aux concours : une durée en mois (null = à vie, comme les clubs) et une date de fin, posée
+// quand le membre applique son code.
+function migrerV43(db) {
+  if (db.prepare('PRAGMA user_version').get().user_version >= 43) return;
+  db.exec(`
+  ALTER TABLE codes_reduction ADD COLUMN mois INTEGER;
+  ALTER TABLE codes_reduction ADD COLUMN expire_le TEXT;
+  ALTER TABLE codes_reduction ADD COLUMN libelle TEXT;
+  PRAGMA user_version = 43;`);
+}
+
 function ouvrirBase(fichier) {
   // Masque l'avertissement « expérimental » de node:sqlite, sans toucher aux autres avertissements.
   const emettre = process.emitWarning;
@@ -954,6 +965,7 @@ function ouvrirBase(fichier) {
   migrerV40(db);
   migrerV41(db);
   migrerV42(db);
+  migrerV43(db);
   return db;
 }
 
