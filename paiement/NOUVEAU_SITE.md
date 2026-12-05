@@ -1,6 +1,6 @@
-# Le nouveau site OVM (plan)
+# Le nouveau site OVM Online (plan)
 
-Version du 5 décembre 2026. C'est ma compréhension de ta demande, à valider avant que je code. Les points marqués **[?]** attendent ta réponse.
+Version du 5 décembre 2026. Le site s'appelle **OVM Online** et reste sur **overmaxx.online**. C'est ma compréhension de ta demande, à valider avant que je code. Le design suivra la DA que tu vas m'envoyer. Les points marqués **[?]** attendent ta réponse.
 
 ## 1. Le principe
 
@@ -35,19 +35,41 @@ Pas de « Poster un résultat » sur le site : tout passe par Discord.
 
 ### Accompagnement (Elite)
 
-1. **Réserver le coaching de 2 heures** juste après l'acceptation : il choisit un créneau libre (comme dans le tunnel).
+Il y a **2 gros coachings de 2 heures** au total, puis seulement des coachings de maintenance de 10 minutes.
+
+1. **Réserver le coaching de démarrage (2 h)**, juste après le paiement, avant d'accéder à la formation.
+   - Créneaux : **14 h – 16 h** et **16 h 30 – 18 h 30**, les jours où tu as mis tes disponibilités.
+   - Date : entre **4 et 8 jours** après le jour où il réserve (les 4 premiers jours ne sont pas sélectionnables).
 2. **Les 7 tests**, en attendant le coaching. Chaque test a **2 parties** (14 envois au total). Pour chaque partie, il envoie :
    - le texte rendu par Gemini (il fait le test sur Gemini et colle le résultat) ;
    - sa réalisation : une vidéo ou des photos.
    Aucune validation : c'est envoyé, c'est fait. Toi, tu vois tout dans la fiche de l'élève.
-3. **Débloquer le coaching**, une fois les 14 envois faits : la capture de la fin de la formation + le mot-clé **BANANA13** (en majuscules, sans espace).
-4. Message : « Ton coach est notifié de la fin de ta formation. Il va t'écrire sur Discord pour planifier ton premier coaching. » Tu reçois la capture sur ton tableau de bord, et il peut ensuite planifier ses coachings.
+3. **Confirmer le coaching**, une fois les 14 envois faits : la capture de la fin de la formation + le mot-clé **BANANA13** (en majuscules, sans espace). Sans ça, le coaching n'est pas confirmé.
+4. **Délai dépassé** (le jour du coaching arrive sans BANANA13) : le coaching est annulé et la réservation bloquée. Message : « Le délai que tu avais choisi pour ton coaching est passé. Écris à ton coach pour replanifier : il te demandera pourquoi tu n'as pas validé à temps, et te dira quand vous pourrez le planifier. » Dans le chat, il choisit **« Demander le coaching de démarrage »**. Tant que tu ne l'autorises pas, il ne peut pas réserver ; dès que tu autorises, il choisit un nouveau créneau.
+5. **Fin du coaching de démarrage** : **30 minutes avant la fin** du créneau (15 h 30 ou 18 h), tu reçois une notification « Valider l'étape de [membre] ? ». Tu réponds oui, pendant ou juste après le live. Il peut alors :
+   - réserver ses **coachings de maintenance** (10 minutes) ;
+   - réserver son **2e gros coaching**, entre 4 et 8 jours plus tard, sur les mêmes créneaux.
+6. **Fin du 2e gros coaching** : même notification. Ensuite, plus de gros coaching : seulement la maintenance.
 
-Les élèves déjà à l'**étape 3 ou 4** sont considérés comme ayant fini : ils planifient directement, sans tests ni mot-clé.
+Les élèves déjà à l'**étape 3 ou 4** sont considérés comme ayant fini la formation **[?]**.
+
+### Les coachings de maintenance
+
+- Séances de **10 minutes**, entre **21 h et 23 h** : 12 créneaux par jour (2 heures ÷ 10 minutes).
+- **4 par semaine au maximum** (2 au minimum conseillé) **[?]**.
+- Réservation au plus tard **4 heures avant**, comme aujourd'hui.
+
+### Les deux plannings
+
+Deux écrans de réservation, avec le même affichage : **les jours en colonnes**, les horaires en lignes, et tes créneaux libres en **carrés orange**. On voit la semaine en cours et les suivantes.
+- **Gros coachings** : les 2 blocs (14 h – 16 h et 16 h 30 – 18 h 30).
+- **Maintenance** : les créneaux de 10 minutes de 21 h à 23 h.
+
+Tu donnes tes disponibilités chaque semaine depuis ton tableau de bord.
 
 ### Community (Space)
 
-Pas de tests ni de réalisations. Il entre seulement **BANANA13** pour confirmer qu'il a fini la formation : ça le fait **apparaître dans le classement**.
+Pas de tests ni de réalisations. Il entre seulement **BANANA13** pour confirmer qu'il a fini la formation **[?]**.
 
 ## 5. Coach (accompagnement)
 
@@ -59,9 +81,20 @@ Une page en **forme de chat** (bulles, comme une messagerie) :
 ## 6. Le classement (public)
 
 - Une page du site **visible par tous, sans connexion** : le classement complet, sans limite.
+- **Tout membre qui a un résultat validé sur Discord y apparaît**, gratuit, Community ou accompagnement, sans mot-clé ni condition. Le classement est séparé de la formation et de l'accompagnement.
+- On retire la règle des 10 000 abonnés avant de pouvoir déclarer de l'argent : tout résultat validé sur Discord compte, argent compris.
 - En haut : le **total généré dans OVM Space**, le nombre de membres.
 - Sur Discord, sous l'Overmaxx 30 : « Pour voir le classement complet, clique ici », avec le lien.
 - On peut cliquer sur un membre pour voir son profil public (ses chiffres, ses trophées).
+
+## 6 bis. Ton tableau Kanban (coach)
+
+Une colonne par étape de l'élève de l'accompagnement :
+1. **Formation en cours** : coaching de démarrage réservé, tests et BANANA13 pas encore faits ;
+2. **Prêt pour le coaching de démarrage** : BANANA13 envoyé, en attente du coaching ;
+3. **Délai dépassé** : coaching annulé, en attente de ton autorisation ;
+4. **2e gros coaching** : démarrage validé, 2e coaching à réserver ou réservé ;
+5. **Maintenance** : les 2 gros coachings faits.
 
 ## 7. Les trophées
 
@@ -87,7 +120,6 @@ Paiements, rappels de coaching, salle des trophées, tableau de bord admin (avec
 
 ## 9. Questions
 
-1. **« OVM Online »** : c'est le nouveau nom du site, ou son adresse (nom de domaine) ? **[?]**
-2. **Les 2 catégories de coaching individuel** : la première, c'est le coaching de 2 heures. Quelle est la seconde (les coachings de 30 minutes réservés chaque semaine, comme aujourd'hui) ? **[?]**
-3. **BANANA13 pour l'accompagnement** : le coaching se débloque tout de suite quand le mot-clé est bon (tu vois la capture après coup), ou il attend ton approbation ? **[?]**
-4. **Le classement** : seulement ceux qui ont entré BANANA13 (Community et accompagnement), ou aussi les membres gratuits qui postent dans #flex-resultats ? **[?]**
+1. **Les élèves déjà à l'étape 3 ou 4** : ils ont droit au 2e gros coaching, ou ils passent directement à la maintenance ? **[?]**
+2. **BANANA13 pour la Community** : le classement ne dépend plus du mot-clé. Il sert encore à quelque chose pour eux (par exemple un badge « formation terminée »), ou on le retire ? **[?]**
+3. **La maintenance** : elle est réservée à l'accompagnement, ou ouverte aussi à la Community ? Et le minimum de 2 par semaine est un conseil, ou une obligation (avec un rappel s'il en a moins) ? **[?]**
