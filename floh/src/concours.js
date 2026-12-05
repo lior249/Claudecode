@@ -84,6 +84,24 @@ function creerConcours(db, maintenant) {
       db.prepare('UPDATE concours SET public = ?, role_id = ? WHERE id = ?').run(pour, roleIds.length ? roleIds.map(String).join(',') : null, r.lastInsertRowid);
       return { concours: un(r.lastInsertRowid) };
     },
+    // Modifier ou supprimer : seulement dans l'heure qui suit la création.
+    modifiable: (c) => Boolean(c && c.statut === 'en_cours' && maintenant() - c.debut <= 3600000),
+    modifier(id, { titre, description = '', criteres = '', lots }) {
+      const c = un(id);
+      if (!this.modifiable(c)) return { erreur: 'Ce concours ne peut plus être modifié : c\'est possible seulement dans l\'heure qui suit sa création.' };
+      if (!String(titre || '').trim()) return { erreur: 'Donne un titre au concours.' };
+      db.prepare('UPDATE concours SET titre = ?, description = ?, criteres = ?, lots = ? WHERE id = ?')
+        .run(String(titre).trim().slice(0, 200), String(description).trim().slice(0, 1500), String(criteres).trim().slice(0, 1500), JSON.stringify(lots || c.lots), c.id);
+      return { concours: un(c.id) };
+    },
+    supprimer(id) {
+      const c = un(id);
+      if (!this.modifiable(c)) return { erreur: 'Ce concours ne peut plus être supprimé : c\'est possible seulement dans l\'heure qui suit sa création.' };
+      db.prepare('DELETE FROM concours WHERE id = ?').run(c.id);
+      return { concours: c };
+    },
+    // Le message a été supprimé à la main sur Discord : le concours est annulé (sans limite de temps).
+    annuler(id) { db.prepare("DELETE FROM concours WHERE id = ? AND statut = 'en_cours'").run(Number(id)); },
     noterMessage(id, salonId, messageId) {
       db.prepare('UPDATE concours SET salon_id = ?, message_id = ? WHERE id = ?').run(String(salonId), String(messageId), Number(id));
     },

@@ -252,7 +252,7 @@ test('réglages', () => {
 test('commandes et réponses Discord', () => {
   const { commandes, reponseResultat } = require('../src/bot');
   const c = commandes();
-  assert.deepEqual(c.map((x) => x.name), ['configurer', 'valider', 'reinitialiser', 'classement', 'ovm-concours', 'trophees-anciens']);
+  assert.deepEqual(c.map((x) => x.name), ['configurer', 'valider', 'reinitialiser', 'classement', 'ovm-concours', 'concours-gerer', 'trophees-anciens']);
   assert.equal(c[0].options.length, 15);
   const k = c.find((x) => x.name === 'ovm-concours');
   assert.deepEqual(k.options.map((o) => o.name), ['suivi', 'gagnants', 'jours', 'reduction', 'mois', 'role', 'role2', 'role3', 'banniere', 'image']);
@@ -450,6 +450,17 @@ test('concours au mérite : lots par place, classement des participants (🚀) s
   assert.match(carteConcours(reserve).description, /👥 Réservé à <@&r9>, <@&r8>\./);
   assert.doesNotMatch(carte.description, /Réservé/);
   assert.match(k.creer({ titre: 'X', suivi: 'vues', gagnants: 1, lots: [], jours: 1, public: 'vip' }).erreur, /participer/);
+  // Modifier / supprimer : seulement dans l'heure qui suit la création.
+  const m1 = k.creer({ titre: 'Faux', suivi: 'resultats', gagnants: 1, lots: lireLots('50', '1', 1).lots, jours: 2 }).concours;
+  assert.equal(k.modifiable(m1), true);
+  const m2 = k.modifier(m1.id, { titre: 'Vrai titre', description: 'd', criteres: 'c', lots: lireLots('100', '12', 1).lots }).concours;
+  assert.deepEqual([m2.titre, m2.lots], ['Vrai titre', [{ pct: 100, mois: 12 }]]);
+  t += 3600001;
+  assert.match(k.modifier(m1.id, { titre: 'X' }).erreur, /dans l'heure/);
+  assert.match(k.supprimer(m1.id).erreur, /dans l'heure/);
+  const m3 = k.creer({ titre: 'À supprimer', suivi: 'resultats', gagnants: 1, lots: lireLots('50', '1', 1).lots, jours: 2 }).concours;
+  assert.equal(k.supprimer(m3.id).concours.id, m3.id);
+  assert.equal(k.un(m3.id), null);
   // Pas encore fini.
   assert.equal(k.aTerminer().length, 0);
   t = c.fin + 1;

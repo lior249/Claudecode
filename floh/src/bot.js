@@ -68,6 +68,8 @@ function commandes() {
       .addRoleOption((o) => o.setName('role3').setDescription('Un 3e rôle concerné'))
       .addAttachmentOption((o) => o.setName('banniere').setDescription('Ta bannière, à la place de « Challenge » (au-dessus du message)'))
       .addAttachmentOption((o) => o.setName('image').setDescription('Une image du concours (affichée dans le message)')),
+    new SlashCommandBuilder().setName('concours-gerer').setDescription('Voir les concours en cours ; les modifier ou les supprimer (dans l\'heure qui suit)')
+      .setDefaultMemberPermissions(PermissionFlagsBits.Administrator).setDMPermission(false),
     new SlashCommandBuilder().setName('trophees-anciens').setDescription('Annoncer les trophées gagnés sur les résultats déjà validés (résultat + carte du trophée)')
       .setDefaultMemberPermissions(PermissionFlagsBits.Administrator).setDMPermission(false),
   ].map((c) => c.toJSON());
@@ -310,6 +312,24 @@ function demarrerBot({ floh: f, config, journal = console }) {
     await m.react(FUSEE).catch(() => {});
     return m;
   }
+  // /concours-gerer : les concours en cours, avec Modifier et Supprimer (actifs pendant l'heure qui suit la création).
+  function listeConcours() {
+    const liste = f.concours.enCours().filter((c) => c.message_id);
+    if (!liste.length) return { content: 'Aucun concours en cours. Lance-en un avec `/ovm-concours`.', components: [] };
+    const lignes = liste.slice(0, 5).map((c) => {
+      const lien = `https://discord.com/channels/${config.guildId}/${c.salon_id}/${c.message_id}`;
+      const fenetre = c.debut + 3600000;
+      return `• **${c.titre}** · fin <t:${Math.floor(c.fin / 1000)}:R> · ${lien}\n  ${f.concours.modifiable(c) ? `✏️ Modifiable jusqu'à <t:${Math.floor(fenetre / 1000)}:t>` : '🔒 Plus modifiable (plus d\'une heure)'}`;
+    });
+    return {
+      content: `**Concours en cours**\n${lignes.join('\n')}`,
+      components: liste.slice(0, 5).map((c) => rangee(
+        bouton(`floh:cmodif:${c.id}`, `Modifier · ${c.titre}`.slice(0, 80), ButtonStyle.Primary).setDisabled(!f.concours.modifiable(c)),
+        bouton(`floh:csuppr:${c.id}`, 'Supprimer', ButtonStyle.Danger).setDisabled(!f.concours.modifiable(c)),
+      )),
+    };
+  }
+
   // Le classement en direct, sous le message du concours (après chaque validation, et toutes les 15 minutes).
   let dernierRafraichissement = 0;
   async function rafraichirConcours({ force = false } = {}) {
@@ -324,6 +344,9 @@ function demarrerBot({ floh: f, config, journal = console }) {
   }
   // Fin d'un concours : les gagnants dans le message, une annonce, puis leurs gains dans winners-deal.
   async function terminerConcours(c) {
+    // Message supprimé à la main : le concours est annulé, sans annonce.
+    const s0 = await salon(c.salon_id);
+    if (s0 && !(await s0.messages.fetch(c.message_id).catch((e) => (e?.code === 10008 ? null : 'erreur')))) { f.concours.annuler(c.id); return; }
     const qui = await participants(c);
     const classement = f.concours.classement(c, qui);
     const res = f.concours.terminer(c.id, qui);
@@ -690,6 +713,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
 
   async function commande(i) {
     if (!estAdmin(i.user.id)) return i.reply({ content: 'Cette commande est réservée au coach.', flags: EPHEMERE });
+    if (i.commandName === 'concours-gerer') return i.reply({ ...listeConcours(), flags: EPHEMERE, allowedMentions: { parse: [] } });
     if (i.commandName === 'ovm-concours') {
       if (!R('salon_concours')) return i.reply({ content: 'Règle d\'abord le salon des concours : `/configurer concours:#concours`.', flags: EPHEMERE });
       const gagnants = i.options.getInteger('gagnants');
@@ -837,6 +861,31 @@ function demarrerBot({ floh: f, config, journal = console }) {
     const [, action, id] = i.customId.split(':');
 
     // ----- Boutons des membres -----
+    // /concours-gerer : modifier (fenêtre préremplie), supprimer (avec confirmation). Coach seulement, dans l'heure.
+    if (['cmodif', 'csuppr', 'csupprok'].includes(action)) {
+      if (!estAdmin(i.user.id)) return i.reply({ content: 'Réservé au coach.', flags: EPHEMERE });
+      const c = f.concours.un(id);
+      if (!f.concours.modifiable(c)) return i.update({ ...listeConcours(), allowedMentions: { parse: [] } });
+      if (action === 'csuppr') {
+        return i.reply({ content: `Supprimer **${c.titre}** ? Le message disparaît de <#${c.salon_id}> et rien ne sera compté.`, flags: EPHEMERE,
+          components: [rangee(bouton(`floh:csupprok:${c.id}`, 'Oui, supprimer', ButtonStyle.Danger))] });
+      }
+      if (action === 'csupprok') {
+        const res = f.concours.supprimer(c.id);
+        if (res.erreur) return i.update({ content: res.erreur, components: [] });
+        await (await message(c.salon_id, c.message_id))?.delete().catch(() => {});
+        return i.update({ content: `🗑️ **${c.titre}** est supprimé.`, components: [] });
+      }
+      const champ = (cle, label, style, requis, max, valeur) => new LabelBuilder().setLabel(label).setTextInputComponent(
+        new TextInputBuilder().setCustomId(cle).setStyle(style).setRequired(requis).setMaxLength(max).setValue(String(valeur || '').slice(0, max)));
+      return i.showModal(new ModalBuilder().setCustomId(`floh:cmodifie:${c.id}`).setTitle('Modifier le concours').addLabelComponents(
+        champ('titre', 'Titre', TextInputStyle.Short, true, 120, c.titre),
+        champ('description', 'Description rapide', TextInputStyle.Paragraph, false, 1000, c.description),
+        champ('criteres', 'Critères pour participer (un par ligne)', TextInputStyle.Paragraph, false, 1000, c.criteres),
+        champ('reduction', 'Réduction en % (ex. 100, ou 100/75/50)', TextInputStyle.Short, true, 40, c.lots.map((l) => l.pct).join('/')),
+        champ('mois', 'Durée de la réduction en mois (ex. 12, ou 6/3/1)', TextInputStyle.Short, true, 40, c.lots.map((l) => l.mois).join('/')),
+      ));
+    }
     // Gain de concours : « C'est fait » ferme le fil privé de winners-deal (le gagnant ou le coach).
     if (action === 'gainok') {
       const [, , cid, rang] = i.customId.split(':');
@@ -937,6 +986,19 @@ function demarrerBot({ floh: f, config, journal = console }) {
   async function fiche(i) {
     const [, action, id] = i.customId.split(':');
     const v = (c) => i.fields.getTextInputValue(c);
+    if (action === 'cmodifie') {
+      if (!estAdmin(i.user.id)) return i.reply({ content: 'Réservé au coach.', flags: EPHEMERE });
+      const avant = f.concours.un(id);
+      if (!avant) return i.reply({ content: 'Ce concours n\'existe plus.', flags: EPHEMERE });
+      const l = lireLots(v('reduction'), v('mois'), avant.gagnants);
+      if (l.erreur) return i.reply({ content: l.erreur, flags: EPHEMERE });
+      const res = f.concours.modifier(id, { titre: v('titre'), description: v('description'), criteres: v('criteres'), lots: l.lots });
+      if (res.erreur) return i.reply({ content: res.erreur, flags: EPHEMERE });
+      const m = await message(res.concours.salon_id, res.concours.message_id);
+      const classement = f.concours.classement(res.concours, await participants(res.concours));
+      await m?.edit({ embeds: embedsConcours(res.concours, { classement }), allowedMentions: { parse: [] } });
+      return i.reply({ content: `✅ **${res.concours.titre}** est modifié 👉 ${m ? m.url : ''}`, flags: EPHEMERE });
+    }
     if (action === 'concours') {
       if (!estAdmin(i.user.id)) return i.reply({ content: 'Réservé au coach.', flags: EPHEMERE });
       const o = concoursEnPreparation.get(id);
