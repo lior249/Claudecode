@@ -265,7 +265,7 @@ function barreObjectif(objectif) {
 // Trophy room (Mon profil) : mes derniers trophées, puis ceux de mes concurrents (on fait défiler).
 // Trophy room : le titre en grand, 4 pièces alignées (les plus récentes, puis la plus prestigieuse, plus grosse, en dernier)
 // et son nom ; « Aucun » s'il n'y en a pas. On touche la carte pour voir tous les trophées.
-function vitrineTrophees(obtenus = [], { lien = '/trophees', total = 22, badge = null } = {}) {
+function vitrineTrophees(obtenus = [], { lien = '/trophees', total = 14, badge = null } = {}) {
   const v = vitrine(obtenus);
   // Avec un badge spécial (événement gagné) : 3 trophées, une barre, puis le dernier badge spécial.
   if (badge && v.top) v.pieces = v.pieces.slice(0, 3);
@@ -283,7 +283,7 @@ function salleTrophees(salle) {
 
 // Le profil d'un membre vu par les autres (classement) : comme Mon profil, sans ce qui ne regarde que lui
 // (étape, prochain objectif, tâches) : photo et nom, sa Trophy room, revenus, rang, jours, puis ses résultats.
-function pageProfilPublic(config, { espace, parcours: p, nom, avatar, role, stats = {}, jours = 1, chaine = 0, trophees = [], totalTrophees = 22, tableau, relation, vueCoach = false, badges = [] }) {
+function pageProfilPublic(config, { espace, parcours: p, nom, avatar, role, stats = {}, jours = 1, chaine = 0, trophees = [], totalTrophees = 14, tableau, relation, vueCoach = false, badges = [] }) {
   const salle = vitrineTrophees(trophees, { lien: `/trophees?de=${encodeURIComponent(p.discord_id)}`, total: totalTrophees, badge: badges[0] || null });
   const boutons = relation ? `${relation.message ? `<p class="message-ok">${echapper(relation.message)}</p>` : ''}${relation.erreur ? `<p class="erreur-form">${echapper(relation.erreur)}</p>` : ''}
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 18px">
@@ -317,7 +317,7 @@ function pageProfilPublic(config, { espace, parcours: p, nom, avatar, role, stat
 
 // Salle des trophées : par famille, obtenus en couleur, les autres en gris, avec le seuil.
 function pageTrophees(config, { espace, salle, membre, mesures = {}, detenteurs = {}, membres = {}, totalMembres = 0, badges = [] }) {
-  const valeur = { banger: mesures.banger, compte: mesures.compte, abonnes: mesures.abonnes, revenus: mesures.revenus, regularite: mesures.regularite };
+  const valeur = { banger: mesures.banger, abonnes: mesures.abonnes, revenus: mesures.revenus };
   const style = `<style>.tr-fam { margin:0 0 14px; } .tr-fam h2 { margin:0; } .tr-grille { display:grid; grid-template-columns:repeat(auto-fill, minmax(98px, 1fr)); gap:8px; margin-top:12px; }
   .tr-t { width:100%; text-align:center; padding:10px 6px; border-radius:16px; background:#111; border:1px solid #222; color:#fff; font:inherit; cursor:pointer; }
   .tr-t[data-obtenu="1"] { background:radial-gradient(100% 100% at 50% 0%, #2a2108, #111 70%); border-color:#3a3112; }
@@ -342,7 +342,7 @@ function pageTrophees(config, { espace, salle, membre, mesures = {}, detenteurs 
         ${ids.length ? `<div class="gens">${ids.slice(0, 100).map((id) => { const m = membres[id] || { nom: 'Membre' }; return `<a href="/classement/${encodeURIComponent(id)}"><span class="av">${m.avatar ? `<img src="${echapper(m.avatar)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : echapper((m.nom || '?').charAt(0).toUpperCase())}</span>${echapper(m.nom || 'Membre')}</a>`; }).join('')}</div>` : ''}</div></template>`;
   };
   const familles = salle.map((f) => `<div class="carte tr-fam"><div class="envoi-tete"><h2>${echapper(f.titre)}</h2><span class="doux petit">${f.trophees.filter((t) => t.obtenu).length} / ${f.trophees.length}</span></div>
-    <p class="doux petit" style="margin:4px 0 0">${echapper(f.texte)}${valeur[f.cle] !== undefined ? ` : <b style="color:#fff">${f.cle === 'revenus' ? dollars(valeur[f.cle]) : f.cle === 'regularite' ? `${nombre(valeur[f.cle])} jour${valeur[f.cle] > 1 ? 's' : ''}` : nombre(valeur[f.cle])}</b>${f.cle === 'banger' ? ' (meilleure vidéo)' : ''}` : ''}</p>
+    <p class="doux petit" style="margin:4px 0 0">${echapper(f.texte)}${valeur[f.cle] !== undefined ? ` : <b style="color:#fff">${f.cle === 'revenus' ? dollars(valeur[f.cle]) : nombre(valeur[f.cle])}</b>` : ''}</p>
     <div class="tr-grille">${f.trophees.map((t) => `<button type="button" class="tr-t" data-obtenu="${t.obtenu ? 1 : 0}" data-ouvrir-trophee="${echapper(t.cle)}">${pieceTrophee(t, { taille: 60, obtenu: !!t.obtenu })}<b>${echapper(t.titre)}</b>
       <small>${t.obtenu ? `Obtenu le ${echapper(jourLisible(t.obtenu.obtenu_le.slice(0, 10)))}` : `Objectif : ${echapper(t.but)}`}</small></button>${detail(t)}`).join('')}</div></div>`).join('');
   const total = salle.reduce((n, f) => n + f.trophees.filter((t) => t.obtenu).length, 0);

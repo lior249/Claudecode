@@ -6,7 +6,7 @@ const {
   TextInputBuilder, TextInputStyle, ChannelType, LabelBuilder, FileUploadBuilder, AttachmentBuilder, PermissionFlagsBits, SlashCommandBuilder, MessageFlags,
 } = require('discord.js');
 const { groupes, dollars } = require('./nombres');
-const { NIVEAUX, CLUBS, PALIERS, AIDE_RESULTAT, clubDe, grosWin, carteClassement, classement, messageWin, messageTrophee } = require('./logique');
+const { NIVEAUX, CLUBS, PALIERS, AIDE_RESULTAT, clubDe, grosWin, carteClassement, carteRecords, classement, messageWin, messageTrophee, moisDuRevenu, nomMois } = require('./logique');
 
 const EPHEMERE = MessageFlags.Ephemeral;
 const REACTIONS = ['😱', '🔥', '🚀', '👍'];
@@ -48,6 +48,8 @@ function commandes() {
       .addBooleanOption((o) => o.setName('confirmer').setDescription('Coche « True » pour confirmer : tout sera effacé').setRequired(true)),
     new SlashCommandBuilder().setName('classement').setDescription('Republier le classement Overmaxx 30 (sans rien ajouter)')
       .setDefaultMemberPermissions(PermissionFlagsBits.Administrator).setDMPermission(false),
+    new SlashCommandBuilder().setName('trophees-anciens').setDescription('Annoncer les trophées gagnés sur les résultats déjà validés (résultat + carte du trophée)')
+      .setDefaultMemberPermissions(PermissionFlagsBits.Administrator).setDMPermission(false),
   ].map((c) => c.toJSON());
 }
 
@@ -61,13 +63,23 @@ function galerie(carte, images, url) {
   const [premiere, ...autres] = images.slice(0, 4);
   return [{ ...carte, url, image: premiere ? { url: premiere } : undefined }, ...autres.map((u) => ({ url, image: { url: u } }))];
 }
-const chiffres = (r) => `👁️ **Vues** ${groupes(r.vues)}\n👥 **Abonnés** ${groupes(r.abonnes)}\n💵 **Dollars** ${dollars(r.dollars)}`;
+const chiffres = (r) => (r.type === 'mensuel'
+  ? `📅 **Revenu total du mois** (${nomMois(r.mois)})\n💵 **Dollars** ${dollars(r.dollars)}`
+  : `👁️ **Vues** ${groupes(r.vues)}\n👥 **Abonnés** ${groupes(r.abonnes)}\n💵 **Dollars** ${dollars(r.dollars)}`);
+// Les deux types de résultat : « Revenu total du mois » n'est ouvert que du 28 au 5.
+function choixType(r, maintenant = Date.now(), fuseau = 'Africa/Abidjan') {
+  const mois = (r.type === 'mensuel' && r.mois) || moisDuRevenu(maintenant, fuseau);
+  return rangee(
+    bouton(`floh:remplir:${r.id}`, 'Résultat standard', ButtonStyle.Primary),
+    bouton(`floh:mensuel:${r.id}`, mois ? `Revenu total de ${nomMois(mois).split(' ')[0]}` : 'Revenu total du mois (du 28 au 5)', ButtonStyle.Success).setDisabled(!mois),
+  );
+}
 
 // La réponse de Floh sous un résultat.
 function reponseResultat(r) {
   if (r.statut === 'incomplet') {
     return {
-      embeds: [{ color: 0xf0b232, description: `Ton résultat a l'air intéressant, <@${r.auteur_id}> ! 🔥\nDonne-nous plus de détails pour entrer dans le classement **Overmaxx 30**.${r.test ? '\n\n🧪 Salon de test : rien n\'est compté.' : ''}` }],
+      embeds: [{ color: 0xf0b232, description: `Ton résultat a l'air intéressant, <@${r.auteur_id}> ! 🔥\nDonne-nous plus de détails : le résultat d'une vidéo, ou ton **revenu total du mois** (du 28 au 5), qui compte pour le classement **Overmaxx 30**.${r.test ? '\n\n🧪 Salon de test : rien n\'est compté.' : ''}` }],
       components: [rangee(bouton(`floh:completer:${r.id}`, 'Compléter mon résultat', ButtonStyle.Primary))],
     };
   }
@@ -231,6 +243,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
     return {
       message_id: r.message_id, discord_id: r.auteur_id, pseudo: m?.displayName || r.pseudo, avatar: m?.displayAvatarURL({ extension: 'png', size: 128 }) || null,
       niveau: niveauDuMembre(m) || f.membre(r.auteur_id)?.niveau || 'gratuit', vues: r.vues, abonnes: r.abonnes, dollars: r.dollars, description: r.description,
+      type: r.type === 'mensuel' ? 'mensuel' : 'standard', mois: r.type === 'mensuel' ? r.mois : null,
       lien: lienPost(config.guildId, r), poste_le: dateDuPost(r), valide_le: new Date(r.decide_le || r.cree_le).toISOString(),
     };
   }
@@ -296,10 +309,11 @@ function demarrerBot({ floh: f, config, journal = console }) {
         if (membre) f.majNiveau(m.id, niveauDuMembre(membre), membre.displayName);
       }
     } catch (e) { journal.error('Floh : niveaux du classement', e.message); }
-    const carte = carteClassement(f.membresClasses(), Date.now(), config.siteUrl ? `${config.siteUrl}/classement` : null);
+    // En haut : le Monthly record board (meilleur mois) ; en bas : l'Overmaxx 30 (revenus mensuels au total).
+    const cartes = [carteRecords(f.membresClasses(), Date.now()), carteClassement(f.membresClasses(), Date.now(), config.siteUrl ? `${config.siteUrl}/classement` : null)];
     const ancien = await message(s.id, R('classement_message_id'));
-    if (ancien) await ancien.edit({ embeds: [carte] });
-    else f.regler('classement_message_id', (await s.send({ embeds: [carte] })).id);
+    if (ancien) await ancien.edit({ embeds: cartes });
+    else f.regler('classement_message_id', (await s.send({ embeds: cartes })).id);
     return null;
   }
 
@@ -384,6 +398,10 @@ function demarrerBot({ floh: f, config, journal = console }) {
       proprietaire = g.ownerId;
       await g.commands.set(commandes());
     } catch (e) { journal.error('Floh : serveur introuvable ou commandes refusées', e.message); }
+    // Passage aux revenus mensuels (une seule fois) : totaux recalculés et rôles de club remis à jour.
+    for (const club of f.recalculerTous()) {
+      await apresChangement(club).catch((e) => journal.error('Floh : rôle de club', e.message));
+    }
     // Le classement est toujours affiché, même avant la première mise à jour.
     if (R('salon_stats')) await publierClassement().catch((e) => journal.error('Floh : classement', e.message));
     setInterval(tic, 60 * 1000);
@@ -530,6 +548,32 @@ function demarrerBot({ floh: f, config, journal = console }) {
       await synchroSite().catch(() => {});
       return i.editReply(`🧹 Remis à zéro : **${resultats.length}** résultat(s) et **${membres.length}** membre(s) effacés, **${roles}** rôle(s) de club retiré(s), classement vidé. Tes réglages sont gardés.\nMets ⭐ sur les posts à reprendre : les membres les complètent, tu valides, et les gros wins partent tout de suite.`);
     }
+    if (i.commandName === 'trophees-anciens') {
+      if (!config.siteUrl || !config.flohCle) return i.reply({ content: 'Le site n\'est pas relié (SITE_URL et FLOH_CLE).', flags: EPHEMERE });
+      await i.deferReply({ flags: EPHEMERE });
+      let liste = [];
+      try {
+        const rep = await fetch(`${config.siteUrl}/api/floh/trophees`, { headers: { Authorization: `Bearer ${config.flohCle}` }, signal: AbortSignal.timeout(20000) });
+        liste = rep.ok ? (await rep.json()).trophees || [] : [];
+      } catch (e) { return i.editReply(`Site injoignable : ${e.message}`); }
+      if (!liste.length) return i.editReply('Aucun trophée à annoncer : tout est déjà publié. ✅');
+      // Résultat par résultat : le résultat (s'il n'est pas déjà parti en gros win), puis la carte de chaque trophée.
+      const parResultat = new Map();
+      for (const t of liste) parResultat.set(t.message_id, [...(parResultat.get(t.message_id) || []), t]);
+      const faits = []; const soucis = [];
+      for (const [messageId, trophees] of parResultat) {
+        const r = f.parMessage(messageId);
+        if (!r || r.statut !== 'approuve') { soucis.push(`résultat ${messageId} introuvable ou plus validé`); continue; }
+        const souci = await annoncerTrophees(r, trophees);
+        if (souci) soucis.push(souci); else faits.push(...trophees);
+        await new Promise((ok) => { setTimeout(ok, 1500); });
+      }
+      if (faits.length) {
+        await fetch(`${config.siteUrl}/api/floh/trophees/annonces`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.flohCle}` },
+          body: JSON.stringify({ trophees: faits.map((t) => ({ discord_id: t.discord_id, cle: t.cle })) }), signal: AbortSignal.timeout(20000) }).catch((e) => journal.error('Floh : trophées annoncés', e.message));
+      }
+      return i.editReply([`🏆 **${faits.length}** trophée(s) annoncé(s) dans les salons win.`, ...soucis.slice(0, 10).map((x) => `⚠️ ${x}`)].join('\n'));
+    }
     if (i.commandName === 'classement') {
       await i.deferReply({ flags: EPHEMERE });
       return i.editReply((await publierClassement()) || 'Classement republié. ✅');
@@ -574,20 +618,40 @@ function demarrerBot({ floh: f, config, journal = console }) {
     );
   }
 
+  function modaleMensuel(r) {
+    const mois = (r.type === 'mensuel' && r.mois) || moisDuRevenu(Date.now(), config.fuseau);
+    const desc = new TextInputBuilder().setCustomId('description').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(1500)
+      .setPlaceholder('Ton mois en quelques lignes : ce qui a marché, ton ressenti… (jamais ta niche)');
+    if (r.description) desc.setValue(r.description.slice(0, 1500));
+    const montant = new TextInputBuilder().setCustomId('dollars').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(20).setPlaceholder('ex. 1200');
+    if (r.type === 'mensuel' && r.dollars) montant.setValue(String(r.dollars));
+    return new ModalBuilder().setCustomId(`floh:fichem:${r.id}`).setTitle(`Revenu total de ${nomMois(mois)}`.slice(0, 45)).addLabelComponents(
+      new LabelBuilder().setLabel('Raconte ton mois (sans ta niche)').setTextInputComponent(desc),
+      new LabelBuilder().setLabel('Revenu total du mois ($)').setDescription('Tout ce que tu as gagné ce mois-ci, avec la capture dans ton post').setTextInputComponent(montant),
+      new LabelBuilder().setLabel('Images en plus (facultatif)').setDescription(`Jusqu'à ${MAX_IMAGES_EN_PLUS} captures en plus de celle de ton post`)
+        .setFileUploadComponent(new FileUploadBuilder().setCustomId('images').setRequired(false).setMinValues(0).setMaxValues(MAX_IMAGES_EN_PLUS)),
+    );
+  }
+
   async function clic(i) {
     const [, action, id] = i.customId.split(':');
 
     // ----- Boutons des membres -----
-    if (['completer', 'remplir', 'apercu'].includes(action)) {
+    if (['completer', 'remplir', 'mensuel', 'apercu'].includes(action)) {
       const r = f.resultat(id);
       if (!r || r.statut === 'supprime') return i.reply({ content: "Ce résultat n'existe plus.", flags: EPHEMERE });
       if (r.auteur_id !== i.user.id) return i.reply({ content: "Seul l'auteur du résultat peut faire ça.", flags: EPHEMERE });
       if (r.statut === 'approuve' || r.statut === 'refuse') return i.reply({ content: 'Ce résultat a déjà été vérifié : il ne se modifie plus.', flags: EPHEMERE });
       // D'abord les conseils et l'exemple, puis la fenêtre à remplir.
       if (action === 'completer') {
-        return i.reply({ content: AIDE_RESULTAT, components: [rangee(bouton(`floh:remplir:${r.id}`, 'Remplir mon résultat', ButtonStyle.Primary))], flags: EPHEMERE });
+        return i.reply({ content: `${AIDE_RESULTAT}\n\n**Quel type de résultat ?**\n• **Résultat standard** : les chiffres d'une vidéo.\n• **Revenu total du mois** : tout ce que tu as gagné sur le mois (du 28 au 5 seulement). C'est lui qui compte pour le classement.`,
+          components: [choixType(r, Date.now(), config.fuseau)], flags: EPHEMERE });
       }
       if (action === 'remplir') return i.showModal(modaleResultat(r));
+      if (action === 'mensuel') {
+        if (!moisDuRevenu(Date.now(), config.fuseau) && r.type !== 'mensuel') return i.reply({ content: 'Le revenu total du mois se poste entre le 28 du mois et le 5 du mois suivant.', flags: EPHEMERE });
+        return i.showModal(modaleMensuel(r));
+      }
       // Test : l'aperçu du gros win, dans le salon de test, sans mention.
       await i.deferUpdate();
       const g = await serveur();
@@ -633,8 +697,10 @@ function demarrerBot({ floh: f, config, journal = console }) {
   async function fiche(i) {
     const [, action, id] = i.customId.split(':');
     const v = (c) => i.fields.getTextInputValue(c);
-    if (action === 'fiche') {
-      const res = f.completer(id, i.user.id, { description: v('description'), vues: v('vues'), abonnes: v('abonnes'), dollars: v('dollars') });
+    if (action === 'fiche' || action === 'fichem') {
+      const res = action === 'fichem'
+        ? f.completer(id, i.user.id, { description: v('description'), dollars: v('dollars') }, { type: 'mensuel' })
+        : f.completer(id, i.user.id, { description: v('description'), vues: v('vues'), abonnes: v('abonnes'), dollars: v('dollars') });
       if (res.erreur) return i.reply({ content: `${res.erreur}\nAppuie de nouveau sur « Compléter mon résultat » pour corriger.`, flags: EPHEMERE });
       const r = res.resultat;
       await i.update({ content: r.test ? '🧪 C\'est noté ! Appuie sur « Confirmer et voir l\'aperçu » sous ton post.' : "C'est noté ! ✅ Le coach vérifie ton résultat (❗ sur ton post), puis il entre dans le classement (✅).", components: [] });
@@ -687,4 +753,4 @@ function demarrerBot({ floh: f, config, journal = console }) {
   return client;
 }
 
-module.exports = { demarrerBot, commandes, reponseResultat, carteNotif };
+module.exports = { demarrerBot, commandes, reponseResultat, carteNotif, choixType };

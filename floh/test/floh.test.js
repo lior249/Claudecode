@@ -167,10 +167,10 @@ test('parcours complet : poster, compléter, valider, publier, mention de 18 h',
   assert.deepEqual(f.enAttente(), { aDecider: 3, wins: 0 });
   assert.deepEqual(f.aDecider().map((x) => x.id), [r.id, r2.id, r3.id]);
 
-  // Validé : le classement et le club sont à jour tout de suite.
+  // Validé : un résultat standard donne les records ; l'argent du classement vient des revenus mensuels seulement.
   const v1 = f.decider(r.id, 'approuve');
-  assert.deepEqual(v1.club, { id: 'u1', avant: null, apres: 'goat' });
-  assert.equal(f.membre('u1').total_dollars, 1200);
+  assert.deepEqual(v1.club, { id: 'u1', avant: null, apres: null });
+  assert.equal(f.membre('u1').total_dollars, 0);
   assert.ok(f.decider(r2.id, 'approuve').resultat);
   assert.ok(f.decider(r3.id, 'refuse').resultat);
   assert.equal(f.membre('u3').nb_resultats, 0);
@@ -179,11 +179,11 @@ test('parcours complet : poster, compléter, valider, publier, mention de 18 h',
   assert.match(f.completer(r.id, 'u1', { vues: '1', abonnes: '1', dollars: '1' }).erreur, /déjà été vérifié/);
   // Tu corriges un chiffre après coup.
   assert.equal(f.corriger(r.id, { vues: '1,3M', abonnes: '800', dollars: '1100' }).resultat.dollars, 1100);
-  assert.equal(f.membre('u1').total_dollars, 1100);
-  // Annuler retire le résultat du classement (et du club) ; revalider le remet.
-  assert.deepEqual(f.decider(r.id, 'complet').club, { id: 'u1', avant: 'goat', apres: null });
-  assert.equal(f.membre('u1').total_dollars, 0);
-  assert.deepEqual(f.decider(r.id, 'approuve').club, { id: 'u1', avant: null, apres: 'goat' });
+  assert.equal(f.membre('u1').record_vues, 1300000);
+  // Annuler retire le résultat ; revalider le remet.
+  f.decider(r.id, 'complet');
+  assert.equal(f.membre('u1').record_vues, 0);
+  f.decider(r.id, 'approuve');
   assert.deepEqual(f.enAttente(), { aDecider: 0, wins: 0 });
 
   // Tu peux annuler une décision à tout moment.
@@ -216,8 +216,8 @@ test('parcours complet : poster, compléter, valider, publier, mention de 18 h',
   // Un 2e résultat le lendemain : le total s'additionne, le record reste le plus haut.
   const r5 = f.nouveauResultat({ messageId: 'm5', salonId: 's', auteurId: 'u1', pseudo: 'Germa', description: 'encore' });
   f.completer(r5.id, 'u1', { vues: '200k', abonnes: '100', dollars: '4000' });
-  assert.deepEqual(f.decider(r5.id, 'approuve').club, { id: 'u1', avant: 'goat', apres: '5k' });
-  assert.equal(f.membre('u1').total_dollars, 5100);
+  f.decider(r5.id, 'approuve');
+  assert.equal(f.membre('u1').total_vues, 1500000);
   assert.equal(f.membre('u1').record_vues, 1300000);
 
   // Le résultat oublié : un rappel au bout de 24 h, une seule fois.
@@ -234,9 +234,9 @@ test('parcours complet : poster, compléter, valider, publier, mention de 18 h',
   const r6 = f.nouveauResultat({ messageId: 'm6', salonId: 's', auteurId: 'u2', pseudo: 'Zero', description: 'x' });
   f.completer(r6.id, 'u2', { vues: '1000', abonnes: '0', dollars: '300' });
   f.decider(r6.id, 'approuve');
-  assert.equal(f.membre('u2').total_dollars, 300);
+  assert.equal(f.membre('u2').nb_resultats, 2);
   assert.equal(f.supprimerMessage('m6'), null);
-  assert.equal(f.membre('u2').total_dollars, 300);
+  assert.equal(f.membre('u2').nb_resultats, 2);
   assert.equal(f.supprimerMessage('m1'), null);
 });
 
@@ -252,7 +252,7 @@ test('réglages', () => {
 test('commandes et réponses Discord', () => {
   const { commandes, reponseResultat } = require('../src/bot');
   const c = commandes();
-  assert.deepEqual(c.map((x) => x.name), ['configurer', 'valider', 'reinitialiser', 'classement']);
+  assert.deepEqual(c.map((x) => x.name), ['configurer', 'valider', 'reinitialiser', 'classement', 'trophees-anciens']);
   assert.equal(c[0].options.length, 13);
   assert.deepEqual(c[0].options.map((o) => o.name).slice(5, 8), ['upgrade', 'notifications', 'test']);
   const base = { id: 7, auteur_id: '42', vues: 120000, abonnes: 800, dollars: 50 };
@@ -281,4 +281,65 @@ test('trophée : le message de la carte mentionne le membre, avec le trophée et
   const { messageTrophee } = require('../src/logique');
   assert.strictEqual(messageTrophee('<@1>', { titre: 'Vues Or', action: '1 000 000 de vues en une vidéo' }),
     '🏆 <@1> vient de débloquer le trophée **Vues Or** : 1 000 000 de vues en une vidéo !');
+});
+
+test('revenu total du mois : du 28 au 5, un par mois (le dernier compte), total et record, Monthly record board', () => {
+  let t = Date.UTC(2026, 10, 10, 10, 0);
+  const f = creerFloh({ maintenant: () => t });
+  const poster = (id, auteur = 'u1') => f.nouveauResultat({ messageId: id, salonId: 's', auteurId: auteur, pseudo: auteur === 'u1' ? 'Germa' : 'Zero', description: 'Mon mois' });
+  // Le 10 : fermé.
+  const a = poster('a');
+  assert.equal(L.moisDuRevenu(t), null);
+  assert.match(f.completer(a.id, 'u1', { dollars: '1200' }, { type: 'mensuel' }).erreur, /entre le 28/);
+  // Le 29 novembre : novembre.
+  t = Date.UTC(2026, 10, 29, 10, 0);
+  const r = f.completer(a.id, 'u1', { dollars: '1 200', description: 'Mon mois de novembre' }, { type: 'mensuel' }).resultat;
+  assert.deepEqual([r.type, r.mois, r.dollars, r.vues], ['mensuel', '2026-11', 1200, 0]);
+  assert.match(f.completer(a.id, 'u1', { dollars: '' }, { type: 'mensuel' }).erreur, /revenu total du mois/);
+  assert.deepEqual(f.decider(a.id, 'approuve').club, { id: 'u1', avant: null, apres: 'goat' });
+  // Le 3 décembre : encore novembre ; ce nouveau revenu remplace le premier.
+  t = Date.UTC(2026, 11, 3, 10, 0);
+  const b = poster('b');
+  f.completer(b.id, 'u1', { dollars: '1500' }, { type: 'mensuel' });
+  f.decider(b.id, 'approuve');
+  assert.equal(f.membre('u1').total_dollars, 1500);
+  // Octobre (posté le 30 octobre) : les mois s'additionnent ; le record est le meilleur mois.
+  t = Date.UTC(2026, 9, 30, 10, 0);
+  const c = poster('c');
+  f.completer(c.id, 'u1', { dollars: '800' }, { type: 'mensuel' });
+  f.decider(c.id, 'approuve');
+  assert.deepEqual([f.membre('u1').total_dollars, f.membre('u1').record_mois, f.membre('u1').record_mois_de], [2300, 1500, '2026-11']);
+  // Un résultat standard avec des dollars ne change pas le total.
+  const d = poster('d');
+  f.completer(d.id, 'u1', { vues: '200k', dollars: '9000' });
+  f.decider(d.id, 'approuve');
+  assert.equal(f.membre('u1').total_dollars, 2300);
+  // Gros win du mois, et le Monthly record board.
+  assert.match(L.messageWin('gratuit', '<@u1>', f.resultat(b.id), () => 0), /\*\*1 500 \$\*\* sur le mois de novembre 2026/);
+  const records = L.carteRecords(f.membresClasses(), 1765000000000);
+  assert.match(records.title, /MONTHLY RECORD BOARD/);
+  assert.match(records.description, /🥇 \*\*Germa\*\* · 1 500 \$ · novembre 2026/);
+  assert.match(L.carteRecords([]).description, /Aucun revenu du mois/);
+});
+
+test('le choix du type : « Revenu total du mois » grisé hors du 28 au 5', () => {
+  const { choixType } = require('../src/bot');
+  const boutons = (ms, r = { id: 1 }) => choixType(r, ms).toJSON().components;
+  const ouvert = boutons(Date.UTC(2026, 10, 30));
+  assert.deepEqual(ouvert.map((b) => [b.label, Boolean(b.disabled)]), [['Résultat standard', false], ['Revenu total de novembre', false]]);
+  const ferme = boutons(Date.UTC(2026, 10, 15));
+  assert.deepEqual(ferme.map((b) => Boolean(b.disabled)), [false, true]);
+  // Un revenu du mois déjà rempli reste modifiable après le 5.
+  assert.equal(boutons(Date.UTC(2026, 11, 9), { id: 1, type: 'mensuel', mois: '2026-11' })[1].disabled, false);
+});
+
+test('passage aux revenus mensuels : les anciens totaux sont recalculés une seule fois', () => {
+  const f = creerFloh({ maintenant: () => Date.UTC(2026, 11, 5) });
+  const r = f.nouveauResultat({ messageId: 'x', salonId: 's', auteurId: 'u1', pseudo: 'Germa', description: 'vieux' });
+  f.completer(r.id, 'u1', { vues: '1', dollars: '5000' });
+  f.decider(r.id, 'approuve');
+  f.db.prepare('UPDATE membres SET total_dollars = 5000').run();
+  assert.deepEqual(f.recalculerTous(), [{ id: 'u1', avant: '5k', apres: null }]);
+  assert.equal(f.membre('u1').total_dollars, 0);
+  assert.deepEqual(f.recalculerTous(), []);
 });

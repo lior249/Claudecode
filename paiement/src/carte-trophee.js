@@ -46,7 +46,11 @@ function dessinTrophee(t, cx, cy, r) {
 
 function svgCarte(t) {
   const [, metal, clair] = METAUX[t.metal] || METAUX.or;
-  const action = lignes(actionDe(t), 32);
+  // Lignes équilibrées (pas un mot tout seul sur la dernière).
+  const brut = actionDe(t);
+  const n = lignes(brut, 32).length;
+  let action = lignes(brut, 32);
+  for (let max = Math.ceil(brut.length / n); max <= 32; max += 1) { const essai = lignes(brut, max); if (essai.length === n) { action = essai; break; } }
   const yTitre = 742;
   const yAction = yTitre + 78;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${TAILLE}" height="${TAILLE}" viewBox="0 0 ${TAILLE} ${TAILLE}">

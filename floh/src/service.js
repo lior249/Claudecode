@@ -1,7 +1,7 @@
 'use strict';
 // Le cœur de Floh, sans Discord : résultats, validation du soir, totaux, clubs, gros wins.
 const { lireNombre, extraire } = require('./nombres');
-const { clubDe, grosWin } = require('./logique');
+const { clubDe, grosWin, moisDuRevenu } = require('./logique');
 
 function ouvrirBase(fichier) {
   const avant = process.emitWarning;
@@ -46,6 +46,12 @@ function ouvrirBase(fichier) {
   if (!colonnes.includes('win_id')) db.exec('ALTER TABLE resultats ADD COLUMN win_id TEXT');
   if (!colonnes.includes('win_salon')) db.exec('ALTER TABLE resultats ADD COLUMN win_salon TEXT');
   if (!colonnes.includes('annonce')) db.exec('ALTER TABLE resultats ADD COLUMN annonce INTEGER NOT NULL DEFAULT 0');
+  // Deux types : « standard » (une vidéo) et « mensuel » (le revenu total d'un mois, posté entre le 28 et le 5).
+  if (!colonnes.includes('type')) db.exec("ALTER TABLE resultats ADD COLUMN type TEXT NOT NULL DEFAULT 'standard'");
+  if (!colonnes.includes('mois')) db.exec('ALTER TABLE resultats ADD COLUMN mois TEXT');
+  const colMembres = db.prepare('PRAGMA table_info(membres)').all().map((c) => c.name);
+  if (!colMembres.includes('record_mois')) db.exec('ALTER TABLE membres ADD COLUMN record_mois INTEGER NOT NULL DEFAULT 0');
+  if (!colMembres.includes('record_mois_de')) db.exec('ALTER TABLE membres ADD COLUMN record_mois_de TEXT');
   return db;
 }
 
@@ -90,24 +96,32 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
     return { description: r.description, vues: v('vues'), abonnes: v('abonnes'), dollars: v('dollars') };
   }
 
-  // Le membre remplit (ou modifie) les 3 chiffres. Possible jusqu'à ta décision.
-  function completer(id, auteurId, champs) {
+  // Le membre remplit (ou modifie) son résultat. Possible jusqu'à ta décision.
+  //  type 'standard' : les 3 chiffres d'une vidéo ; type 'mensuel' : le revenu total du mois (dollars seulement),
+  //  seulement entre le 28 et le 5 (le mois est celui qui se termine).
+  function completer(id, auteurId, champs, { type = 'standard' } = {}) {
     const r = resultat(id);
     if (!r || r.statut === 'supprime') return { erreur: "Ce résultat n'existe plus." };
     if (r.auteur_id !== String(auteurId)) return { erreur: 'Seul l\'auteur du résultat peut le compléter.' };
     if (r.statut === 'approuve' || r.statut === 'refuse') return { erreur: 'Ce résultat a déjà été vérifié : il ne se modifie plus.' };
+    const mensuel = type === 'mensuel';
+    // Le mois : déjà fixé (modification), sinon celui de la période du 28 au 5.
+    const mois = mensuel ? (r.type === 'mensuel' && r.mois) || moisDuRevenu(maintenant(), fuseau) : null;
+    if (mensuel && !mois) return { erreur: 'Le revenu total du mois se poste entre le 28 du mois et le 5 du mois suivant.' };
     const chiffres = {};
     for (const [c, nom] of [['vues', 'vues'], ['abonnes', 'abonnés'], ['dollars', 'dollars']]) {
+      if (mensuel && c !== 'dollars') { chiffres[c] = 0; continue; }
       // Un champ laissé vide vaut 0.
       const n = String(champs[c] ?? '').trim() === '' ? 0 : lireNombre(champs[c]);
       if (n === null) return { erreur: `Le nombre de ${nom} est illisible. Écris un nombre, par exemple 12000, 12k ou 1,2M (0 si rien).` };
       chiffres[c] = n;
     }
+    if (mensuel && !chiffres.dollars) return { erreur: 'Indique ton revenu total du mois, en dollars.' };
     if (chiffres.vues + chiffres.abonnes + chiffres.dollars === 0) return { erreur: 'Indique au moins un chiffre : tes vues, tes abonnés gagnés ou tes dollars.' };
     const description = champs.description === undefined ? r.description : String(champs.description).trim().slice(0, LIMITE_DESCRIPTION);
     if (!description) return { erreur: 'Ajoute une description de ton résultat.' };
-    db.prepare("UPDATE resultats SET vues = ?, abonnes = ?, dollars = ?, description = ?, statut = 'complet', complete_le = ? WHERE id = ?")
-      .run(chiffres.vues, chiffres.abonnes, chiffres.dollars, description, maintenant(), r.id);
+    db.prepare("UPDATE resultats SET vues = ?, abonnes = ?, dollars = ?, description = ?, type = ?, mois = ?, statut = 'complet', complete_le = ? WHERE id = ?")
+      .run(chiffres.vues, chiffres.abonnes, chiffres.dollars, description, mensuel ? 'mensuel' : 'standard', mois, maintenant(), r.id);
     return { resultat: resultat(r.id) };
   }
 
@@ -125,20 +139,34 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
   const marquerAnnonces = () => db.prepare('UPDATE resultats SET annonce = 1 WHERE win_id IS NOT NULL AND annonce = 0').run();
 
   // Les totaux et records d'un membre, recalculés à partir de ses résultats validés.
-  // Renvoie son club avant et après.
+  //  total_dollars : la somme de ses revenus mensuels (le dernier validé de chaque mois) ; record_mois : son meilleur mois.
+  //  record_vues, record_abonnes : sa meilleure vidéo (résultats standard). Renvoie son club avant et après.
   function recalculer(auteurId, pseudo) {
     const id = String(auteurId);
     let m = membre(id);
     const avant = clubDe(m?.total_dollars || 0);
-    const t = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(dollars), 0) AS d, COALESCE(SUM(vues), 0) AS v, COALESCE(SUM(abonnes), 0) AS a,
-      COALESCE(MAX(vues), 0) AS rv, COALESCE(MAX(abonnes), 0) AS ra, MAX(pseudo) AS p FROM resultats WHERE auteur_id = ? AND statut = 'approuve' AND test = 0`).get(id);
+    const t = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN type = 'standard' THEN vues END), 0) AS v, COALESCE(SUM(CASE WHEN type = 'standard' THEN abonnes END), 0) AS a,
+      COALESCE(MAX(CASE WHEN type = 'standard' THEN vues END), 0) AS rv, COALESCE(MAX(CASE WHEN type = 'standard' THEN abonnes END), 0) AS ra, MAX(pseudo) AS p
+      FROM resultats WHERE auteur_id = ? AND statut = 'approuve' AND test = 0`).get(id);
+    const parMois = new Map();
+    for (const r of db.prepare("SELECT mois, dollars FROM resultats WHERE auteur_id = ? AND statut = 'approuve' AND test = 0 AND type = 'mensuel' AND mois IS NOT NULL ORDER BY decide_le, id").all(id)) parMois.set(r.mois, r.dollars || 0);
+    let total = 0; let record = 0; let recordDe = null;
+    for (const [mois, d] of parMois) { total += d; if (d > record) { record = d; recordDe = mois; } }
     if (!m) {
       db.prepare('INSERT INTO membres (id, pseudo) VALUES (?, ?)').run(id, pseudo || t.p || 'Membre');
       m = membre(id);
     }
-    db.prepare('UPDATE membres SET total_dollars = ?, total_vues = ?, total_abonnes = ?, record_vues = ?, record_abonnes = ?, nb_resultats = ? WHERE id = ?')
-      .run(t.d, t.v, t.a, t.rv, t.ra, t.n, id);
-    return { id, avant, apres: clubDe(t.d) };
+    db.prepare('UPDATE membres SET total_dollars = ?, total_vues = ?, total_abonnes = ?, record_vues = ?, record_abonnes = ?, record_mois = ?, record_mois_de = ?, nb_resultats = ? WHERE id = ?')
+      .run(total, t.v, t.a, t.rv, t.ra, record, recordDe, t.n, id);
+    return { id, avant, apres: clubDe(total) };
+  }
+  // Une seule fois (passage aux revenus mensuels) : tous les membres recalculés. Renvoie les clubs qui changent.
+  function recalculerTous() {
+    if (reglage('revenus_mensuels')) return [];
+    const ids = db.prepare('SELECT id FROM membres').all().map((x) => x.id);
+    const changes = ids.map((id) => recalculer(id)).filter((c) => c.avant !== c.apres);
+    regler('revenus_mensuels', String(maintenant()));
+    return changes;
   }
 
   const aDecider = () => db.prepare("SELECT * FROM resultats WHERE statut = 'complet' AND test = 0 ORDER BY complete_le, id").all();
@@ -219,7 +247,7 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
 
   return {
     db, reglage, regler, resultat, parMessage, nouveauResultat, prerempli, completer, supprimerMessage,
-    aDecider, enAttente, decider, corriger, recalculer, membresClasses, approuves, membre, reinitialiser, doitRappeler, doitAnnoncer, aRelancer, noterReponse, noterNotif, majNiveau, noterWin, salonsAAnnoncer, marquerAnnonces,
+    aDecider, enAttente, decider, corriger, recalculer, recalculerTous, membresClasses, approuves, membre, reinitialiser, doitRappeler, doitAnnoncer, aRelancer, noterReponse, noterNotif, majNiveau, noterWin, salonsAAnnoncer, marquerAnnonces,
   };
 }
 

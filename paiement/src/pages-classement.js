@@ -115,12 +115,17 @@ function roles(m) {
   const haut = roleLePlusHaut(m.recompenses);
   return `<div class="roles">${haut ? pastilleRole(haut) : ''}${pastilleRole(m.elite ? 'elite' : 'membre')}</div>`;
 }
-function cartePodium(m, metal) {
+const MOIS_CL = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const moisLisible = (m) => (/^\d{4}-\d{2}$/.test(String(m || '')) ? `${MOIS_CL[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}` : '');
+// Le chiffre mis en avant : le total des revenus mensuels, ou le meilleur mois (vue « record »).
+const montant = (m, tri) => (tri === 'record' ? m.recordMois || 0 : m.revenus);
+
+function cartePodium(m, metal, tri = 'total') {
   return `<article class="metal ${metal}" data-lien="/classement/${encodeURIComponent(m.id)}"><div class="interieur">
     ${metal === 'or' ? MEDAILLE : ''}
     <div class="qui">${avatar(m, true)}<div style="min-width:0"><a class="nom" href="/classement/${encodeURIComponent(m.id)}">${echapper(m.nom)}</a>
       <span class="pseudo">@${echapper(m.pseudo || '')}</span>${trophee(m) ? `<br>${trophee(m)}` : ''}</div></div>
-    <div class="chiffres"><div class="gros"><small>Revenus générés</small><b>${dollars(m.revenus)}</b></div>
+    <div class="chiffres"><div class="gros"><small>${tri === 'record' ? `Meilleur mois${m.recordMoisDe ? ` · ${moisLisible(m.recordMoisDe)}` : ''}` : 'Revenus générés'}</small><b>${dollars(montant(m, tri))}</b></div>
       <div><small>Vues</small><b>${vuesCourtes(m.vues)}</b></div><div><small>Jours</small><b>${feu(m.chaine)}${m.jours}</b></div></div>
     ${roles(m)}
   </div></article>`;
@@ -141,14 +146,16 @@ const STYLE_EVENEMENTS = `<style>
 const dateCourte = (j) => j.split('-').reverse().slice(0, 2).join('/');
 const ETAT_EVT = { a_venir: 'À venir', en_cours: 'En cours', termine: 'Terminé' };
 
-function pageClassement(config, { espace, top, totalRevenus, totalMembres, monRang, total, evenements = [], evenementChoisi = null, classements = {}, moi: moiId = null }) {
+function pageClassement(config, { espace, top, totalRevenus, totalMembres, monRang, total, evenements = [], evenementChoisi = null, classements = {}, moi: moiId = null, tri = 'total' }) {
   const { classementEvenement } = require('./pages-evenements');
   const evts = evenements.length ? `<section class="cl-evts" aria-label="Événements">${evenements.map((e) => `<a class="cl-evt" href="/evenements/${e.id}" style="--c:${echapper(e.couleur || '#1a1a1a')}">
       ${e.banniere ? `<img src="/fichiers/images/${echapper(e.banniere)}" alt="">` : ''}<span class="txt"><b>${echapper(e.titre)}</b>
       <small>${ETAT_EVT[e.etat] || ''} · ${e.fin === '9999-12-31' ? `dès le ${dateCourte(e.debut)}, sans date de fin` : `du ${dateCourte(e.debut)} au ${dateCourte(e.fin)}`} · ${e.nb} inscrit${e.nb > 1 ? 's' : ''}</small></span></a>`).join('')}</section>`
     : '<div class="cl-stat evenements" style="margin:0 0 16px"><b>Événements</b><p>Aucun événement pour le moment.</p></div>';
-  const vues = evenements.length ? `<nav class="cl-vues" aria-label="Classement"><a href="/classement"${evenementChoisi ? '' : ' aria-current="page"'}>Classement all-time</a>
-    <a href="/classement?vue=evenement"${evenementChoisi ? ' aria-current="page"' : ''}>Classement événement</a></nav>` : '';
+  // Deux classements (revenus mensuels validés) : le total de tous les mois, et le record (meilleur mois) ; puis les événements.
+  const vues = `<nav class="cl-vues" aria-label="Classement"><a href="/classement"${!evenementChoisi && tri !== 'record' ? ' aria-current="page"' : ''}>Revenus totaux</a>
+    <a href="/classement?vue=record"${!evenementChoisi && tri === 'record' ? ' aria-current="page"' : ''}>Record mensuel</a>
+    ${evenements.length ? `<a href="/classement?vue=evenement"${evenementChoisi ? ' aria-current="page"' : ''}>Événements</a>` : ''}</nav>`;
   if (evenementChoisi) {
     return pageEspace('Classement', `${STYLE_CLASSEMENT}${STYLE_EVENEMENTS}${STYLE_ROLES}
   <div class="titre-page"><div><p class="etiquette">Overmaxx</p><h1>Classement</h1></div></div>
@@ -170,17 +177,18 @@ function pageClassement(config, { espace, top, totalRevenus, totalMembres, monRa
   </div>
   ${vues}
   ${monRang && monRang > 100 ? `<p class="ma-place">Tu es <b>${monRang}<sup>e</sup></b> sur ${total}. Entre dans le top 100 pour apparaître ici. <a href="/profil">Mon profil</a></p>` : ''}
-  ${podium.length ? `<section class="podium" aria-label="Podium">${podium.map((m, i) => cartePodium(m, metaux[i])).join('')}</section>`
-    : '<div class="carte"><p class="doux" style="margin:0">Le classement apparaîtra avec les premiers comptes rendus validés.</p></div>'}
+  ${podium.length ? `<section class="podium" aria-label="Podium">${podium.map((m, i) => cartePodium(m, metaux[i], tri)).join('')}</section>`
+    : '<div class="carte"><p class="doux" style="margin:0">Le classement apparaîtra avec les premiers revenus du mois validés.</p></div>'}
+  <p class="doux petit" style="margin:0 0 12px">${tri === 'record' ? 'Le meilleur mois de chaque membre (revenu total du mois validé sur Discord).' : 'La somme des revenus mensuels validés sur Discord (revenu total du mois, posté entre le 28 et le 5).'}</p>
   ${reste.length ? `<section class="classement"><h2>Classement général</h2>
-    <table class="cl"><thead><tr><th>Rang</th><th>Membre</th><th>Revenus<span class="long"> générés</span></th><th>Vues</th><th>Jours</th><th class="role-cl">Rôle</th></tr></thead><tbody>
+    <table class="cl"><thead><tr><th>Rang</th><th>Membre</th><th>${tri === 'record' ? 'Meilleur mois' : 'Revenus<span class="long"> générés</span>'}</th><th>Vues</th><th>Jours</th><th class="role-cl">Rôle</th></tr></thead><tbody>
     ${reste.map((m) => `<tr${m.id === moi ? ' class="moi"' : ''} data-lien="/classement/${encodeURIComponent(m.id)}"><td><span class="n">${m.rang}</span></td>
       <td><div class="membre-cl">${avatar(m)}<div><a href="/classement/${encodeURIComponent(m.id)}">${echapper(m.nom)}</a><small>@${echapper(m.pseudo || '')}</small>${trophee(m)}</div></div></td>
-      <td><b>${dollars(m.revenus)}</b></td><td>${vuesCourtes(m.vues)}</td><td>${feu(m.chaine)}${m.jours}</td>
+      <td><b>${dollars(montant(m, tri))}</b>${tri === 'record' && m.recordMoisDe ? `<small class="long" style="display:block;color:var(--doux)">${moisLisible(m.recordMoisDe)}</small>` : ''}</td><td>${vuesCourtes(m.vues)}</td><td>${feu(m.chaine)}${m.jours}</td>
       <td class="role-cl">${pastilleRole(roleLePlusHaut(m.recompenses) || (m.elite ? 'elite' : 'membre'))}</td></tr>`).join('')}
     </tbody></table></section>` : ''}
   <script>document.querySelectorAll('[data-lien]').forEach(function (el) { el.addEventListener('click', function (e) {
     if (e.target.closest('a, button, form')) return; location.href = el.getAttribute('data-lien'); }); });</script>`, espace, 'classement');
 }
 
-module.exports = { pageClassement, vuesCourtes, roleLePlusHaut, nomRole };
+module.exports = { pageClassement, vuesCourtes, roleLePlusHaut, nomRole, moisLisible };

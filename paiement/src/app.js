@@ -512,13 +512,16 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
   // Le classement (top 100) : visible sans connexion ; les résultats viennent de Discord (Floh).
   app.get('/classement', (req, res) => {
     const session = lireSession(req, config.secretApp);
-    const liste = classement();
+    const tri = req.query.vue === 'record' ? 'record' : 'total';
+    const liste = tri === 'record'
+      ? classement().map((m) => ({ ...m })).sort((a, b) => b.recordMois - a.recordMois || b.dollars - a.dollars || b.recordVues - a.recordVues).map((m, i) => ({ ...m, rang: i + 1 }))
+      : classement();
     const moi = session ? liste.find((m) => m.id === session.id) : null;
     const actifs = evenements.actifs().map((e) => ({ ...e, etat: evenements.etat(e), nb: evenements.inscrits(e.id).length }));
     const choisi = req.query.vue === 'evenement' ? (actifs.find((e) => String(e.id) === String(req.query.e)) || actifs.find((e) => e.etat === 'en_cours') || actifs[0]) : null;
     res.send(T.pageClassement(config, { espace: espaceDe(session), top: liste.slice(0, 100), total: liste.length, monRang: moi ? moi.rang : null,
       totalRevenus: liste.reduce((t, m) => t + m.revenus, 0), totalMembres: liste.length,
-      evenements: actifs, evenementChoisi: choisi, classements: choisi ? classementsDe(choisi) : {}, moi: session ? session.id : null }));
+      evenements: actifs, evenementChoisi: choisi, classements: choisi ? classementsDe(choisi) : {}, moi: session ? session.id : null, tri }));
   });
   // Profil d'un membre du top 100 (le sien, ou n'importe lequel pour le coach).
   app.get('/classement/:id', (req, res) => {
@@ -545,31 +548,50 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
   });
 
   // Floh envoie les résultats validés sur Discord (clé secrète partagée, FLOH_CLE).
-  app.post('/api/floh/resultats', express.json({ limit: '2mb' }), (req, res) => {
+  const cleFloh = (req, res) => {
     const cle = config.flohCle;
     const donnee = String(req.get('authorization') || '').replace(/^Bearer\s+/i, '');
-    if (!cle || donnee.length !== cle.length || !require('crypto').timingSafeEqual(Buffer.from(donnee), Buffer.from(cle))) return res.status(401).json({ erreur: 'clé invalide' });
+    if (!cle || donnee.length !== cle.length || !require('crypto').timingSafeEqual(Buffer.from(donnee), Buffer.from(cle))) { res.status(401).json({ erreur: 'clé invalide' }); return false; }
+    return true;
+  };
+  const pourFloh = (t) => ({ discord_id: t.discord_id, message_id: t.message_id, cle: t.cle, titre: t.titre, action: CT.actionDe(t), carte: CT.lienCarte(t.cle) });
+  app.post('/api/floh/resultats', express.json({ limit: '2mb' }), (req, res) => {
+    if (!cleFloh(req, res)) return;
     const liste = Array.isArray(req.body && req.body.resultats) ? req.body.resultats : [];
     classementCache = { t: 0, v: null };
-    // Synchro complète : les trophées gagnés entre-temps sont donnés sans annonce (pas de rafale dans les salons win).
+    // Synchro complète : les trophées gagnés entre-temps sont donnés sans fenêtre ; ils attendent /trophees-anciens sur Discord.
     if (req.body && req.body.complet) {
       const r = resultatsDiscord.synchroniser(liste);
       for (const id of new Set(liste.map((x) => String(x && x.discord_id || '')).filter(Boolean))) trophees.verifier(id, { vu: true });
       return res.json(r);
     }
-    // Un résultat validé (ou corrigé) : les trophées qu'il débloque reviennent à Floh, qui les annonce dans le salon win.
+    // Un résultat validé (ou corrigé) : les trophées qu'il débloque reviennent à Floh, qui les annonce dans le salon win
+    // (comptés comme annoncés) ; un trophée porté par un autre résultat attend /trophees-anciens.
     const nouveaux = [];
     const retour = liste.map((r) => {
       const x = resultatsDiscord.recevoir(r);
       if (x.resultat) {
         const id = x.resultat.discord_id;
-        const n = trophees.verifier(id, { messageId: x.resultat.message_id });
+        const n = trophees.verifier(id);
         if (n.length && parcours.get(id)) prevenir('trophees', parcours.get(id), n);
-        for (const t of n) nouveaux.push({ discord_id: id, message_id: x.resultat.message_id, cle: t.cle, titre: t.titre, action: CT.actionDe(t), carte: CT.lienCarte(t.cle) });
+        const ici = n.filter((t) => t.message_id === x.resultat.message_id).map((t) => ({ ...t, discord_id: id }));
+        trophees.annonces(ici);
+        nouveaux.push(...ici.map(pourFloh));
       }
       return x;
     });
     res.json({ recus: retour.filter((x) => !x.erreur).length, erreurs: retour.filter((x) => x.erreur).map((x) => x.erreur), trophees: nouveaux });
+  });
+  // Les trophées pas encore annoncés sur Discord (anciens résultats) : Floh les annonce avec /trophees-anciens, puis confirme.
+  app.get('/api/floh/trophees', (req, res) => {
+    if (!cleFloh(req, res)) return;
+    res.json({ trophees: trophees.aAnnoncer().map(pourFloh) });
+  });
+  app.post('/api/floh/trophees/annonces', express.json(), (req, res) => {
+    if (!cleFloh(req, res)) return;
+    const liste = (Array.isArray(req.body && req.body.trophees) ? req.body.trophees : []).slice(0, 500).filter((x) => x && x.discord_id && x.cle);
+    trophees.annonces(liste);
+    res.json({ ok: liste.length });
   });
   // La carte d'un trophée (PNG carré) : la même sur Discord et sur le site.
   app.get('/trophees/carte/:cle.png', (req, res) => {

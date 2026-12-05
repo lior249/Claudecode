@@ -88,6 +88,9 @@ Floh doit pouvoir écrire et ajouter des réactions dans tous ces salons, et men
 
 ## Au quotidien
 
+**Deux types de résultats.** Sous chaque post, le membre choisit **Résultat standard** (les chiffres d'une vidéo) ou **Revenu total du mois** (ce qu'il a gagné sur le mois). Ce 2e bouton n'est ouvert que du 28 au 5 du mois suivant. Le classement ne compte que les revenus du mois : en haut de #ranking-stats, le **Monthly record board** (le meilleur mois de chacun), en bas l'**Overmaxx 30** (la somme des mois). Pour un même mois, c'est le dernier revenu validé qui compte. Les rôles de club suivent ce total.
+
+
 **Les membres** postent une capture (ou un lien) dans #wins-free.
 1. Floh répond « Compléter mon résultat ».
 2. Le bouton affiche d'abord, au membre seul, des conseils et un exemple (le temps passé, depuis quand c'est posté, le ressenti, un conseil), avec l'avertissement « Ne dévoile surtout pas ta niche ».
@@ -130,6 +133,7 @@ Le classement est toujours affiché dans #ranking-stats, même avant le premier 
 - `/valider` : la liste des résultats à valider ;
 - `/reinitialiser confirmer:True` : tout remettre à zéro (résultats, totaux, classement, rôles de club, réactions et cartes de Floh). Les réglages restent ;
 - `/classement` : republier le classement sans rien ajouter (par exemple après avoir changé un rôle) ;
+- `/trophees-anciens` : annoncer les trophées gagnés sur des résultats déjà validés (le résultat, puis la carte du trophée, dans le salon win du membre). À lancer une fois après la mise à jour, puis quand tu veux ;
 - `/configurer` : changer un salon ou un rôle.
 
 ---

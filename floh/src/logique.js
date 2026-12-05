@@ -5,7 +5,7 @@ const { compact, dollars, enMots } = require('./nombres');
 // Un gros win : au moins un de ces chiffres en une seule vidéo.
 const PALIERS = { vues: 100000, abonnes: 500, dollars: 50 };
 
-// Les clubs, du plus haut au plus bas, selon les dollars gagnés au total.
+// Les clubs, du plus haut au plus bas, selon les dollars gagnés au total (somme des revenus mensuels validés).
 const CLUBS = [
   { code: '10k', nom: '10K club', emoji: '💎', min: 10000 },
   { code: '5k', nom: '5K club', emoji: '🔥', min: 5000 },
@@ -20,6 +20,19 @@ const NIVEAUX = {
   community: { nom: 'Community', ansi: 31, couleur: 0xf0524f, salon: 'salon_win_community' },
   gratuit: { nom: 'Gratuit', ansi: 30, couleur: 0x9aa0a6, salon: 'salon_win_gratuit' },
 };
+
+// Le revenu total du mois se poste du 28 au 5 : du 28 au 31, c'est le mois en cours ; du 1er au 5, le mois précédent.
+// Renvoie « AAAA-MM », ou null hors de cette période.
+function moisDuRevenu(ms, fuseau = 'Africa/Abidjan') {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: fuseau, year: 'numeric', month: '2-digit', day: '2-digit' })
+    .formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  const a = Number(p.year); const m = Number(p.month); const j = Number(p.day);
+  if (j >= 28) return `${a}-${String(m).padStart(2, '0')}`;
+  if (j <= 5) return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}`;
+  return null;
+}
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const nomMois = (mois) => (/^\d{4}-\d{2}$/.test(String(mois || '')) ? `${MOIS[Number(mois.slice(5)) - 1]} ${mois.slice(0, 4)}` : '');
 
 function clubDe(total) {
   const c = CLUBS.find((x) => (Number(total) || 0) >= x.min);
@@ -50,7 +63,7 @@ function nomCourt(pseudo) {
 // Range les membres en clubs : 30 au plus, les clubs se remplissent dans l'ordre.
 function classement(membres) {
   const tries = [...membres]
-    .sort((a, b) => b.total_dollars - a.total_dollars || b.record_vues - a.record_vues || b.record_abonnes - a.record_abonnes)
+    .sort((a, b) => b.total_dollars - a.total_dollars || (b.record_mois || 0) - (a.record_mois || 0) || b.record_vues - a.record_vues || b.record_abonnes - a.record_abonnes)
     .slice(0, MAX_CLASSEMENT);
   const sections = [];
   let rang = 0;
@@ -77,7 +90,7 @@ function carteClassement(membres, maintenant = Date.now(), lienComplet = null) {
     const corps = s.lignes.length ? [ENTETE, ...s.lignes.map(ligne)].join('\n') : '—';
     return `**${s.emoji} ${s.nom}**\n\`\`\`ansi\n${corps}\n\`\`\``;
   });
-  const legende = `🔵 Accompagnement · 🔴 Community · ⚪ Gratuit\nTotal $ : l'argent gagné au total · Vues et Abos : record en une seule vidéo`;
+  const legende = `🔵 Accompagnement · 🔴 Community · ⚪ Gratuit\nTotal $ : la somme des revenus du mois validés (postés du 28 au 5) · Vues et Abos : record en une seule vidéo`;
   return {
     title: '🏆 OVERMAXX 30 🏆',
     color: 0xf0b232,
@@ -85,8 +98,22 @@ function carteClassement(membres, maintenant = Date.now(), lienComplet = null) {
   };
 }
 
+// Le « Monthly record board » (en haut du salon #stats) : le meilleur mois de chacun, les 10 premiers.
+function carteRecords(membres, maintenant = Date.now()) {
+  const tries = [...membres].filter((m) => (m.record_mois || 0) > 0)
+    .sort((a, b) => b.record_mois - a.record_mois || b.total_dollars - a.total_dollars).slice(0, 10);
+  const medailles = ['🥇', '🥈', '🥉'];
+  const lignes = tries.map((m, i) => `${medailles[i] || `**${i + 1}.**`} **${nomCourt(m.pseudo)}** · ${dollars(m.record_mois)}${m.record_mois_de ? ` · ${nomMois(m.record_mois_de)}` : ''}`);
+  return {
+    title: '📈 MONTHLY RECORD BOARD 📈',
+    color: 0xc8f23a,
+    description: `${lignes.length ? lignes.join('\n') : 'Aucun revenu du mois validé pour le moment. Poste ton **revenu total du mois** entre le 28 et le 5 !'}\n\nLe meilleur mois de chaque membre (revenu total du mois validé).\nMis à jour <t:${Math.floor(maintenant / 1000)}:R>`,
+  };
+}
+
 // Ce qu'on met en avant dans un gros win. L'ordre : l'argent, puis les vues, puis les abonnés.
 function casDuWin(r) {
+  if (r.type === 'mensuel') return 'mois';
   if ((Number(r.dollars) || 0) > 0) return 'argent';
   if ((Number(r.vues) || 0) > 0) return 'vues';
   return 'abonnes';
@@ -96,6 +123,7 @@ function casDuWin(r) {
 // Les abonnés s'ajoutent dès 500 ; les vues accompagnent toujours l'argent.
 function chiffresDuWin(r) {
   const cas = casDuWin(r);
+  if (cas === 'mois') return `**${enMots('dollars', Number(r.dollars) || 0)}**`;
   const vues = Number(r.vues) || 0;
   const abos = Number(r.abonnes) || 0;
   const gras = (champ, n) => `**${enMots(champ, n)}**`;
@@ -107,6 +135,13 @@ function chiffresDuWin(r) {
 
 // 5 accroches par cas, tirées au hasard. {membre} et {chiffres} sont remplis par Floh.
 const ACCROCHES = {
+  mois: [
+    '💰 {membre} a généré {chiffres} sur le mois de {mois} !',
+    '🤑 {chiffres} en un seul mois : bravo {membre} ({mois}) !',
+    '💸 Bilan de {mois} : {membre} encaisse {chiffres}.',
+    '🔥 Gros mois pour {membre} : {chiffres} générés en {mois}.',
+    '🏆 Énorme : {membre} termine {mois} avec {chiffres} !',
+  ],
   argent: [
     '💰 {membre} vient de faire {chiffres} !',
     '🤑 {chiffres} en une seule vidéo : bravo {membre} !',
@@ -158,7 +193,7 @@ const PHRASES = {
 const tirer = (liste, hasard) => liste[Math.min(liste.length - 1, Math.floor(hasard() * liste.length))];
 
 function messageWin(niveau, membreMention, r, hasard = Math.random) {
-  const accroche = tirer(ACCROCHES[casDuWin(r)], hasard).replaceAll('{membre}', membreMention).replaceAll('{chiffres}', chiffresDuWin(r));
+  const accroche = tirer(ACCROCHES[casDuWin(r)], hasard).replaceAll('{membre}', membreMention).replaceAll('{chiffres}', chiffresDuWin(r)).replaceAll('{mois}', nomMois(r.mois));
   return `${accroche}\n${tirer(PHRASES[niveau] || PHRASES.gratuit, hasard)}`;
 }
 
@@ -186,4 +221,4 @@ function messageTrophee(mention, t) {
   return `🏆 ${mention} vient de débloquer le trophée **${t.titre}** : ${t.action} !`;
 }
 
-module.exports = { PALIERS, CLUBS, NIVEAUX, MAX_CLASSEMENT, ACCROCHES, PHRASES, AIDE_RESULTAT, clubDe, rangClub, grosWin, casDuWin, chiffresDuWin, nomCourt, classement, carteClassement, messageWin, messageTrophee };
+module.exports = { PALIERS, CLUBS, NIVEAUX, MAX_CLASSEMENT, ACCROCHES, PHRASES, AIDE_RESULTAT, clubDe, rangClub, grosWin, casDuWin, chiffresDuWin, nomCourt, classement, carteClassement, carteRecords, messageWin, messageTrophee, moisDuRevenu, nomMois };

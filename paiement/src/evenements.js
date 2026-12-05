@@ -226,7 +226,7 @@ function creerEvenements({ db, maintenant = () => new Date() }) {
     // Conditions : pour chaque famille, avoir le trophée demandé ou un plus élevé de la même famille.
     conditionsRemplies(e, obtenus = []) {
       const cles = new Set(obtenus.map((t) => t.cle));
-      return Object.entries(e.conditions || {}).map(([fam, cle]) => {
+      return Object.entries(e.conditions || {}).filter(([, cle]) => TROPHEES.some((t) => t.cle === cle)).map(([fam, cle]) => {
         const famille = TROPHEES.filter((t) => t.famille === fam);
         const i = famille.findIndex((t) => t.cle === cle);
         return { famille: fam, trophee: TROPHEES.find((t) => t.cle === cle), ok: famille.slice(Math.max(0, i)).some((t) => cles.has(t.cle)) };
