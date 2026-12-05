@@ -51,12 +51,13 @@ Il y a **2 gros coachings de 2 heures** au total, puis seulement des coachings d
    - réserver son **2e gros coaching**, entre 4 et 8 jours plus tard, sur les mêmes créneaux.
 6. **Fin du 2e gros coaching** : même notification. Ensuite, plus de gros coaching : seulement la maintenance.
 
-Les élèves déjà à l'**étape 3 ou 4** sont considérés comme ayant fini la formation **[?]**.
+**Les élèves déjà dans l'accompagnement**, quel que soit leur niveau, passent tous directement en **maintenance** (comme à l'étape 4) : pas de tests, pas de BANANA13, pas de gros coaching.
 
 ### Les coachings de maintenance
 
-- Séances de **10 minutes**, entre **21 h et 23 h** : 12 créneaux par jour (2 heures ÷ 10 minutes).
-- **4 par semaine au maximum** (2 au minimum conseillé) **[?]**.
+- **Réservée à l'accompagnement.**
+- Séances de **10 minutes**, tous les jours, entre **21 h et 23 h** : 12 créneaux par jour (2 heures ÷ 10 minutes).
+- **4 par semaine au maximum**, 2 au minimum conseillé (simple conseil, pas de blocage).
 - Réservation au plus tard **4 heures avant**, comme aujourd'hui.
 
 ### Les deux plannings
@@ -69,7 +70,7 @@ Tu donnes tes disponibilités chaque semaine depuis ton tableau de bord.
 
 ### Community (Space)
 
-Pas de tests ni de réalisations. Il entre seulement **BANANA13** pour confirmer qu'il a fini la formation **[?]**.
+Pas de tests, pas de BANANA13, pas de coaching. Son parcours montre la formation ; il apparaît dans le classement dès qu'il a un résultat validé sur Discord.
 
 ## 5. Coach (accompagnement)
 
@@ -120,6 +121,4 @@ Paiements, rappels de coaching, salle des trophées, tableau de bord admin (avec
 
 ## 9. Questions
 
-1. **Les élèves déjà à l'étape 3 ou 4** : ils ont droit au 2e gros coaching, ou ils passent directement à la maintenance ? **[?]**
-2. **BANANA13 pour la Community** : le classement ne dépend plus du mot-clé. Il sert encore à quelque chose pour eux (par exemple un badge « formation terminée »), ou on le retire ? **[?]**
-3. **La maintenance** : elle est réservée à l'accompagnement, ou ouverte aussi à la Community ? Et le minimum de 2 par semaine est un conseil, ou une obligation (avec un rappel s'il en a moins) ? **[?]**
+Toutes répondues. Prochaine étape : ta DA (image), puis je code.
