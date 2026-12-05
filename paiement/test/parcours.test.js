@@ -12,7 +12,7 @@ const urls = (composants) => (composants || []).flatMap((r) => r.components.map(
 
 async function payerElite(m, discordId) {
   const { lien } = m.commandes.creerInvitation('test');
-  await m.poster(new URL(lien).pathname, { nom: 'Awa Sossou', email: 'awa@example.com' }, { cookie: cookieSession(discordId, 'awa_27') });
+  await m.commandes.demarrer({ programme: 'elite', type: 'inscription', email: 'awa@example.com', nom: 'Awa Sossou', invitationToken: lien.split('/').pop(), discordId, discordPseudo: 'awa_27' });
   m.saspay.payer(m.saspay.derniere().id);
   await m.etat(m.saspay.derniere().metadata.ref);
 }

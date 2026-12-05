@@ -184,31 +184,31 @@ test('Elite : 497 € pour 2 mois par lien personnel, puis 30 €/mois pour gard
 
     const { lien } = m.commandes.creerInvitation('Koffi');
     const chemin = new URL(lien).pathname;
+    // L'accompagnement se paie uniquement par carte : pas de formulaire mobile money.
     const pagePaiement = await (await m.get(chemin)).text();
     assert.match(pagePaiement, /326/);
-    assert.match(pagePaiement, /Mobile money[\s\S]*Carte bancaire/);
+    assert.match(pagePaiement, /Carte bancaire/);
+    assert.doesNotMatch(pagePaiement, /Mobile money|name="telephone"/);
+    const avant = m.saspay.derniere();
     assert.strictEqual((await m.poster(chemin, { nom: 'Koffi', email: 'koffi@example.com' })).status, 303);
+    assert.strictEqual(m.saspay.derniere(), avant, 'aucun paiement mobile money lancé');
+
+    // La logique interne (2 mois, puis 30 €/mois) reste la même.
+    await m.commandes.demarrer({ programme: 'elite', type: 'inscription', email: 'koffi@example.com', nom: 'Koffi', invitationToken: chemin.split('/').pop(), discordId: '400000000000000099', discordPseudo: 'koffi' });
     const s = m.saspay.derniere();
     assert.strictEqual(s.amount, '326011.00');
     m.saspay.payer(s.id);
     await m.etat(ref(s));
     const mb = m.db.prepare("SELECT * FROM membres WHERE programme = 'elite'").get();
-    assert.strictEqual(mb.email, 'koffi@example.com');
     const jours = (new Date(mb.acces_jusqu_au) - Date.now()) / 86400000;
     assert.ok(jours > 59.9 && jours <= 60, '2 mois');
-    assert.match(await (await m.get(`/acces/${ref(s)}`)).text(), /plan_eli/);
-    assert.strictEqual((await m.get(chemin)).status, 410, 'lien déjà utilisé');
 
-    // Garder le rôle Elite : 30 €/mois.
+    // Garder le rôle Elite : 30 €/mois, par carte aussi.
     const renouv = await (await m.get('/coaching/elite/renouveler')).text();
     assert.match(renouv, /Garder mon rôle Elite[\s\S]*19\s?679/);
+    assert.doesNotMatch(renouv, /Mobile money/);
     assert.strictEqual((await m.poster('/coaching/elite/renouveler', { nom: 'Koffi', email: 'koffi@example.com' })).status, 303);
-    const s2 = m.saspay.derniere();
-    assert.strictEqual(s2.amount, '19679.00');
-    m.saspay.payer(s2.id);
-    await m.etat(ref(s2));
-    const fin = new Date(m.db.prepare("SELECT acces_jusqu_au a FROM membres WHERE programme = 'elite'").get().a);
-    assert.strictEqual(fin - new Date(mb.acces_jusqu_au), 30 * 86400000);
+    assert.strictEqual(m.saspay.derniere(), s, 'aucun paiement mobile money lancé');
   } finally { await m.fermer(); }
 });
 

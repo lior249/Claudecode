@@ -18,7 +18,7 @@ let compteur = 0;
 async function inscrire(m, email, { programme = 'community', discordId } = {}) {
   const cookie = cookieSession(`P${++compteur}`, 'payeur');
   if (programme === 'community') await m.poster('/community/paiement', { nom: `Nom ${email}`, email }, { cookie });
-  else await m.poster(new URL(m.commandes.creerInvitation().lien).pathname, { nom: `Nom ${email}`, email }, { cookie });
+  else await m.commandes.demarrer({ programme: 'elite', type: 'inscription', email, nom: `Nom ${email}`, invitationToken: m.commandes.creerInvitation().token, discordId: `P${compteur}`, discordPseudo: 'payeur' });
   m.saspay.payer(m.saspay.derniere().id);
   await m.etat(ref(m.saspay.derniere()));
   const mb = m.db.prepare('SELECT * FROM membres WHERE email = ? AND programme = ?').get(email, programme);

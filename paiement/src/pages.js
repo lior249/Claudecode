@@ -248,10 +248,12 @@ const STYLE_PAY = `
 `;
 
 // Les deux façons de payer, sur chaque page de paiement : mobile money (SasPay) et carte bancaire (Whop).
-function blocMoyens({ mobile, carte, prix }) {
+// carteSeule : l'accompagnement Elite ne se paie que par carte (pas de mobile money).
+function blocMoyens({ mobile, carte, prix, carteSeule = false }) {
   const carteHtml = carte
-    ? `<a class="moyen" href="${echapper(carte)}" target="_blank" rel="noopener">${ICONE.carte}<span><b>Carte bancaire</b><small>Visa, Mastercard · via Whop, ton rôle arrive tout seul</small></span><span class="fleche">›</span></a>`
-    : `<span class="moyen" aria-disabled="true">${ICONE.carte}<span><b>Carte bancaire</b><small>Pas encore disponible ici : paie par mobile money</small></span></span>`;
+    ? `<a class="moyen${carteSeule ? ' principal' : ''}" href="${echapper(carte)}" target="_blank" rel="noopener">${ICONE.carte}<span><b>Carte bancaire${carteSeule && prix ? ` · ${echapper(prix)}` : ''}</b><small>Visa, Mastercard · via Whop, ton rôle arrive tout seul</small></span><span class="fleche">›</span></a>`
+    : `<span class="moyen" aria-disabled="true">${ICONE.carte}<span><b>Carte bancaire</b><small>${carteSeule ? 'Pas encore disponible : écris à ton coach' : 'Pas encore disponible ici : paie par mobile money'}</small></span></span>`;
+  if (carteSeule) return `<div class="moyens">${carteHtml}</div>`;
   const mobileHtml = mobile
     ? `<a class="moyen principal" href="${echapper(mobile)}">${ICONE.mobile}<span><b>Mobile money${prix ? ` · ${echapper(prix)}` : ''}</b><small>Wave, Orange Money, MTN, Moov · via SasPay</small></span><span class="fleche">›</span></a>` : '';
   return `<div class="moyens">${mobileHtml}${carteHtml}</div>`;
@@ -906,15 +908,12 @@ function pageFormulaire(config, { offre = config.offres.community, type, erreur,
   const resume = offre.id === 'elite'
     ? (renouv ? 'Ton rôle Elite et l\'accès à la plateforme pour 30 jours de plus (sans suivi).' : '2 mois d\'accompagnement complet. Ensuite, 30 €/mois si tu veux garder ton rôle Elite (sans suivi).')
     : '30 jours d\'accès à la formation et aux salons Space.';
-  return gabarit(titre, `<style>${STYLE_PAY}</style><div class="pay">
-  <p class="etiquette">${echapper(offre.nom)}${renouv ? ' · Mensuel' : ''}</p>
-  <h1>${titre}</h1>
-  <div class="carte vive">
-    <p class="doux" style="margin:0 0 4px">${mensuel ? 'Ce mois' : 'Paiement unique'}</p>
-    <div class="prix">${prix.html}</div>
-    ${reduction && mensuel ? `<p style="margin:8px 0 0"><span class="pastille">Réduction de club −${reduction} %</span><span class="prix-barre">${echapper(plein.texte)}</span></p>` : ''}
-    <p class="doux" style="margin:8px 0 0">${resume}</p>
-  </div>
+  // L'accompagnement Elite (entrée et mois suivants) se paie uniquement par carte.
+  const carteSeule = offre.id === 'elite';
+  const moyens = carteSeule ? `
+  <p class="etiquette" style="margin:18px 0 0">Paiement par carte</p>
+  ${blocMoyens({ carte: lienCarte, prix: `${Math.round(Number(montant || (mensuel ? offre.prixRenouvellement : offre.prixEntree)) / 655.957)} €`, carteSeule: true })}
+  <p class="doux petit centre" style="margin:10px 0 0">Paiement sécurisé sur Whop. Connecte ton Discord sur Whop : ton rôle Elite arrive tout seul.</p>` : `
   ${!renouv ? `<div class="carte">
     <h2>Avant de payer</h2>
     <ul class="liste">
@@ -936,7 +935,17 @@ function pageFormulaire(config, { offre = config.offres.community, type, erreur,
     <p class="doux petit centre" style="margin:10px 0 0">Wave, Orange Money, MTN, Moov · page sécurisée SasPay.</p>
   </form>
   <p class="etiquette" style="margin:18px 0 0">Ou par carte</p>
-  ${blocMoyens({ carte: lienCarte })}
+  ${blocMoyens({ carte: lienCarte })}`;
+  return gabarit(titre, `<style>${STYLE_PAY}</style><div class="pay">
+  <p class="etiquette">${echapper(offre.nom)}${renouv ? ' · Mensuel' : ''}</p>
+  <h1>${titre}</h1>
+  <div class="carte vive">
+    <p class="doux" style="margin:0 0 4px">${mensuel ? 'Ce mois' : 'Paiement unique'}</p>
+    <div class="prix">${prix.html}</div>
+    ${reduction && mensuel ? `<p style="margin:8px 0 0"><span class="pastille">Réduction de club −${reduction} %</span><span class="prix-barre">${echapper(plein.texte)}</span></p>` : ''}
+    <p class="doux" style="margin:8px 0 0">${resume}</p>
+  </div>
+  ${moyens}
   ${mensuel ? '<p class="doux petit centre" style="margin-top:14px">GOAT, 5K ou 10K Club ? <a href="/reduction">Applique ta réduction</a></p>' : ''}
   ${retour ? `<a class="bouton secondaire" href="${echapper(retour)}">Retour</a>` : ''}
   </div>`);

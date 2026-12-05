@@ -430,9 +430,9 @@ function pageCandidature(config, { session, candidature, lienPaiement, paye, mes
       <div class="carte">
         <p>Ta candidature est validée.</p>
         ${paye ? '<p class="ok" style="margin:0">Ton intégration est confirmée. Floh t\'a envoyé la suite sur Discord.</p>'
-          : `<p class="doux" style="margin-bottom:0">Confirme ton intégration en réglant l'accompagnement : <b>${formatPrix(o.prixEntree, config.devise).texte}</b> pour 2 mois. Choisis ton moyen de paiement, le prix est le même.</p>`}
+          : `<p class="doux" style="margin-bottom:0">Confirme ton intégration en réglant l'accompagnement par carte : <b>${Math.round(Number(o.prixEntree) / 655.957)} €</b> pour 2 mois. Connecte ton Discord sur Whop : ton rôle Elite arrive tout seul.</p>`}
       </div>
-      ${paye ? '' : `<style>${STYLE_PAY}</style><div class="pay">${blocMoyens({ mobile: lienPaiement, carte: o.lienCarte, prix: formatPrix(o.prixEntree, config.devise).texte })}</div>`}`;
+      ${paye ? '' : `<style>${STYLE_PAY}</style><div class="pay">${blocMoyens({ carte: o.lienCarte, prix: `${Math.round(Number(o.prixEntree) / 655.957)} €`, carteSeule: true })}</div>`}`;
       break;
     default:
       corps = titre('Candidature');

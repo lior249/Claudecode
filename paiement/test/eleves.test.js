@@ -18,7 +18,7 @@ test('tableau des élèves : colonnes 1 à 4 et GOAT, passer de 1 à 4 avec conf
     const coach = cookieSession(ADMIN, 'coach');
     // Un membre Elite payé (mobile money) apparaît tout seul, à l'étape 1.
     const { lien } = m.commandes.creerInvitation('test');
-    await m.poster(new URL(lien).pathname, { nom: 'Awa Sossou', email: 'awa@example.com' }, { cookie: cookieSession(E1, 'awa_27') });
+    await m.commandes.demarrer({ programme: 'elite', type: 'inscription', email: 'awa@example.com', nom: 'Awa Sossou', invitationToken: lien.split('/').pop(), discordId: E1, discordPseudo: 'awa_27' });
     m.saspay.payer(m.saspay.derniere().id);
     await m.etat(m.saspay.derniere().metadata.ref);
     assert.ok(!m.parcours.get(E1), 'pas encore de parcours');

@@ -869,21 +869,11 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     if (!session || !invitationValide(req, res, session)) return;
     res.send(P.pageFormulaire(config, { offre: elite, type: 'inscription', action: `${elite.base}/paiement/${req.params.token}`, lienCarte: elite.lienCarte }));
   });
-  app.post('/coaching/elite/paiement/:token', formulaire, (req, res) => {
-    const session = connecte(req, res, `${elite.base}/paiement/${req.params.token}`, elite.nom);
-    if (!session || !invitationValide(req, res, session)) return undefined;
-    return lancerPaiement(req, res, {
-      offre: elite, type: 'inscription', invitationToken: req.params.token, session,
-      page: (o) => P.pageFormulaire(config, { offre: elite, type: 'inscription', action: `${elite.base}/paiement/${req.params.token}`, lienCarte: elite.lienCarte, ...o }),
-    });
-  });
+  // L'accompagnement se paie uniquement par carte (Whop) : plus de paiement mobile money.
+  app.post('/coaching/elite/paiement/:token', (req, res) => res.redirect(303, `${elite.base}/paiement/${encodeURIComponent(req.params.token)}`));
   // Elite : 497 € pour 2 mois, puis 30 €/mois pour garder le rôle Elite (sans suivi).
   app.get('/coaching/elite/renouveler', formulaireRenouvellement(elite));
-  app.post('/coaching/elite/renouveler', formulaire, (req, res) => {
-    const session = connecte(req, res, `${elite.base}/renouveler`, `Renouveler ${elite.nom}`);
-    if (!session) return undefined;
-    return lancerPaiement(req, res, { offre: elite, type: 'renouvellement', session, page: (o) => pageMensuelle(elite, session, o) });
-  });
+  app.post('/coaching/elite/renouveler', (req, res) => res.redirect(303, `${elite.base}/renouveler`));
 
   // ---- Réductions de club ----
   // GOAT −50 %, 5K Club −75 %, 10K Club −100 % sur chaque mois. Le membre reçoit un code personnel (Floh le mentionne

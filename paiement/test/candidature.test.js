@@ -124,7 +124,8 @@ test('candidature à l\'accompagnement : formulaire public à branches → vidé
     const token = m.candidatures.parId(1).invitation_token;
     assert.strictEqual((await m.get('/coaching/elite', { cookie: connecte })).headers.get('location'), `/coaching/elite/paiement/${token}`);
     const valide = await (await m.get('/coaching/elite/candidature', { cookie: connecte })).text();
-    assert.match(valide, /Mobile money/);
+    assert.match(valide, /Carte bancaire/);
+    assert.doesNotMatch(valide, /Mobile money/, "accompagnement : carte uniquement");
     assert.match(await (await m.get(`/coaching/elite/paiement/${token}`, { cookie: connecte })).text(), /326/);
     assert.strictEqual((await m.get(`/coaching/elite/paiement/${token}`, { cookie: cookieSession('AUTRE', 'autre') })).status, 403, 'lien réservé au compte du candidat');
   } finally { await m.fermer(); }
@@ -441,7 +442,7 @@ test('envoi de vidéo : le dossier des vidéos est recréé s\'il a été suppri
   } finally { await m.fermer(); }
 });
 
-test('candidature validée : paiement par mobile money OU par carte (offre Whop cachée) ; carte détectée par le rôle Elite', async () => {
+test('candidature validée : paiement par carte uniquement (offre Whop cachée) ; carte détectée par le rôle Elite', async () => {
   const CARTE = 'https://whop.com/checkout/plan_carte_cachee';
   const m = await monter({ avecCandidatures: true, config: configTest({ LIEN_CARTE_ELITE: CARTE }) });
   try {
@@ -457,7 +458,7 @@ test('candidature validée : paiement par mobile money OU par carte (offre Whop 
 
     const cookie = cookieSession(CID, 'awa');
     const suivi = await (await m.get('/coaching/elite/candidature', { cookie })).text();
-    assert.match(suivi, /Mobile money/);
+    assert.doesNotMatch(suivi, /Mobile money/, "accompagnement : carte uniquement");
     assert.ok(suivi.includes(`href="${CARTE}"`));
     assert.match(await (await m.get(new URL(lienMobile).pathname, { cookie })).text(), /Carte bancaire/);
 
