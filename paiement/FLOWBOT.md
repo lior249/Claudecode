@@ -18,9 +18,9 @@ Le bot s'appelle **Floh** (Flohbot). Il remplace tous les anciens bots (Bob, Plu
 
 ## 2. La validation
 
-1. Chaque résultat rempli arrive **tout de suite** dans ton **salon de notifications** (privé), avec une mention pour la notification sur ton téléphone.
-2. Boutons : **Approuver**, **Demander une modification** (ton message est envoyé au membre), **Refuser**, **Corriger** (les chiffres), **Voir le post**. Tu peux annuler ta décision jusqu'à la mise à jour.
-3. À **17 h 50 (GMT)**, s'il reste des résultats sans avis, Floh te le rappelle.
+1. Tu valides **directement sous chaque post de #wins-free** : sous la réponse de Floh, tes boutons **Valider**, **Demander une modification** (ton message est envoyé au membre), **Corriger les chiffres** et **Refuser**. Les autres membres qui appuient dessus sont refusés. Tu peux annuler ta décision jusqu'à la mise à jour.
+2. Sur le post : ❗ en attente, ✅ une fois validé.
+3. À **17 h 30 (GMT)**, s'il reste des résultats pas encore validés, Floh t'envoie un rappel dans ton **salon de notifications** (privé), avec un lien vers chaque post.
 4. À **18 h (GMT)**, la mise à jour du jour, s'il y a des résultats approuvés : totaux, rôles de club, gros wins, classement, puis l'annonce avec @everyone dans **#wins-free** (« Le classement vient d'être mis à jour, viens voir qui est en tête 👉 #ranking-stats »). #ranking-stats ne contient que le classement, toujours affiché, sans mention.
 5. Ce que tu approuves après 18 h passe le lendemain. `/valider` permet de mettre à jour tout de suite.
 
@@ -109,7 +109,7 @@ Les 5 formulations de chaque cas sont dans `floh/src/logique.js`.
 | `win_community` | #wins-ovm (le même salon que les gratuits) |
 | `win_accompagnement` | #wins-elite |
 | `upgrade` | le salon upgrade |
-| `notifications` | ton salon privé de notifications |
+| `notifications` | ton salon privé (le rappel de 17 h 30) |
 | `test` | ton salon de test |
 | `role_accompagnement` | Elite |
 | `role_community` | Space |

@@ -6,7 +6,7 @@ const {
   TextInputBuilder, TextInputStyle, ChannelType, LabelBuilder, FileUploadBuilder, AttachmentBuilder, PermissionFlagsBits, SlashCommandBuilder, MessageFlags,
 } = require('discord.js');
 const { groupes, dollars } = require('./nombres');
-const { NIVEAUX, CLUBS, PALIERS, AIDE_RESULTAT, grosWin, casDuWin, carteClassement, classement, messageWin } = require('./logique');
+const { NIVEAUX, CLUBS, PALIERS, AIDE_RESULTAT, grosWin, carteClassement, classement, messageWin } = require('./logique');
 
 const EPHEMERE = MessageFlags.Ephemeral;
 const REACTIONS = ['😱', '🔥', '🚀', '👍'];
@@ -23,7 +23,7 @@ const SALONS = [
   ['win_community', 'salon_win_community', 'Le salon win de la Community'],
   ['win_accompagnement', 'salon_win_accompagnement', "Le salon win de l'accompagnement"],
   ['upgrade', 'salon_upgrade', 'Le salon upgrade (bouton sous les gros wins)'],
-  ['notifications', 'salon_notifications', 'Ton salon privé : nouveaux résultats à approuver'],
+  ['notifications', 'salon_notifications', 'Ton salon privé : le rappel de 17 h 30'],
   ['test', 'salon_test', 'Le salon de test : aperçu sans mention, jamais compté'],
 ];
 const ROLES = [
@@ -59,7 +59,6 @@ function galerie(carte, images, url) {
   return [{ ...carte, url, image: premiere ? { url: premiere } : undefined }, ...autres.map((u) => ({ url, image: { url: u } }))];
 }
 const chiffres = (r) => `👁️ **Vues** ${groupes(r.vues)}\n👥 **Abonnés** ${groupes(r.abonnes)}\n💵 **Dollars** ${dollars(r.dollars)}`;
-const NOM_CAS = { argent: "l'argent", vues: 'les vues', abonnes: 'les abonnés' };
 
 // La réponse de Floh sous un résultat.
 function reponseResultat(r) {
@@ -75,36 +74,25 @@ function reponseResultat(r) {
       components: [rangee(bouton(`floh:apercu:${r.id}`, 'Confirmer et voir l\'aperçu', ButtonStyle.Success), bouton(`floh:completer:${r.id}`, 'Modifier'))],
     };
   }
+  // Les boutons du coach, directement sous le post (les autres membres qui appuient sont refusés).
+  const coach = (...b) => rangee(...b);
   if (r.statut === 'complet') {
     return {
-      embeds: [{ color: 0xf0b232, description: `${chiffres(r)}\n\n⏳ En attente de vérification par le coach.` }],
-      components: [rangee(bouton(`floh:completer:${r.id}`, 'Modifier'))],
+      embeds: [{ color: 0xf0b232, description: `${chiffres(r)}\n\n⏳ En attente de validation par le coach.` }],
+      components: [
+        rangee(bouton(`floh:completer:${r.id}`, 'Modifier mon résultat')),
+        coach(
+          bouton(`floh:ok:${r.id}`, 'Valider', ButtonStyle.Success),
+          bouton(`floh:modif:${r.id}`, 'Demander une modification', ButtonStyle.Primary),
+          bouton(`floh:corr:${r.id}`, 'Corriger les chiffres'),
+          bouton(`floh:non:${r.id}`, 'Refuser', ButtonStyle.Danger),
+        ),
+      ],
     };
   }
-  if (r.statut === 'approuve') return { embeds: [{ color: 0x2f9e5b, description: `${chiffres(r)}\n\n✅ Vérifié${r.applique ? ' : compté dans le classement.' : ' : ajouté au classement à la prochaine mise à jour.'}` }], components: [] };
-  return { embeds: [{ color: 0x5c5f66, description: '❌ Ce résultat n\'a pas été retenu pour le classement.' }], components: [] };
-}
-
-// La carte d'un résultat dans ton salon de notifications.
-function carteNotif(r, { guildId, images = [], heureMaj }) {
-  const win = grosWin(r);
-  const etat = {
-    complet: ['⏳ À vérifier', 0xf0b232],
-    approuve: [r.applique ? '✅ Approuvé · dans le classement' : `✅ Approuvé · ajouté à ${heureMaj}`, 0x2f9e5b],
-    refuse: ['❌ Refusé', 0x5c5f66],
-    supprime: ['🗑️ Post supprimé par le membre', 0x5c5f66],
-  }[r.statut] || ['⏳ En cours', 0xf0b232];
-  const boutons = r.statut === 'complet'
-    ? [bouton(`floh:ok:${r.id}`, 'Approuver', ButtonStyle.Success), bouton(`floh:modif:${r.id}`, 'Demander une modification', ButtonStyle.Primary), bouton(`floh:non:${r.id}`, 'Refuser', ButtonStyle.Danger), bouton(`floh:corr:${r.id}`, 'Corriger')]
-    : (['approuve', 'refuse'].includes(r.statut) && !r.applique ? [bouton(`floh:annuler:${r.id}`, 'Annuler ma décision')] : []);
-  return {
-    embeds: galerie({
-      color: etat[1],
-      title: `${etat[0]} · ${r.pseudo}`,
-      description: `${r.description.slice(0, 1500)}\n\n${chiffres(r)}${win ? `\n\n🏆 **Gros win** (mis en avant : ${NOM_CAS[casDuWin(r)]})` : ''}`,
-    }, images, lienPost(guildId, r)),
-    components: r.statut === 'supprime' ? [] : [rangee(...boutons, lien(lienPost(guildId, r), 'Voir le post'))],
-  };
+  const annuler = !r.applique ? [coach(bouton(`floh:annuler:${r.id}`, 'Annuler la décision'))] : [];
+  if (r.statut === 'approuve') return { embeds: [{ color: 0x2f9e5b, description: `${chiffres(r)}\n\n✅ Validé${r.applique ? ' : compté dans le classement.' : ' : ajouté au classement à la prochaine mise à jour.'}` }], components: annuler };
+  return { embeds: [{ color: 0x5c5f66, description: '❌ Ce résultat n\'a pas été retenu pour le classement.' }], components: annuler };
 }
 
 function demarrerBot({ floh: f, config, journal = console }) {
@@ -183,19 +171,6 @@ function demarrerBot({ floh: f, config, journal = console }) {
     const m = await message(r.salon_id, r.reponse_id);
     if (m) await m.edit(reponseResultat(r)).catch(() => {});
   }
-  async function majNotif(r) {
-    const m = r.notif_id ? await message(R('salon_notifications'), r.notif_id) : null;
-    if (m) await m.edit({ content: m.content, ...carteNotif(r, { guildId: config.guildId, images: await imagesDe(r), heureMaj }) }).catch(() => {});
-    return m;
-  }
-
-  // Un résultat complété (ou modifié) : nouvelle carte dans ton salon, ou mise à jour de l'ancienne.
-  async function signalerResultat(r) {
-    if (await majNotif(r)) return;
-    const m = await notifier({ ...mentionAdmin(), ...carteNotif(r, { guildId: config.guildId, images: await imagesDe(r), heureMaj }) });
-    if (m?.channelId === R('salon_notifications')) f.noterNotif(r.id, m.id);
-  }
-
   // ---------- Un gros win (vrai ou aperçu de test) ----------
   async function publierWin(s, r, niveau, { test = false } = {}) {
     const n = NIVEAUX[niveau] || NIVEAUX.gratuit;
@@ -260,7 +235,6 @@ function demarrerBot({ floh: f, config, journal = console }) {
 
     for (const r of res.decides) {
       await majReponse(r);
-      await majNotif(r);
     }
 
     for (const c of res.clubs) {
@@ -309,11 +283,14 @@ function demarrerBot({ floh: f, config, journal = console }) {
   // ---------- La minute : rappel, mise à jour du jour, relances ----------
   async function tic() {
     try {
-      // Les résultats sans carte dans ton salon (salon réglé après coup, Floh arrêté…) : on les y envoie.
-      if (R('salon_notifications')) for (const r of f.aDecider().filter((x) => !x.notif_id)) await signalerResultat(r);
+      // Le rappel de 17 h 30 : les résultats pas encore validés, avec un lien vers chacun.
       if (f.doitRappeler()) {
-        const n = f.aDecider().length;
-        await notifier({ ...mentionAdmin(), content: `${mentionAdmin().content || ''} ⏰ **${n}** résultat(s) attendent ton avis. Mise à jour du classement à ${heureMaj}.`.trim() });
+        const liste = f.aDecider();
+        const lignes = liste.slice(0, 25).map((r) => `• **${r.pseudo}** 👉 ${lienPost(config.guildId, r)}`);
+        await notifier({
+          content: [`${mentionAdmin().content || ''} ⏰ **${liste.length}** résultat(s) à valider avant la mise à jour de ${heureMaj} :`.trim(), ...lignes, liste.length > 25 ? `… et ${liste.length - 25} autre(s).` : null].filter(Boolean).join('\n'),
+          allowedMentions: mentionAdmin().allowedMentions || { parse: [] },
+        });
       }
       if (f.doitActualiser()) await notifier(resume(await actualiser()));
       for (const r of f.aRelancer()) {
@@ -356,7 +333,6 @@ function demarrerBot({ floh: f, config, journal = console }) {
       const r = f.supprimerMessage(msg.id);
       if (!r) return;
       if (r.reponse_id) await (await message(r.salon_id, r.reponse_id))?.delete().catch(() => {});
-      await majNotif(r);
     } catch (e) { journal.error('Floh : message supprimé', e.message); }
   });
 
@@ -378,11 +354,10 @@ function demarrerBot({ floh: f, config, journal = console }) {
     if (i.commandName === 'valider') {
       const liste = f.aDecider();
       const a = f.enAttente();
-      const notif = R('salon_notifications');
-      const lignes = liste.slice(0, 20).map((r) => `• **${r.pseudo}** : ${groupes(r.vues)} vues, ${dollars(r.dollars)} → ${r.notif_id && notif ? `https://discord.com/channels/${config.guildId}/${notif}/${r.notif_id}` : lienPost(config.guildId, r)}`);
+      const lignes = liste.slice(0, 20).map((r) => `• **${r.pseudo}** : ${groupes(r.vues)} vues, ${dollars(r.dollars)} 👉 ${lienPost(config.guildId, r)}`);
       return i.reply({
         content: [
-          `**${liste.length}** résultat(s) à vérifier${liste.length ? ' (tu les approuves dans ton salon de notifications) :' : '.'}`,
+          `**${liste.length}** résultat(s) à vérifier${liste.length ? ' (valide-les sous chaque post) :' : '.'}`,
           ...lignes,
           `\n**${a.approuves}** approuvé(s) et **${a.refuses}** refusé(s) attendent la mise à jour de ${heureMaj}.`,
         ].join('\n'),
@@ -462,9 +437,8 @@ function demarrerBot({ floh: f, config, journal = console }) {
     if (['ok', 'non', 'annuler'].includes(action)) {
       const res = f.decider(id, { ok: 'approuve', non: 'refuse', annuler: 'complet' }[action]);
       if (res.erreur) return i.reply({ content: res.erreur, flags: EPHEMERE });
-      await i.update(carteNotif(res.resultat, { guildId: config.guildId, images: await imagesDe(res.resultat), heureMaj }));
-      await marquer(res.resultat);
-      return majReponse(res.resultat);
+      await i.update(reponseResultat(res.resultat));
+      return marquer(res.resultat);
     }
     if (action === 'modif') {
       const texte = new TextInputBuilder().setCustomId('remarque').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(1000)
@@ -498,7 +472,6 @@ function demarrerBot({ floh: f, config, journal = console }) {
       await garderImages(r, fichiers);
       await majReponse(r);
       await marquer(r);
-      if (!r.test) await signalerResultat(r);
       return;
     }
     if (action === 'demande') {
@@ -514,14 +487,13 @@ function demarrerBot({ floh: f, config, journal = console }) {
         const post = await message(r.salon_id, r.message_id);
         envoye = post ? await post.reply({ content: `<@${r.auteur_id}> ${texteMembre}`, allowedMentions: { users: [r.auteur_id] } }).then(() => 'sous son post').catch(() => null) : null;
       }
-      return i.reply({ content: envoye ? `Demande envoyée à ${r.pseudo} ${envoye}. ✅ Sa carte se met à jour quand il modifie.` : `Impossible de prévenir ${r.pseudo} (messages privés fermés et post introuvable).`, flags: EPHEMERE });
+      return i.reply({ content: envoye ? `Demande envoyée à ${r.pseudo} ${envoye}. ✅ Tu pourras valider sous son post quand il aura modifié.` : `Impossible de prévenir ${r.pseudo} (messages privés fermés et post introuvable).`, flags: EPHEMERE });
     }
     if (action === 'corrige') {
       if (!estAdmin(i.user.id)) return i.reply({ content: 'Réservé au coach.', flags: EPHEMERE });
       const res = f.corriger(id, { vues: v('vues'), abonnes: v('abonnes'), dollars: v('dollars') });
       if (res.erreur) return i.reply({ content: res.erreur, flags: EPHEMERE });
-      await i.update(carteNotif(res.resultat, { guildId: config.guildId, images: await imagesDe(res.resultat), heureMaj }));
-      return majReponse(res.resultat);
+      return i.update(reponseResultat(res.resultat));
     }
   }
 
@@ -529,4 +501,4 @@ function demarrerBot({ floh: f, config, journal = console }) {
   return client;
 }
 
-module.exports = { demarrerBot, commandes, reponseResultat, carteNotif };
+module.exports = { demarrerBot, commandes, reponseResultat };

@@ -72,7 +72,7 @@ Dans n'importe quel salon d'OVM Space, tape `/configurer` et remplis :
 | `win_community` | #wins-ovm |
 | `win_accompagnement` | #wins-elite |
 | `upgrade` | ton salon upgrade (le bouton « ⬆️ Upgrade » sous les gros wins y mène) |
-| `notifications` | ton salon privé de notifications (visible par toi seul) |
+| `notifications` | ton salon privé, pour le rappel de 17 h 30 (visible par toi et Floh) |
 | `test` | ton salon de test |
 | `role_accompagnement` | Elite |
 | `role_community` | Space |
@@ -95,10 +95,10 @@ Floh doit pouvoir écrire et ajouter des réactions dans tous ces salons, et men
 4. Sur son post, Floh ajoute ❗ (rempli, en attente de ton avis), puis ✅ dès que tu approuves.
 5. Il peut modifier tant que tu n'as pas décidé. Sans réponse au bout de 24 h, Floh lui envoie un rappel en privé.
 
-**Toi, à tout moment** : chaque résultat rempli arrive dans ton salon de notifications (avec une mention, pour la notification sur ton téléphone).
-- **Approuver**, **Demander une modification** (tu écris ce qu'il doit changer : Floh le lui envoie en privé, ou sous son post si ses messages privés sont fermés), **Refuser** ou **Corriger** les chiffres toi-même.
+**Toi, à tout moment, directement sous chaque post de #wins-free** : sous la réponse de Floh, tes boutons de coach (les autres membres qui appuient dessus sont refusés).
+- **Valider**, **Demander une modification** (tu écris ce qu'il doit changer : Floh le lui envoie en privé, ou sous son post si ses messages privés sont fermés), **Corriger les chiffres** toi-même, ou **Refuser**.
 - Tu peux **annuler ta décision** jusqu'à la mise à jour.
-- À 17 h 50, s'il reste des résultats sans avis, Floh te le rappelle.
+- À **17 h 30**, s'il reste des résultats pas encore validés, Floh t'envoie un rappel dans ton salon de notifications, avec un lien vers chaque post.
 
 **À 18 h (GMT), la mise à jour du jour**, s'il y a des résultats approuvés :
 - les chiffres s'ajoutent aux totaux et aux records ;
@@ -116,7 +116,7 @@ Ce que tu approuves après 18 h passe le lendemain.
 3. les boutons « Rejoindre l'accompagnement maintenant » ou « Rejoindre la formation maintenant » (vers le salon upgrade), et « Voir le post » ;
 4. les réactions 😱 🔥 🚀 👍.
 
-**Le salon de test** : poste un résultat dans ton salon de test, remplis-le, puis appuie sur « Confirmer et voir l'aperçu ». Floh publie dans le salon de test le gros win exactement comme il serait publié, sans mentionner personne. Rien n'est compté, rien n'arrive dans tes notifications.
+**Le salon de test** : poste un résultat dans ton salon de test, remplis-le, puis appuie sur « Confirmer et voir l'aperçu ». Floh publie dans le salon de test le gros win exactement comme il serait publié, sans mentionner personne. Rien n'est compté, et il n'apparaît pas dans le rappel.
 
 **Commandes (réservées à toi)** :
 - `/valider` : la liste des résultats en attente, et un bouton pour mettre à jour le classement tout de suite sans attendre 18 h ;

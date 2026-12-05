@@ -200,10 +200,10 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
   const membresClasses = () => db.prepare('SELECT * FROM membres WHERE nb_resultats > 0').all();
   const membre = (id) => db.prepare('SELECT * FROM membres WHERE id = ?').get(String(id)) || null;
 
-  // Le rappel, 10 minutes avant la mise à jour, s'il reste des résultats sans avis (une fois par jour).
+  // Le rappel, 30 minutes avant la mise à jour, s'il reste des résultats sans avis (une fois par jour).
   function doitRappeler() {
     const { jour, minutes } = heureLocale(maintenant(), fuseau);
-    if (minutes < minutesMaj - 10 || minutes >= minutesMaj || reglage('dernier_rappel') === jour) return false;
+    if (minutes < minutesMaj - 30 || minutes >= minutesMaj || reglage('dernier_rappel') === jour) return false;
     if (!aDecider().length) return false;
     regler('dernier_rappel', jour);
     return true;

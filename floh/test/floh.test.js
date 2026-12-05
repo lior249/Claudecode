@@ -157,10 +157,10 @@ test('parcours complet : poster, compléter, valider le soir, actualiser', () =>
   f.completer(r3.id, 'u3', { vues: '0', abonnes: '0', dollars: '99999' });
   const r4 = f.nouveauResultat({ messageId: 'm4', salonId: 's', auteurId: 'u4', pseudo: 'Oubli', description: 'capture sans chiffres' });
 
-  // 17 h 50 : rappel une seule fois, car des résultats attendent ton avis.
-  t = Date.UTC(2026, 11, 5, 17, 49);
+  // 17 h 30 : rappel une seule fois, car des résultats attendent ton avis.
+  t = Date.UTC(2026, 11, 5, 17, 29);
   assert.equal(f.doitRappeler(), false);
-  t = Date.UTC(2026, 11, 5, 17, 50);
+  t = Date.UTC(2026, 11, 5, 17, 30);
   assert.equal(f.doitRappeler(), true);
   assert.equal(f.doitRappeler(), false);
   assert.deepEqual(f.enAttente(), { aDecider: 3, approuves: 0, refuses: 0 });
@@ -235,7 +235,7 @@ test('réglages', () => {
 });
 
 test('commandes et réponses Discord', () => {
-  const { commandes, reponseResultat, carteNotif } = require('../src/bot');
+  const { commandes, reponseResultat } = require('../src/bot');
   const c = commandes();
   assert.deepEqual(c.map((x) => x.name), ['configurer', 'valider', 'classement']);
   assert.equal(c[0].options.length, 13);
@@ -244,17 +244,14 @@ test('commandes et réponses Discord', () => {
   const inc = reponseResultat({ ...base, statut: 'incomplet' });
   assert.match(inc.embeds[0].description, /<@42>/);
   assert.equal(inc.components[0].toJSON().components[0].custom_id, 'floh:completer:7');
-  assert.match(reponseResultat({ ...base, statut: 'complet' }).embeds[0].description, /120 000[\s\S]*800[\s\S]*50 \$[\s\S]*vérification par le coach/);
-  assert.equal(reponseResultat({ ...base, statut: 'approuve' }).components.length, 0);
+  assert.match(reponseResultat({ ...base, statut: 'complet' }).embeds[0].description, /120 000[\s\S]*800[\s\S]*50 \$[\s\S]*validation par le coach/);
   assert.match(reponseResultat({ ...base, statut: 'refuse' }).embeds[0].description, /pas été retenu/);
   const t = reponseResultat({ ...base, statut: 'complet', test: 1 });
   assert.equal(t.components[0].toJSON().components[0].custom_id, 'floh:apercu:7');
-  // La carte de notification du coach.
-  const r = { ...base, pseudo: 'Germa', description: 'Ma vidéo', salon_id: 's', message_id: 'm', applique: 0 };
-  const n = carteNotif({ ...r, statut: 'complet' }, { guildId: 'g', image: null, heureMaj: '18 h' });
-  assert.deepEqual(n.components[0].toJSON().components.map((b) => b.custom_id || b.url), ['floh:ok:7', 'floh:modif:7', 'floh:non:7', 'floh:corr:7', 'https://discord.com/channels/g/s/m']);
-  assert.match(n.embeds[0].description, /Gros win.*l'argent/);
-  const ok = carteNotif({ ...r, statut: 'approuve' }, { guildId: 'g', image: null, heureMaj: '18 h' });
-  assert.match(ok.embeds[0].title, /Approuvé · ajouté à 18 h/);
-  assert.equal(ok.components[0].toJSON().components[0].custom_id, 'floh:annuler:7');
+  // Sous le post : « Modifier mon résultat » pour le membre, puis les boutons du coach.
+  const ids = (rep) => rep.components.map((c) => c.toJSON().components.map((b) => b.custom_id));
+  assert.deepEqual(ids(reponseResultat({ ...base, statut: 'complet' })), [['floh:completer:7'], ['floh:ok:7', 'floh:modif:7', 'floh:corr:7', 'floh:non:7']]);
+  assert.deepEqual(ids(reponseResultat({ ...base, statut: 'approuve', applique: 0 })), [['floh:annuler:7']]);
+  assert.deepEqual(ids(reponseResultat({ ...base, statut: 'approuve', applique: 1 })), []);
+  assert.deepEqual(ids(reponseResultat({ ...base, statut: 'refuse', applique: 0 })), [['floh:annuler:7']]);
 });
