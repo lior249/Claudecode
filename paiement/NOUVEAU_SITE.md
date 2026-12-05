@@ -63,11 +63,23 @@ Une page en **forme de chat** (bulles, comme une messagerie) :
 - Sur Discord, sous l'Overmaxx 30 : « Pour voir le classement complet, clique ici », avec le lien.
 - On peut cliquer sur un membre pour voir son profil public (ses chiffres, ses trophées).
 
-## 7. Les trophées sur Discord
+## 7. Les trophées
 
-Quand un membre gagne un trophée, Floh le publie comme un gros win :
-1. l'image du trophée **au format carré**, comme elle s'affiche sur le site ;
-2. en dessous, la capture du résultat qui l'a fait gagner.
+### Sur Discord
+
+Dès qu'un membre débloque un trophée, Floh publie dans son salon win (Elite → #wins-elite, Space ou gratuit → #wins-ovm), en mentionnant le membre :
+1. **le résultat** qui a débloqué le trophée, comme un gros win normal (accroche, son texte, sa capture, boutons, réactions) ;
+2. juste en dessous, **un second message : la carte du trophée**, une image **carrée (1:1)** avec :
+   - le trophée ;
+   - son libellé (par exemple « Vues Or ») ;
+   - l'action réalisée (par exemple « 1 000 000 de vues en une vidéo »).
+
+Si ce résultat vient déjà d'être publié comme gros win, Floh ne le republie pas : la carte du trophée arrive juste après.
+
+### Sur le site
+
+- Le trophée s'affiche sous forme de **carte** (trophée, libellé, action réalisée), la même que sur Discord, au lieu de l'affichage actuel sur fond flou.
+- **Plus aucun lien** vers la formation sur les trophées (les leçons conseillées sont retirées).
 
 ## 8. Ce qui reste comme avant
 
