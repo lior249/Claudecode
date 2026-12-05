@@ -3,9 +3,9 @@
 // classement, gros wins, clubs, et un salon de test.
 const {
   Client, GatewayIntentBits, Partials, Events, ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder,
-  TextInputBuilder, TextInputStyle, ChannelType, PermissionFlagsBits, SlashCommandBuilder, MessageFlags,
+  TextInputBuilder, TextInputStyle, ChannelType, LabelBuilder, FileUploadBuilder, AttachmentBuilder, PermissionFlagsBits, SlashCommandBuilder, MessageFlags,
 } = require('discord.js');
-const { groupes, dollars, lireNombre } = require('./nombres');
+const { groupes, dollars } = require('./nombres');
 const { NIVEAUX, CLUBS, PALIERS, AIDE_RESULTAT, grosWin, casDuWin, carteClassement, classement, messageWin } = require('./logique');
 
 const EPHEMERE = MessageFlags.Ephemeral;
@@ -52,14 +52,14 @@ const bouton = (id, label, style = ButtonStyle.Secondary) => new ButtonBuilder()
 const lien = (url, label) => new ButtonBuilder().setURL(url).setLabel(label).setStyle(ButtonStyle.Link);
 const rangee = (...b) => new ActionRowBuilder().addComponents(...b.filter(Boolean));
 const lienPost = (guildId, r) => `https://discord.com/channels/${guildId}/${r.salon_id}/${r.message_id}`;
+const MAX_IMAGES_EN_PLUS = 3;
+// Plusieurs images dans une carte : Discord les affiche en galerie si les cartes partagent le même lien (4 au plus).
+function galerie(carte, images, url) {
+  const [premiere, ...autres] = images.slice(0, 4);
+  return [{ ...carte, url, image: premiere ? { url: premiere } : undefined }, ...autres.map((u) => ({ url, image: { url: u } }))];
+}
 const chiffres = (r) => `👁️ **Vues** ${groupes(r.vues)}\n👥 **Abonnés** ${groupes(r.abonnes)}\n💵 **Dollars** ${dollars(r.dollars)}`;
 const NOM_CAS = { argent: "l'argent", vues: 'les vues', abonnes: 'les abonnés' };
-// Les 3 types de résultat, au choix du membre avant de remplir : le champ du type passe en premier et devient obligatoire.
-const TYPES = {
-  argent: { label: 'Argent', emoji: '💵', champ: 'dollars' },
-  vues: { label: 'Vues', emoji: '👁️', champ: 'vues' },
-  abonnes: { label: 'Abonnés', emoji: '👥', champ: 'abonnes' },
-};
 
 // La réponse de Floh sous un résultat.
 function reponseResultat(r) {
@@ -86,7 +86,7 @@ function reponseResultat(r) {
 }
 
 // La carte d'un résultat dans ton salon de notifications.
-function carteNotif(r, { guildId, image, heureMaj }) {
+function carteNotif(r, { guildId, images = [], heureMaj }) {
   const win = grosWin(r);
   const etat = {
     complet: ['⏳ À vérifier', 0xf0b232],
@@ -98,12 +98,11 @@ function carteNotif(r, { guildId, image, heureMaj }) {
     ? [bouton(`floh:ok:${r.id}`, 'Approuver', ButtonStyle.Success), bouton(`floh:non:${r.id}`, 'Refuser', ButtonStyle.Danger), bouton(`floh:corr:${r.id}`, 'Corriger les chiffres')]
     : (['approuve', 'refuse'].includes(r.statut) && !r.applique ? [bouton(`floh:annuler:${r.id}`, 'Annuler ma décision')] : []);
   return {
-    embeds: [{
+    embeds: galerie({
       color: etat[1],
       title: `${etat[0]} · ${r.pseudo}`,
       description: `${r.description.slice(0, 1500)}\n\n${chiffres(r)}${win ? `\n\n🏆 **Gros win** (mis en avant : ${NOM_CAS[casDuWin(r)]})` : ''}`,
-      image: image ? { url: image } : undefined,
-    }],
+    }, images, lienPost(guildId, r)),
     components: r.statut === 'supprime' ? [] : [rangee(...boutons, lien(lienPost(guildId, r), 'Voir le post'))],
   };
 }
@@ -129,10 +128,29 @@ function demarrerBot({ floh: f, config, journal = console }) {
     try { return s && id ? await s.messages.fetch(id) : null; } catch { return null; }
   }
   // Les liens des pièces jointes Discord expirent : on relit le message pour avoir un lien frais.
-  async function imageDe(r) {
-    const m = await message(r.salon_id, r.message_id);
-    const a = m?.attachments.find((x) => (x.contentType || '').startsWith('image/'));
-    return a ? a.url : null;
+  // Les images du post, puis celles ajoutées dans la fenêtre (gardées sur la réponse de Floh).
+  async function imagesDe(r) {
+    const liens = [];
+    for (const id of [r.message_id, r.reponse_id]) {
+      const m = await message(r.salon_id, id);
+      for (const a of m?.attachments.values() || []) if ((a.contentType || '').startsWith('image/')) liens.push(a.url);
+    }
+    return liens.slice(0, 4);
+  }
+
+  // Les images ajoutées dans la fenêtre : Floh les recopie sur sa réponse (les liens d'envoi expirent vite).
+  async function garderImages(r, fichiers) {
+    const images = [...(fichiers?.values() || [])].filter((a) => (a.contentType || '').startsWith('image/') && a.size <= 10 * 1024 * 1024).slice(0, MAX_IMAGES_EN_PLUS);
+    if (!images.length) return;
+    const pieces = [];
+    for (const [k, a] of images.entries()) {
+      try {
+        const rep = await fetch(a.url);
+        if (rep.ok) pieces.push(new AttachmentBuilder(Buffer.from(await rep.arrayBuffer()), { name: `image-${k + 1}.${(a.name.split('.').pop() || 'png').toLowerCase()}` }));
+      } catch (e) { journal.error('Floh : image ajoutée', e.message); }
+    }
+    const m = await message(r.salon_id, r.reponse_id);
+    if (m && pieces.length) await m.edit({ attachments: [], files: pieces }).catch((e) => journal.error('Floh : images', e.message));
   }
   function niveauDuMembre(membre) {
     if (!membre) return null;
@@ -167,14 +185,14 @@ function demarrerBot({ floh: f, config, journal = console }) {
   }
   async function majNotif(r) {
     const m = r.notif_id ? await message(R('salon_notifications'), r.notif_id) : null;
-    if (m) await m.edit({ content: m.content, ...carteNotif(r, { guildId: config.guildId, image: await imageDe(r), heureMaj }) }).catch(() => {});
+    if (m) await m.edit({ content: m.content, ...carteNotif(r, { guildId: config.guildId, images: await imagesDe(r), heureMaj }) }).catch(() => {});
     return m;
   }
 
   // Un résultat complété (ou modifié) : nouvelle carte dans ton salon, ou mise à jour de l'ancienne.
   async function signalerResultat(r) {
     if (await majNotif(r)) return;
-    const m = await notifier({ ...mentionAdmin(), ...carteNotif(r, { guildId: config.guildId, image: await imageDe(r), heureMaj }) });
+    const m = await notifier({ ...mentionAdmin(), ...carteNotif(r, { guildId: config.guildId, images: await imagesDe(r), heureMaj }) });
     if (m?.channelId === R('salon_notifications')) f.noterNotif(r.id, m.id);
   }
 
@@ -183,7 +201,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
     const n = NIVEAUX[niveau] || NIVEAUX.gratuit;
     const g = await serveur();
     const membre = await g.members.fetch(r.auteur_id).catch(() => null);
-    const image = await imageDe(r);
+    const images = await imagesDe(r);
     const upgrade = R('salon_upgrade');
     const enTete = test
       ? `🧪 **Aperçu (test)** · en vrai, publié dans ${R(n.salon) ? `<#${R(n.salon)}>` : `le salon ${n.salon.replace('salon_', '')} (non réglé)`}, avec @everyone. Ici, personne n'est mentionné.\n${grosWin(r) ? '' : `ℹ️ Ce résultat n'atteint aucun palier (${groupes(PALIERS.vues)} vues, ${PALIERS.abonnes} abonnés ou ${PALIERS.dollars} $) : en vrai, il compterait dans le classement mais ne serait pas publié.\n`}\n`
@@ -192,12 +210,11 @@ function demarrerBot({ floh: f, config, journal = console }) {
     const m = await s.send({
       content: `${enTete}${messageWin(niveau, `<@${r.auteur_id}>`, r)}\n${offre.cta} @everyone`,
       // Une seule carte : le texte du membre et sa capture, dans la couleur de son rôle.
-      embeds: [{
+      embeds: galerie({
         color: membre?.displayColor || n.couleur,
         author: { name: membre?.displayName || r.pseudo, icon_url: membre?.displayAvatarURL() },
         description: r.description.slice(0, 2000) || '—',
-        image: image ? { url: image } : undefined,
-      }],
+      }, images, lienPost(config.guildId, r)),
       components: [rangee(upgrade && lien(`https://discord.com/channels/${config.guildId}/${upgrade}`, offre.bouton), lien(lienPost(config.guildId, r), 'Voir le post'))],
       allowedMentions: test ? { parse: [] } : { parse: ['everyone'], users: [r.auteur_id] },
     });
@@ -392,27 +409,21 @@ function demarrerBot({ floh: f, config, journal = console }) {
     }
   }
 
-  function modaleResultat(r, type) {
-    const t = TYPES[type] || TYPES.vues;
+  function modaleResultat(r) {
     const p = f.prerempli(r);
-    const champs = {
-      vues: ['Nombre de vues', 'ex. 120000, 120k ou 1,2M'],
-      abonnes: ["Nombre d'abonnés gagnés", 'ex. 800 ou 1,2k'],
-      dollars: ['Dollars gagnés ($)', 'ex. 50'],
+    const champ = (cle, label, exemple, style = TextInputStyle.Short) => {
+      const t = new TextInputBuilder().setCustomId(cle).setStyle(style).setRequired(cle === 'description').setMaxLength(style === TextInputStyle.Short ? 20 : 1500).setPlaceholder(exemple);
+      if (p[cle] !== null && p[cle] !== undefined && String(p[cle]) !== '') t.setValue(String(p[cle]).slice(0, style === TextInputStyle.Short ? 20 : 1500));
+      return new LabelBuilder().setLabel(label).setTextInputComponent(t);
     };
-    const nombre = (cle) => {
-      const oblige = cle === t.champ;
-      const x = new TextInputBuilder().setCustomId(cle).setStyle(TextInputStyle.Short).setRequired(oblige).setMaxLength(20)
-        .setLabel(champs[cle][0]).setPlaceholder(oblige ? champs[cle][1] : `${champs[cle][1]} (laisse vide si rien)`);
-      if (p[cle] !== null && p[cle] !== undefined) x.setValue(String(p[cle]));
-      return new ActionRowBuilder().addComponents(x);
-    };
-    const texte = new TextInputBuilder().setCustomId('description').setLabel('Raconte ton résultat (sans ta niche)').setStyle(TextInputStyle.Paragraph)
-      .setRequired(true).setMaxLength(1500).setPlaceholder('Temps passé, depuis quand c\'est posté, ton ressenti, un conseil… (jamais ta niche)');
-    if (p.description) texte.setValue(p.description.slice(0, 1500));
-    const ordre = [t.champ, ...['dollars', 'vues', 'abonnes'].filter((c) => c !== t.champ)];
-    return new ModalBuilder().setCustomId(`floh:fiche:${r.id}:${type in TYPES ? type : 'vues'}`).setTitle(`Ton résultat : ${t.label}`)
-      .addComponents(new ActionRowBuilder().addComponents(texte), ...ordre.map(nombre));
+    return new ModalBuilder().setCustomId(`floh:fiche:${r.id}`).setTitle('Ton résultat').addLabelComponents(
+      champ('description', 'Raconte ton résultat (sans ta niche)', 'Temps passé, depuis quand c\'est posté, ton ressenti, un conseil… (jamais ta niche)', TextInputStyle.Paragraph),
+      champ('vues', 'Nombre de vues', 'ex. 120000, 120k ou 1,2M (vide si rien)'),
+      champ('abonnes', "Nombre d'abonnés gagnés", 'ex. 800 ou 1,2k (vide si rien)'),
+      champ('dollars', 'Dollars gagnés ($)', 'ex. 50 (vide si rien)'),
+      new LabelBuilder().setLabel('Images en plus (facultatif)').setDescription(`Jusqu'à ${MAX_IMAGES_EN_PLUS} captures en plus de celle de ton post`)
+        .setFileUploadComponent(new FileUploadBuilder().setCustomId('images').setRequired(false).setMinValues(0).setMaxValues(MAX_IMAGES_EN_PLUS)),
+    );
   }
 
   async function clic(i) {
@@ -426,13 +437,9 @@ function demarrerBot({ floh: f, config, journal = console }) {
       if (r.statut === 'approuve' || r.statut === 'refuse') return i.reply({ content: 'Ce résultat a déjà été vérifié : il ne se modifie plus.', flags: EPHEMERE });
       // D'abord les conseils et l'exemple, puis la fenêtre à remplir.
       if (action === 'completer') {
-        return i.reply({
-          content: AIDE_RESULTAT,
-          components: [rangee(...Object.entries(TYPES).map(([code, t]) => bouton(`floh:remplir:${r.id}:${code}`, t.label, ButtonStyle.Primary).setEmoji(t.emoji)))],
-          flags: EPHEMERE,
-        });
+        return i.reply({ content: AIDE_RESULTAT, components: [rangee(bouton(`floh:remplir:${r.id}`, 'Remplir mon résultat', ButtonStyle.Primary))], flags: EPHEMERE });
       }
-      if (action === 'remplir') return i.showModal(modaleResultat(r, i.customId.split(':')[3]));
+      if (action === 'remplir') return i.showModal(modaleResultat(r));
       // Test : l'aperçu du gros win, dans le salon de test, sans mention.
       await i.deferUpdate();
       const g = await serveur();
@@ -447,7 +454,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
     if (['ok', 'non', 'annuler'].includes(action)) {
       const res = f.decider(id, { ok: 'approuve', non: 'refuse', annuler: 'complet' }[action]);
       if (res.erreur) return i.reply({ content: res.erreur, flags: EPHEMERE });
-      await i.update(carteNotif(res.resultat, { guildId: config.guildId, image: await imageDe(res.resultat), heureMaj }));
+      await i.update(carteNotif(res.resultat, { guildId: config.guildId, images: await imagesDe(res.resultat), heureMaj }));
       await marquer(res.resultat);
       return majReponse(res.resultat);
     }
@@ -468,13 +475,13 @@ function demarrerBot({ floh: f, config, journal = console }) {
     const [, action, id] = i.customId.split(':');
     const v = (c) => i.fields.getTextInputValue(c);
     if (action === 'fiche') {
-      const type = TYPES[i.customId.split(':')[3]];
-      const res = type && !(lireNombre(v(type.champ)) > 0)
-        ? { erreur: `Tu as choisi le type ${type.label} : indique un nombre plus grand que 0.` }
-        : f.completer(id, i.user.id, { description: v('description'), vues: v('vues'), abonnes: v('abonnes'), dollars: v('dollars') });
+      const res = f.completer(id, i.user.id, { description: v('description'), vues: v('vues'), abonnes: v('abonnes'), dollars: v('dollars') });
       if (res.erreur) return i.reply({ content: `${res.erreur}\nAppuie de nouveau sur « Compléter mon résultat » pour corriger.`, flags: EPHEMERE });
       const r = res.resultat;
       await i.update({ content: r.test ? '🧪 C\'est noté ! Appuie sur « Confirmer et voir l\'aperçu » sous ton post.' : "C'est noté ! ✅ Le coach vérifie ton résultat, puis il entre dans le classement à la prochaine mise à jour.", components: [] });
+      let fichiers = null;
+      try { fichiers = i.fields.getUploadedFiles('images'); } catch { /* aucune image ajoutée */ }
+      await garderImages(r, fichiers);
       await majReponse(r);
       await marquer(r);
       if (!r.test) await signalerResultat(r);
@@ -484,7 +491,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
       if (!estAdmin(i.user.id)) return i.reply({ content: 'Réservé au coach.', flags: EPHEMERE });
       const res = f.corriger(id, { vues: v('vues'), abonnes: v('abonnes'), dollars: v('dollars') });
       if (res.erreur) return i.reply({ content: res.erreur, flags: EPHEMERE });
-      await i.update(carteNotif(res.resultat, { guildId: config.guildId, image: await imageDe(res.resultat), heureMaj }));
+      await i.update(carteNotif(res.resultat, { guildId: config.guildId, images: await imagesDe(res.resultat), heureMaj }));
       return majReponse(res.resultat);
     }
   }

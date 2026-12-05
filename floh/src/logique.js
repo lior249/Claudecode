@@ -88,7 +88,7 @@ function carteClassement(membres, maintenant = Date.now()) {
 // Ce qu'on met en avant dans un gros win. L'ordre : l'argent, puis les vues, puis les abonnés.
 function casDuWin(r) {
   if ((Number(r.dollars) || 0) > 0) return 'argent';
-  if ((Number(r.vues) || 0) >= PALIERS.vues) return 'vues';
+  if ((Number(r.vues) || 0) > 0) return 'vues';
   return 'abonnes';
 }
 
@@ -178,10 +178,7 @@ const AIDE_RESULTAT = [
   '> J\'ai posté cette vidéo il y a un mois sans y passer vraiment de temps, ça m\'a pris 30 minutes environ.',
   '> La vidéo n\'a rien de spécial en elle-même, j\'ai juste suivi les méthodes de la formation 👌',
   '',
-  '**Puis choisis le type de ton résultat :**',
-  "• 💵 **Argent** si tu as gagné de l'argent ;",
-  '• sinon 👁️ **Vues** si ta vidéo a fait beaucoup de vues ;',
-  '• sinon 👥 **Abonnés** si tu as gagné beaucoup d\'abonnés.',
+  'Ensuite, donne tes chiffres (laisse vide ce que tu n\'as pas) et ajoute des images en plus si tu veux.',
 ].join('\n');
 
 module.exports = { PALIERS, CLUBS, NIVEAUX, MAX_CLASSEMENT, ACCROCHES, PHRASES, AIDE_RESULTAT, clubDe, rangClub, grosWin, casDuWin, chiffresDuWin, nomCourt, classement, carteClassement, messageWin };

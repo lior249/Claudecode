@@ -91,7 +91,7 @@ Floh doit pouvoir écrire et ajouter des réactions dans tous ces salons, et men
 **Les membres** postent une capture (ou un lien) dans #wins-free.
 1. Floh répond « Compléter mon résultat ».
 2. Le bouton affiche d'abord, au membre seul, des conseils et un exemple (le temps passé, depuis quand c'est posté, le ressenti, un conseil), avec l'avertissement « Ne dévoile surtout pas ta niche ».
-3. Le membre choisit le type de son résultat : 💵 **Argent** (s'il a gagné de l'argent), sinon 👁️ **Vues**, sinon 👥 **Abonnés**. La fenêtre s'ouvre avec ce champ en premier (obligatoire), puis sa description et les autres chiffres (vides = 0).
+3. Il appuie sur « Remplir mon résultat » : sa description, puis ses vues, ses abonnés gagnés et ses dollars (vide = 0, au moins un chiffre), et jusqu'à 3 images en plus de la capture de son post. Floh met automatiquement en avant l'argent, sinon les vues, sinon les abonnés.
 4. Sur son post, Floh ajoute ❗ (rempli, en attente de ton avis), puis ✅ dès que tu approuves.
 5. Il peut modifier tant que tu n'as pas décidé. Sans réponse au bout de 24 h, Floh lui envoie un rappel en privé.
 

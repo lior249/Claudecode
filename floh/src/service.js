@@ -99,6 +99,7 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
       if (n === null) return { erreur: `Le nombre de ${nom} est illisible. Écris un nombre, par exemple 12000, 12k ou 1,2M (0 si rien).` };
       chiffres[c] = n;
     }
+    if (chiffres.vues + chiffres.abonnes + chiffres.dollars === 0) return { erreur: 'Indique au moins un chiffre : tes vues, tes abonnés gagnés ou tes dollars.' };
     const description = champs.description === undefined ? r.description : String(champs.description).trim().slice(0, LIMITE_DESCRIPTION);
     if (!description) return { erreur: 'Ajoute une description de ton résultat.' };
     db.prepare("UPDATE resultats SET vues = ?, abonnes = ?, dollars = ?, description = ?, statut = 'complet', complete_le = ? WHERE id = ?")
