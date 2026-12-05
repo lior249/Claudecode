@@ -23,6 +23,7 @@ const { creerMessages } = require('./messages');
 const { creerRessources } = require('./ressources');
 const { creerValidations, RAISONS: RAISONS_VALID } = require('./validations-coaching');
 const { creerTrophees, pieceTrophee } = require('./trophees');
+const CT = require('./carte-trophee');
 const RS = require('./pages-ressources');
 const AIDE = require('./aide');
 const { pageAide } = require('./pages-aide');
@@ -78,7 +79,8 @@ function creerApp({ config, commandes, whop, coaching, oauth, bob, candidatures,
   const resultatsDiscord = require('./resultats-discord').creerResultatsDiscord({ db: commandes.db });
   const ressources = creerRessources({ db: commandes.db });
   const validations = creerValidations({ db: commandes.db, coaching, maintenant: coaching.maintenant || (() => new Date()) });
-  const trophees = creerTrophees({ db: commandes.db, suivi, parcours });
+  const trophees = creerTrophees({ db: commandes.db, suivi, parcours, resultatsDiscord });
+  try { trophees.rattraper(); } catch (e) { console.error('Trophées : rattrapage', e.message); }
   const updatesMois = creerUpdatesMois({ db: commandes.db });
   const evenements = creerEvenements({ db: commandes.db });
   // Formation : exercices corrigés par l'IA (Gemini, clé GEMINI_API_KEY). Les fichiers des élèves vont dans parcours/exercices.
@@ -299,7 +301,6 @@ function creerApp({ config, commandes, whop, coaching, oauth, bob, candidatures,
   }
   function calculerClassement() {
     // Tous ceux qui ont un résultat validé sur Discord ; les champs d'avant (revenus, vues…) restent pour les pages existantes.
-    for (const p of parcours.tous()) if (p.etape >= 4) trophees.verifier(p.discord_id);
     return resultatsDiscord.classement().map((m) => {
       const profil = qProfils.get.get(m.id) || {};
       return { ...m, nom: m.nom || profil.prenom || 'Membre', pseudo: m.nom, avatar: m.avatar || profil.avatar || null, elite: m.niveau === 'accompagnement',
@@ -550,9 +551,32 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     if (!cle || donnee.length !== cle.length || !require('crypto').timingSafeEqual(Buffer.from(donnee), Buffer.from(cle))) return res.status(401).json({ erreur: 'clé invalide' });
     const liste = Array.isArray(req.body && req.body.resultats) ? req.body.resultats : [];
     classementCache = { t: 0, v: null };
-    if (req.body && req.body.complet) return res.json(resultatsDiscord.synchroniser(liste));
-    const retour = liste.map((r) => resultatsDiscord.recevoir(r));
-    res.json({ recus: retour.filter((x) => !x.erreur).length, erreurs: retour.filter((x) => x.erreur).map((x) => x.erreur) });
+    // Synchro complète : les trophées gagnés entre-temps sont donnés sans annonce (pas de rafale dans les salons win).
+    if (req.body && req.body.complet) {
+      const r = resultatsDiscord.synchroniser(liste);
+      for (const id of new Set(liste.map((x) => String(x && x.discord_id || '')).filter(Boolean))) trophees.verifier(id, { vu: true });
+      return res.json(r);
+    }
+    // Un résultat validé (ou corrigé) : les trophées qu'il débloque reviennent à Floh, qui les annonce dans le salon win.
+    const nouveaux = [];
+    const retour = liste.map((r) => {
+      const x = resultatsDiscord.recevoir(r);
+      if (x.resultat) {
+        const id = x.resultat.discord_id;
+        const n = trophees.verifier(id, { messageId: x.resultat.message_id });
+        if (n.length && parcours.get(id)) prevenir('trophees', parcours.get(id), n);
+        for (const t of n) nouveaux.push({ discord_id: id, message_id: x.resultat.message_id, cle: t.cle, titre: t.titre, action: CT.actionDe(t), carte: CT.lienCarte(t.cle) });
+      }
+      return x;
+    });
+    res.json({ recus: retour.filter((x) => !x.erreur).length, erreurs: retour.filter((x) => x.erreur).map((x) => x.erreur), trophees: nouveaux });
+  });
+  // La carte d'un trophée (PNG carré) : la même sur Discord et sur le site.
+  app.get('/trophees/carte/:cle.png', (req, res) => {
+    let png = null;
+    try { png = CT.pngCarte(String(req.params.cle)); } catch (e) { console.error('Carte de trophée', e.message); return res.status(500).end(); }
+    if (!png) return res.status(404).end();
+    res.set('Cache-Control', 'public, max-age=86400').type('png').send(png);
   });
 
   // ================= Notifications : Bob ou l'application =================
@@ -2457,7 +2481,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     const banger = p.etape >= 4 ? trophees.bangers(p.discord_id) : null;
     const speciaux = evenements.badgesDe(p.discord_id).filter((b) => !b.vu_le).map((b) => ({ cle: `badge:${b.evenement_id}:${b.stat}`, titre: b.titre,
       label: `${['', '1er', '2e', '3e'][b.rang]} du challenge ${b.badge_nom ? b.titre : b.titre} (${evenements.STATS[b.stat]})`, metal: b.metal, piece: EV.pieceBadge(b, { taille: 150 }) }));
-    res.json({ trophees: [...speciaux, ...trophees.nonVus(p.discord_id).slice(0, 6).map((t) => ({ cle: t.cle, titre: t.titre, label: t.label, metal: t.metal, piece: pieceTrophee(t, { taille: 150 }) }))],
+    res.json({ trophees: [...speciaux, ...trophees.nonVus(p.discord_id).slice(0, 6).map((t) => ({ cle: t.cle, titre: t.titre, label: t.label, metal: t.metal, carte: CT.lienCarte(t.cle) }))],
       banger: banger ? { ...banger, lecon: config.formation.gardeCeQuiMarche || null, piece: pieceTrophee({ court: '🔥', metal: 'or', titre: 'Banger', famille: 'revenus', image: 'regularite-or' }, { taille: 150 }) } : null,
       aide: p.etape >= 4 ? alerteAide(p.discord_id) : null });
   });
@@ -2486,7 +2510,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     const eleves = parcours.tous();
     const membres = Object.fromEntries(eleves.map((e) => { const pr = qProfils.get.get(e.discord_id) || {}; return [e.discord_id, { nom: pr.prenom || e.pseudo || 'Membre', avatar: pr.avatar || null }]; }));
     res.send(PF.pageTrophees(config, { espace: x.espace, salle: trophees.salle(id), membre: id === x.p.discord_id ? null : membreVu(id), mesures: trophees.mesures(id),
-      detenteurs: trophees.detenteurs(), membres, totalMembres: eleves.length, formation: config.formation, badges: evenements.badgesDe(id) }));
+      detenteurs: trophees.detenteurs(), membres, totalMembres: eleves.length, badges: evenements.badgesDe(id) }));
   });
   app.get('/profil', (req, res) => {
     const x = membreParcours(req, res, '/profil', { sinistreOk: true });

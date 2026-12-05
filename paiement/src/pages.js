@@ -268,6 +268,7 @@ const SCRIPT_CELEBRATIONS = `(function () {
       + '.ovx-cel .rayons{position:absolute;left:50%;top:95px;width:360px;height:360px;margin:-180px 0 0 -180px;border-radius:50%;pointer-events:none;'
       + 'background:repeating-conic-gradient(from 0deg,rgba(255,214,90,.22) 0 10deg,transparent 10deg 24deg);-webkit-mask:radial-gradient(circle,#000 25%,transparent 70%);mask:radial-gradient(circle,#000 25%,transparent 70%);animation:ovxr 14s linear infinite}'
       + '.ovx-cel .piece{position:relative;display:inline-block;margin-top:20px;filter:drop-shadow(0 0 28px rgba(255,200,60,.45));animation:ovxp .7s cubic-bezier(.2,1.6,.4,1) both}'
+      + '.ovx-cel .carte-cel{position:relative;display:block;width:100%;height:auto;aspect-ratio:1;border-radius:22px;box-shadow:0 0 0 1px #2a2a2a,0 20px 60px rgba(0,0,0,.6);animation:ovxp .7s cubic-bezier(.2,1.6,.4,1) both}'
       + '.ovx-cel .etiq{position:relative;margin:22px 0 4px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#f5c518;font-weight:800}'
       + '.ovx-cel h2{position:relative;margin:0;font-size:28px;letter-spacing:-.02em}.ovx-cel p{position:relative;margin:8px 0 0;color:#cfcfcf;font-size:15px;line-height:1.45}'
       + '.ovx-cel ul{position:relative;margin:12px 0 0;padding:0;list-style:none;text-align:left;display:grid;gap:8px}.ovx-cel li{padding:10px 12px;border-radius:12px;background:#151515;border:1px solid #2a2a2a;font-size:14px}'
@@ -280,7 +281,7 @@ const SCRIPT_CELEBRATIONS = `(function () {
   function fenetre(html, apres) {
     style();
     var d = document.createElement('dialog'); d.className = 'ovx-cel';
-    d.innerHTML = '<div class="boite"><div class="rayons"></div>' + html + '</div>';
+    d.innerHTML = '<div class="boite">' + (html.indexOf('class="carte-cel"') === -1 ? '<div class="rayons"></div>' : '') + html + '</div>';
     document.body.appendChild(d);
     if (d.showModal) d.showModal(); else d.setAttribute('open', '');
     d.addEventListener('cancel', function (e) { e.preventDefault(); });
@@ -292,7 +293,8 @@ const SCRIPT_CELEBRATIONS = `(function () {
   function suite(liste, i, banger) {
     if (i < liste.length) {
       var t = liste[i];
-      var f = fenetre('<div class="piece">' + t.piece + '</div><p class="etiq">Nouveau trophée</p><h2>' + txt(t.titre) + '</h2><p>' + txt(t.label) + ' !</p>'
+      var f = fenetre((t.carte ? '<img class="carte-cel" src="' + txt(t.carte) + '" alt="' + txt(t.titre) + '" width="540" height="540">'
+        : '<div class="piece">' + t.piece + '</div><p class="etiq">Nouveau trophée</p><h2>' + txt(t.titre) + '</h2><p>' + txt(t.label) + ' !</p>')
         + '<button class="b" type="button" data-ok>' + (i + 1 < liste.length || banger ? 'Continuer' : 'Génial') + '</button><a class="b b2" href="/trophees">Voir mes trophées</a>', function () { suite(liste, i + 1, banger); });
       poster({ trophees: [t.cle] });
       f.el.querySelector('[data-ok]').onclick = f.fermer;

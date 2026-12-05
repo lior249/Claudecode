@@ -276,3 +276,9 @@ test('commandes et réponses Discord', () => {
   assert.match(ok.embeds[0].title, /Validé · dans le classement · gros win publié/);
   assert.deepEqual(ids(ok), [['floh:annuler:7', 'https://discord.com/channels/g/s/m']]);
 });
+
+test('trophée : le message de la carte mentionne le membre, avec le trophée et l\'action', () => {
+  const { messageTrophee } = require('../src/logique');
+  assert.strictEqual(messageTrophee('<@1>', { titre: 'Vues Or', action: '1 000 000 de vues en une vidéo' }),
+    '🏆 <@1> vient de débloquer le trophée **Vues Or** : 1 000 000 de vues en une vidéo !');
+});

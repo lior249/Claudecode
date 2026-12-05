@@ -113,6 +113,7 @@ test('fin d\'événement : tout le monde part de 0 ; le podium de chaque stat re
     // La fenêtre de victoire, puis la Trophy room (barre, puis le badge spécial) et la section « Badges spéciaux ».
     const c = await (await m.get('/api/celebrations', awa)).json();
     assert.ok(c.trophees.some((t) => t.cle.startsWith('badge:') && /1er du challenge/.test(t.label)));
+    m.db.prepare("INSERT OR IGNORE INTO trophees (discord_id, cle, obtenu_le, vu_le) VALUES (?, 'revenus_rookie', ?, ?)").run(E1, new Date().toISOString(), new Date().toISOString());
     assert.match(await (await m.get('/profil', awa)).text(), /class="sep-badge"/);
     assert.match(await (await m.get('/trophees', awa)).text(), /Badges spéciaux[\s\S]*Overmaxx 1000[\s\S]*1er · Argent généré/);
     assert.doesNotMatch(await (await m.get('/trophees', { cookie: cookieSession('700000000000000099', 'x') })).text(), /Badges spéciaux/);

@@ -1,15 +1,15 @@
 'use strict';
 
 // Trophées et signaux « banger » (étape 4).
-//  - Trophées : gagnés sur les résultats validés par le coach (vidéos, updates du compte). Chacun une seule fois,
-//    avec une fenêtre « pièce » à l'ouverture suivante de l'application, puis la salle des trophées.
-//      Banger (une vidéo, vues en 24 h) : Bronze 10K, Argent 100K, Or 1M, Platine 5M.
+//  - Trophées : gagnés sur les résultats validés sur Discord (Floh). Chacun une seule fois. Floh les annonce dans le salon
+//    win du membre (le résultat, puis la carte du trophée) ; sur le site, la même carte (carte-trophee.js).
+//      Vues (une vidéo)                  : Bronze 10K, Argent 100K, Or 1M, Platine 5M.
 //      Compte (vues au total)            : Bronze 100K, Argent 1M, Or 5M, Platine 15M.
-//      Abonnés                           : Junior 1K, Sophomore 5K, Créateur 10K.
+//      Abonnés (gagnés, au total)        : Junior 1K, Sophomore 5K, Créateur 10K.
 //      Revenus                           : Rookie 50 $ ($ bronze), Amateur 100 $ ($ argent), Pro 500 $ ($ or),
 //                                          GOAT 1 000 $ sur 28 jours ($$ or), puis les clubs (couronne) : 1K5 platine, 5K or, 10K émeraude ;
 //                                          à partir de 1 000 $, la pièce est un hexagone.
-//      Régularité (updates d'affilée)    : Bronze 10 jours, Argent 30, Or 50, Platine 99.
+//      Régularité (jours d'affilée avec un résultat posté) : Bronze 10 jours, Argent 30, Or 50, Platine 99.
 //  Chaque trophée a son image (public/trophees/<image>.png) ; tant qu'elle n'est pas là, une pièce dessinée la remplace.
 //  - Signaux « banger » (« Garde ce qui marche ») : dès que l'élève donne les résultats d'une vidéo, s'ils dépassent
 //    10K vues, 5 % d'abonnés par rapport aux vues, 1 $ de RPM ou 50 $ de revenus. Chaque signal une seule fois ;
@@ -21,25 +21,26 @@ const METAUX = {
 };
 const NOM_METAL = { bronze: 'Bronze', argent: 'Argent', or: 'Or', platine: 'Platine', emeraude: 'Émeraude' };
 const nombre = (n) => Number(n).toLocaleString('fr-FR').replace(/ | /g, ' ');
+const vues = (n) => `${nombre(n)}${n >= 1e6 ? ' de' : ''} vues`;
 const court = (n) => (n >= 1e6 ? `${n / 1e6}M` : `${n / 1e3}K`);
 const TROPHEES = [
   ...[['bronze', 1e4], ['argent', 1e5], ['or', 1e6], ['platine', 5e6]].map(([m, s]) => ({ cle: `banger_${m}`, famille: 'banger', metal: m, seuil: s,
-    titre: `Banger ${NOM_METAL[m]}`, image: `banger-${m}`, court: court(s), label: `Une de tes vidéos a fait ${nombre(s)} vues en 24 h`, but: `${nombre(s)} vues en 24 h sur une vidéo`, icone: '🎬' })),
+    titre: `Vues ${NOM_METAL[m]}`, image: `banger-${m}`, court: court(s), label: `Une de tes vidéos a fait ${vues(s)}`, but: `${vues(s)} en une vidéo`, icone: '🎬' })),
   ...[['bronze', 1e5], ['argent', 1e6], ['or', 5e6], ['platine', 15e6]].map(([m, s]) => ({ cle: `compte_${m}`, famille: 'compte', metal: m, seuil: s,
-    titre: `Compte ${NOM_METAL[m]}`, image: `compte-${m}`, court: court(s), label: `Ton compte a dépassé ${nombre(s)} vues au total`, but: `${nombre(s)} vues au total`, icone: '👁' })),
+    titre: `Compte ${NOM_METAL[m]}`, image: `compte-${m}`, court: court(s), label: `Ton compte a dépassé ${vues(s)} au total`, but: `${vues(s)} au total`, icone: '👁' })),
   ...[['junior', 'Junior', 1e3, 'bronze'], ['sophomore', 'Sophomore', 5e3, 'argent'], ['createur', 'Créateur', 1e4, 'or']].map(([c, t, s, m]) => ({ cle: `abonnes_${c}`, famille: 'abonnes', metal: m, seuil: s,
-    titre: t, image: `abonnes-${m}`, court: court(s), label: `Tu viens d'obtenir ${nombre(s)} abonnés`, but: `${nombre(s)} abonnés`, icone: '👥' })),
+    titre: t, image: `abonnes-${m}`, court: court(s), label: `Tu as gagné ${nombre(s)} abonnés`, but: `${nombre(s)} abonnés gagnés`, icone: '👥' })),
   ...[['rookie', 'Rookie', 50, 'bronze', 1], ['amateur', 'Amateur', 100, 'argent', 1], ['pro', 'Pro', 500, 'or', 1], ['goat', 'GOAT', 1000, 'or', 2],
     ['1k5', '1K5 Club', 1500, 'platine', 2], ['5k', '5K Club', 5000, 'or', 3], ['10k', '10K Club', 10000, 'emeraude', 3]].map(([c, t, s, m, d]) => ({ cle: `revenus_${c}`, famille: 'revenus', metal: m, seuil: s,
     titre: t, image: c.endsWith('k') || c === '1k5' ? `club-${m}` : `revenus${d > 1 ? d : ''}-${m}`, forme: s >= 1000 ? 'hexagone' : 'cercle', court: c === 'goat' ? 'GOAT' : `$${s >= 1000 ? `${s / 1000}K` : s}`, icone: '💰',
     label: c === 'goat' ? 'Tu as gagné 1 000 $ sur les 28 derniers jours' : `Tu as gagné ${nombre(s)} $ au total`,
-    but: c === 'goat' ? '1 000 $ sur 28 jours' : `${nombre(s)} $ au total` })),
+    but: c === 'goat' ? '1 000 $ gagnés en 28 jours' : `${nombre(s)} $ gagnés au total` })),
   ...[['bronze', 10], ['argent', 30], ['or', 50], ['platine', 99]].map(([m, s]) => ({ cle: `regularite_${m}`, famille: 'regularite', metal: m, seuil: s,
     titre: `Régularité ${NOM_METAL[m]}`, image: `regularite-${m}`, court: `${s}J`, icone: '🔥',
-    label: `Tu as envoyé ton update ${s} jours d'affilée`, but: `${s} jours d'affilée` })),
+    label: `Tu as posté un résultat ${s} jours d'affilée`, but: `Un résultat posté ${s} jours d'affilée` })),
 ];
-const FAMILLES = [['banger', 'Banger', 'Une vidéo, ses vues en 24 h'], ['compte', 'Compte', 'Les vues de ton compte au total'],
-  ['abonnes', 'Abonnés', 'Tes abonnés'], ['revenus', 'Revenus', 'Ce que tu as gagné'], ['regularite', 'Régularité', 'Ta meilleure série d\'updates envoyées jour après jour']];
+const FAMILLES = [['banger', 'Vues', 'Les vues de ta meilleure vidéo'], ['compte', 'Compte', 'Les vues de ton compte au total'],
+  ['abonnes', 'Abonnés', 'Tes abonnés'], ['revenus', 'Revenus', 'Ce que tu as gagné'], ['regularite', 'Régularité', 'Ta meilleure série de jours avec un résultat posté']];
 const PAR_CLE = Object.fromEntries(TROPHEES.map((t) => [t.cle, t]));
 // Prestige : le métal d'abord (bronze < argent < or < platine < émeraude), puis le palier dans sa famille.
 const RANG_METAL = { bronze: 1, argent: 2, or: 3, platine: 4, emeraude: 5 };
@@ -51,14 +52,6 @@ function vitrine(obtenus = []) {
   const tries = obtenus.slice().sort((a, b) => prestige(b) - prestige(a));
   return { pieces: tries.slice(0, 4), top: tries[0] };
 }
-// Les leçons conseillées pour décrocher un trophée (liens de la formation).
-const LECONS = {
-  banger: [['hook', 'Améliorer ton hook'], ['engagement', 'Améliorer l\'engagement'], ['watchtime', 'Améliorer le watchtime'], ['gardeCeQuiMarche', 'Garde ce qui marche']],
-  compte: [['gardeCeQuiMarche', 'Garde ce qui marche'], ['watchtime', 'Améliorer le watchtime'], ['routine', 'Ta routine de travail']],
-  abonnes: [['engagement', 'Améliorer l\'engagement'], ['hook', 'Améliorer ton hook']],
-  revenus: [['monetisation', 'Rejoindre la monétisation'], ['gardeCeQuiMarche', 'Garde ce qui marche']],
-  regularite: [['routine', 'Ta routine de travail']],
-};
 
 const SIGNAUX = {
   vues: (v) => Number(v.res_vues) >= 10000 && `Elle a fait ${nombre(v.res_vues)} vues en 24 h.`,
@@ -79,16 +72,18 @@ function meilleureSerie(jours) {
   return max;
 }
 
-function creerTrophees({ db, suivi, parcours, maintenant = () => new Date() }) {
+function creerTrophees({ db, suivi, parcours, resultatsDiscord, maintenant = () => new Date() }) {
   const iso = () => maintenant().toISOString();
+  db.exec('CREATE TABLE IF NOT EXISTS reglages_ovm (cle TEXT PRIMARY KEY, valeur TEXT)');
+  try { db.exec('ALTER TABLE trophees ADD COLUMN message_id TEXT'); } catch { /* déjà là */ }
   const q = {
     de: db.prepare('SELECT * FROM trophees WHERE discord_id = ? ORDER BY obtenu_le DESC, rowid DESC'),
-    ajouter: db.prepare('INSERT OR IGNORE INTO trophees (discord_id, cle, obtenu_le, publication_id) VALUES (?, ?, ?, ?)'),
+    ajouter: db.prepare('INSERT OR IGNORE INTO trophees (discord_id, cle, obtenu_le, publication_id, message_id, vu_le) VALUES (?, ?, ?, NULL, ?, ?)'),
     nonVus: db.prepare('SELECT * FROM trophees WHERE discord_id = ? AND vu_le IS NULL ORDER BY obtenu_le, rowid'),
     vu: db.prepare('UPDATE trophees SET vu_le = ? WHERE discord_id = ? AND cle = ? AND vu_le IS NULL'),
-    meilleureVideo: db.prepare('SELECT id, ok_vues FROM publications WHERE discord_id = ? AND ok_vues IS NOT NULL ORDER BY ok_vues DESC LIMIT 1'),
-    abonnes: db.prepare("SELECT MAX(abonnes) n FROM comptes_rendus WHERE discord_id = ? AND etat = 'valide'"),
-    joursEnvoyes: db.prepare('SELECT jour FROM comptes_rendus WHERE discord_id = ? AND envoye_le IS NOT NULL ORDER BY jour'),
+    membresDiscord: db.prepare('SELECT DISTINCT discord_id FROM resultats_discord'),
+    reglage: db.prepare('SELECT valeur FROM reglages_ovm WHERE cle = ?'),
+    regler: db.prepare('INSERT INTO reglages_ovm (cle, valeur) VALUES (?, ?) ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur'),
     resultats: db.prepare("SELECT * FROM publications WHERE discord_id = ? AND res_vues IS NOT NULL AND COALESCE(res_etat, '') <> 'corriger' ORDER BY id"),
     signaux: db.prepare('SELECT * FROM signaux_bangers WHERE discord_id = ?'),
     signal: db.prepare('INSERT OR IGNORE INTO signaux_bangers (discord_id, signal, publication_id, montre_le) VALUES (?, ?, ?, ?)'),
@@ -98,25 +93,40 @@ function creerTrophees({ db, suivi, parcours, maintenant = () => new Date() }) {
 
   const api = {
     TROPHEES, FAMILLES, METAUX,
-    // Mesures validées : meilleure vidéo, vues au total, abonnés, revenus au total et sur 28 jours.
+    // Mesures, d'après les résultats validés sur Discord : meilleure vidéo (vues), vues au total, abonnés gagnés,
+    // revenus au total et sur 28 jours, meilleure série de jours avec un résultat posté.
     mesures(discordId) {
-      const s = suivi.stats(discordId) || {};
-      const video = q.meilleureVideo.get(discordId);
-      return { banger: video ? Number(video.ok_vues) || 0 : 0, video: video ? video.id : null, compte: s.vuesTotal || 0,
-        abonnes: Number((q.abonnes.get(discordId) || {}).n) || 0, revenus: s.revenusTotal || 0, revenus28: s.revenus28 || 0,
-        regularite: meilleureSerie(q.joursEnvoyes.all(discordId).map((x) => x.jour)) };
+      const liste = resultatsDiscord ? resultatsDiscord.de(discordId) : [];
+      const depuis28 = new Date(maintenant().getTime() - 28 * 864e5).toISOString();
+      let banger = 0; let video = null; let compte = 0; let abonnes = 0; let revenus = 0; let revenus28 = 0;
+      for (const r of liste) {
+        if (r.vues > banger) { banger = r.vues; video = r.message_id; }
+        compte += r.vues; abonnes += r.abonnes; revenus += r.dollars;
+        if (String(r.poste_le) >= depuis28) revenus28 += r.dollars;
+      }
+      const jours = [...new Set(liste.map((r) => String(r.poste_le).slice(0, 10)))].sort();
+      return { banger, video, compte, abonnes, revenus, revenus28, regularite: meilleureSerie(jours) };
     },
     // Ajoute les trophées atteints, pas encore obtenus. Renvoie les nouveaux.
-    verifier(discordId) {
-      if (!parcours.get(discordId)) return [];
+    // messageId : le résultat Discord qui vient d'arriver (celui qui débloque) ; vu : déjà montré (rattrapage, sans fenêtre).
+    verifier(discordId, { messageId = null, vu = false } = {}) {
       const m = api.mesures(discordId);
       const nouveaux = [];
       for (const t of TROPHEES) {
         const valeur = t.cle === 'revenus_goat' ? m.revenus28 : m[t.famille];
         if (valeur < t.seuil) continue;
-        if (q.ajouter.run(discordId, t.cle, iso(), t.famille === 'banger' ? m.video : null).changes) nouveaux.push(PAR_CLE[t.cle]);
+        const declencheur = t.famille === 'banger' ? m.video : messageId;
+        if (q.ajouter.run(discordId, t.cle, iso(), declencheur, vu ? iso() : null).changes) nouveaux.push({ ...PAR_CLE[t.cle], message_id: declencheur });
       }
       return nouveaux;
+    },
+    // Une seule fois : les trophées déjà mérités sur les résultats Discord passés sont donnés sans annonce ni fenêtre.
+    rattraper() {
+      if (q.reglage.get('trophees_discord')) return 0;
+      let n = 0;
+      for (const { discord_id: id } of q.membresDiscord.all()) n += api.verifier(id, { vu: true }).length;
+      q.regler.run('trophees_discord', iso());
+      return n;
     },
     obtenus(discordId) { return q.de.all(discordId).filter((r) => PAR_CLE[r.cle]).map(enrichir); },
     vitrine(discordId) { return vitrine(api.obtenus(discordId)); },
@@ -160,7 +170,7 @@ function creerTrophees({ db, suivi, parcours, maintenant = () => new Date() }) {
   return api;
 }
 
-module.exports = { creerTrophees, TROPHEES, FAMILLES, METAUX, SIGNAUX, meilleureSerie, vitrine, prestige, LECONS };
+module.exports = { creerTrophees, TROPHEES, FAMILLES, METAUX, SIGNAUX, meilleureSerie, vitrine, prestige, PAR_CLE };
 
 // La pièce d'un trophée (SVG) : métal en dégradé, anneau, la valeur au centre. Grisée si pas encore obtenue.
 let nPiece = 0;

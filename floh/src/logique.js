@@ -181,4 +181,9 @@ const AIDE_RESULTAT = [
   'Ensuite, donne tes chiffres (laisse vide ce que tu n\'as pas) et ajoute des images en plus si tu veux.',
 ].join('\n');
 
-module.exports = { PALIERS, CLUBS, NIVEAUX, MAX_CLASSEMENT, ACCROCHES, PHRASES, AIDE_RESULTAT, clubDe, rangClub, grosWin, casDuWin, chiffresDuWin, nomCourt, classement, carteClassement, messageWin };
+// Le message qui accompagne la carte d'un trophée, dans le salon win du membre.
+function messageTrophee(mention, t) {
+  return `🏆 ${mention} vient de débloquer le trophée **${t.titre}** : ${t.action} !`;
+}
+
+module.exports = { PALIERS, CLUBS, NIVEAUX, MAX_CLASSEMENT, ACCROCHES, PHRASES, AIDE_RESULTAT, clubDe, rangClub, grosWin, casDuWin, chiffresDuWin, nomCourt, classement, carteClassement, messageWin, messageTrophee };

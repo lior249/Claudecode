@@ -6,7 +6,7 @@ const {
   TextInputBuilder, TextInputStyle, ChannelType, LabelBuilder, FileUploadBuilder, AttachmentBuilder, PermissionFlagsBits, SlashCommandBuilder, MessageFlags,
 } = require('discord.js');
 const { groupes, dollars } = require('./nombres');
-const { NIVEAUX, CLUBS, PALIERS, AIDE_RESULTAT, clubDe, grosWin, carteClassement, classement, messageWin } = require('./logique');
+const { NIVEAUX, CLUBS, PALIERS, AIDE_RESULTAT, clubDe, grosWin, carteClassement, classement, messageWin, messageTrophee } = require('./logique');
 
 const EPHEMERE = MessageFlags.Ephemeral;
 const REACTIONS = ['😱', '🔥', '🚀', '👍'];
@@ -244,8 +244,34 @@ function demarrerBot({ floh: f, config, journal = console }) {
   }
   // Un résultat validé (ou corrigé) part sur le site ; annulé ou refusé, il en est retiré.
   async function majSite(r) {
-    if (!r || r.test) return;
-    await envoyerSite({ resultats: [r.statut === 'approuve' ? await versSite(r) : { message_id: r.message_id, statut: 'retire' }] });
+    if (!r || r.test) return null;
+    return envoyerSite({ resultats: [r.statut === 'approuve' ? await versSite(r) : { message_id: r.message_id, statut: 'retire' }] });
+  }
+
+  // ---------- Les trophées (calculés par le site sur les résultats validés) ----------
+  // Dans le salon win du membre, en le mentionnant : d'abord le résultat qui débloque (sauf s'il vient de partir en gros win),
+  // puis, pour chaque trophée, sa carte carrée (dessinée par le site).
+  async function annoncerTrophees(r, liste) {
+    const miens = (liste || []).filter((t) => t && t.discord_id === r.auteur_id && t.message_id === r.message_id);
+    if (!miens.length || r.test || r.statut !== 'approuve') return null;
+    const g = await serveur();
+    const membre = await g.members.fetch(r.auteur_id).catch(() => null);
+    const niveau = niveauDuMembre(membre) || 'gratuit';
+    const s = await salon(R((NIVEAUX[niveau] || NIVEAUX.gratuit).salon));
+    if (!s) return `trophée de ${r.pseudo} non annoncé : salon win non réglé (/configurer).`;
+    try {
+      const frais = f.resultat(r.id);
+      if (!frais.win_id) { const m = await publierWin(s, frais, niveau); f.noterWin(frais.id, m.id, s.id); }
+      for (const t of miens) {
+        let fichier = null;
+        try {
+          const rep = await fetch(`${config.siteUrl}${t.carte}`, { signal: AbortSignal.timeout(20000) });
+          if (rep.ok) fichier = new AttachmentBuilder(Buffer.from(await rep.arrayBuffer()), { name: `trophee-${String(t.cle).replace(/[^a-z0-9_-]/gi, '')}.png` });
+        } catch (e) { journal.error('Floh : carte du trophée', e.message); }
+        await s.send({ content: messageTrophee(`<@${r.auteur_id}>`, t), ...(fichier ? { files: [fichier] } : {}), allowedMentions: { users: [r.auteur_id] } });
+      }
+      return null;
+    } catch (e) { return `trophée de ${r.pseudo} : ${e.message}`; }
   }
   // Tout renvoyer (au démarrage, puis toutes les 6 heures) : le site retire ce qui n'est plus validé.
   async function synchroSite() {
@@ -584,7 +610,9 @@ function demarrerBot({ floh: f, config, journal = console }) {
       // Validé et gros win : publié tout de suite dans le salon win ; annulé ou refusé : retiré s'il était parti.
       const soucis = res.resultat.statut === 'approuve' ? await publierGrosWin(res.resultat) : (await retirerGrosWin(res.resultat), null);
       if (soucis) await i.followUp({ content: `⚠️ ${soucis}`, flags: EPHEMERE }).catch(() => {});
-      await majSite(f.resultat(res.resultat.id));
+      const site = await majSite(f.resultat(res.resultat.id));
+      const souciTrophee = await annoncerTrophees(f.resultat(res.resultat.id), site?.trophees);
+      if (souciTrophee) await i.followUp({ content: `⚠️ ${souciTrophee}`, flags: EPHEMERE }).catch(() => {});
       return apresChangement(res.club);
     }
     if (action === 'modif') {
@@ -647,7 +675,10 @@ function demarrerBot({ floh: f, config, journal = console }) {
       const res = f.corriger(id, { vues: v('vues'), abonnes: v('abonnes'), dollars: v('dollars') });
       if (res.erreur) return i.reply({ content: res.erreur, flags: EPHEMERE });
       await i.update(await carte(res.resultat));
-      if (res.resultat.statut === 'approuve') await majSite(res.resultat);
+      if (res.resultat.statut === 'approuve') {
+        const souci = await annoncerTrophees(res.resultat, (await majSite(res.resultat))?.trophees);
+        if (souci) await i.followUp({ content: `⚠️ ${souci}`, flags: EPHEMERE }).catch(() => {});
+      }
       return apresChangement(res.club);
     }
   }
