@@ -13,7 +13,6 @@ const N = require('./pages-notifications');
 const K = require('./pages-eleves');
 const A = require('./pages-accueil');
 const T = require('./pages-classement');
-const OVM = require('./pages-ovm');
 const { creerParcours, enregistrerFlux } = require('./parcours');
 const { creerSuivi, QUESTIONS, jourLisible, heureDans } = require('./suivi');
 const { creerSinistres } = require('./sinistres');
@@ -503,17 +502,39 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     evenements.retirer(req.params.id);
     res.redirect(303, '/admin/evenements');
   });
-  // Le classement complet : public, sans connexion, sans limite.
-  const estAccompagnement = (session) => Boolean(session && parcours.get(session.id) && !parcours.get(session.id).retire_le);
+  // Le classement (top 100) : visible sans connexion ; les résultats viennent de Discord (Floh).
   app.get('/classement', (req, res) => {
     const session = lireSession(req, config.secretApp);
-    res.send(OVM.pageClassementPublic({ liste: classement(), session, accompagnement: estAccompagnement(session) }));
+    const liste = classement();
+    const moi = session ? liste.find((m) => m.id === session.id) : null;
+    const actifs = evenements.actifs().map((e) => ({ ...e, etat: evenements.etat(e), nb: evenements.inscrits(e.id).length }));
+    const choisi = req.query.vue === 'evenement' ? (actifs.find((e) => String(e.id) === String(req.query.e)) || actifs.find((e) => e.etat === 'en_cours') || actifs[0]) : null;
+    res.send(T.pageClassement(config, { espace: espaceDe(session), top: liste.slice(0, 100), total: liste.length, monRang: moi ? moi.rang : null,
+      totalRevenus: liste.reduce((t, m) => t + m.revenus, 0), totalMembres: liste.length,
+      evenements: actifs, evenementChoisi: choisi, classements: choisi ? classementsDe(choisi) : {}, moi: session ? session.id : null }));
   });
+  // Profil d'un membre du top 100 (le sien, ou n'importe lequel pour le coach).
   app.get('/classement/:id', (req, res) => {
     const session = lireSession(req, config.secretApp);
-    const m = classement().find((x) => x.id === req.params.id);
-    if (!m) return res.status(404).send(P.pageMessage(config, 'Introuvable', 'Ce membre n\'a pas encore de résultat validé.', { lien: '/classement', texteLien: 'Classement' }));
-    res.send(OVM.pageProfilPublic({ m, resultats: resultatsDiscord.de(m.id), session, accompagnement: estAccompagnement(session) }));
+    const liste = classement();
+    const m = liste.find((x) => x.id === req.params.id);
+    if (!m || (m.rang > 100 && (!session || (session.id !== m.id && session.id !== config.discord.adminId)))) {
+      res.status(404).send(P.pageMessage(config, 'Profil privé', 'Seuls les profils du top 100 sont visibles.', { lien: '/classement', texteLien: 'Classement' }));
+      return;
+    }
+    const p = parcours.get(m.id) || { discord_id: m.id, pseudo: m.pseudo };
+    const moi = session ? parcours.get(session.id) : null;
+    const concurrence = moi ? communaute.concurrents(session.id).find((c) => c.autre === m.id) : null;
+    const relation = moi && !moi.retire_le && session.id !== m.id && parcours.get(m.id) ? {
+      suit: communaute.suit(session.id, m.id), concurrent: Boolean(concurrence), concurrenceId: concurrence && concurrence.id,
+      peutDefier: communaute.peutConcourir(session.id) && communaute.peutConcourir(m.id),
+      message: { suivi: 'Tu le suis : tu recevras ses nouveaux résultats.', retire: 'Tu ne le suis plus.', defi: 'Invitation envoyée : Bob le prévient.' }[req.query.fait],
+      erreur: req.query.erreur ? String(req.query.erreur).slice(0, 200) : null } : null;
+    // Les chiffres viennent des résultats validés sur Discord.
+    const stats = { ...(suivi.stats(m.id) || {}), revenusTotal: m.dollars, vues: m.vues, abonnes: m.abonnes };
+    res.send(PF.pageProfilPublic(config, { espace: espaceDe(session), parcours: p, nom: m.nom, avatar: m.avatar, role: m.elite ? 'elite' : 'membre',
+      stats, jours: m.jours, chaine: m.chaine, trophees: parcours.get(m.id) ? trophees.obtenus(m.id) : [], totalTrophees: trophees.TROPHEES.length,
+      tableau: suivi.tableau(m.id), relation, vueCoach: Boolean(session && session.id === config.discord.adminId), badges: evenements.badgesDe(m.id) }));
   });
 
   // Floh envoie les résultats validés sur Discord (clé secrète partagée, FLOH_CLE).

@@ -1,6 +1,6 @@
 # Le nouveau site OVM Online (plan)
 
-Version du 5 décembre 2026. Le site s'appelle **OVM Online** et reste sur **overmaxx.online**. C'est ma compréhension de ta demande, à valider avant que je code. Le design suivra la DA que tu vas m'envoyer. Les points marqués **[?]** attendent ta réponse.
+Version du 5 décembre 2026. Le site s'appelle **OVM Online** et reste sur **overmaxx.online**. C'est ma compréhension de ta demande, à valider avant que je code. Le design garde ta DA actuelle (noir et vert), sans rose. Les points marqués **[?]** attendent ta réponse.
 
 ## 1. Le principe
 
@@ -125,7 +125,7 @@ Toutes répondues. Prochaine étape : ta DA (image), puis je code.
 
 ## 10. Avancement
 
-1. ✅ **Classement public relié à Discord + nouvelle DA** : Floh envoie chaque résultat validé (ou retiré) au site, et tout renvoie au démarrage puis toutes les 6 heures. Le classement `/classement` est public, sans limite, par club ; chaque membre a son profil public. Sous l'Overmaxx 30, sur Discord, un lien mène au classement complet. Nouvelle barre du bas : Profil, Parcours, Coach, Classement.
+1. ✅ **Classement public relié à Discord + nouvelle DA** : Floh envoie chaque résultat validé (ou retiré) au site, et tout renvoie au démarrage puis toutes les 6 heures. Le classement `/classement` garde ton ancien affichage (top 100, podium, classement général, événements), visible sans connexion, avec les chiffres de Discord. Sous l'Overmaxx 30, sur Discord, un lien y mène. Barre du bas : Profil, Parcours, Coach, Classement, l'onglet actif en rond vert lumineux. Couleurs, profil et barre de progression : comme avant.
 2. ⏳ Parcours et gros coachings.
 3. ⏳ Maintenance et tableau Kanban.
 4. ⏳ Chat avec le coach.

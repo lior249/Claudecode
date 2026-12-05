@@ -42,25 +42,19 @@ test('classement public : résultats envoyés par Floh, clubs, ordre par dollars
       r('10004', '20001', 'Kodjo', 'accompagnement', 100000, 100, 600, '2026-12-02'),
     ] })).json();
     assert.strictEqual(rep.recus, 4);
-    // Sans connexion : la page est visible.
+    // Sans connexion : l'ancien classement est visible, avec les chiffres de Discord.
     const page = await (await m.get('/classement', { cookie: '' })).text();
-    assert.match(page, /14 610 \$/, 'total généré dans OVM Space');
-    assert.match(page, /Se connecter/);
-    const ordre = ['Kodjo', 'Awa', 'Esi'].map((n) => page.indexOf(`>${n}</span>`));
+    assert.match(page, /Revenus générés sur Overmaxx/);
+    assert.match(page, /\$14[\s\u202f,.]?610/, 'total généré');
+    const ordre = ['Kodjo', 'Awa', 'Esi'].map((n) => page.indexOf(`>${n}</a>`));
     assert.ok(ordre.every((x, i) => x > 0 && (i === 0 || x > ordre[i - 1])), `ordre ${ordre}`);
-    assert.match(page, /Le record OVM Space[\s\S]*9 <em>800<\/em>[\s\S]*Kodjo<\/b> · une seule vidéo/, 'le record en une vidéo');
-    assert.match(page, /Kodjo<\/span> <span class="o-cl" title="10K Club">💎/);
-    assert.match(page, /<b>1<\/b><span>💎 10K Club<\/span>[\s\S]*<b>1<\/b><span>🔥 5K Club et \+<\/span>[\s\S]*<b>2<\/b><span>🐐 GOAT et \+/);
-    assert.match(page, /Les plus grosses vidéos[\s\S]*Kodjo[\s\S]*3,4M vues/);
-    assert.match(page, /niv-accompagnement">Kodjo/);
     // Profil public.
     const profil = await (await m.get('/classement/20001', { cookie: '' })).text();
-    assert.match(profil, /10 400 \$/);
-    assert.match(profil, /2 résultats validés/);
+    assert.match(profil, /\$10[\s\u202f,.]?400/);
     assert.strictEqual((await m.get('/classement/99999', { cookie: '' })).status, 404);
     // Validation annulée sur Discord : le résultat sort.
     await envoyer({ resultats: [{ message_id: '10004', statut: 'retire' }] });
-    assert.match(await (await m.get('/classement/20001', { cookie: '' })).text(), /9 800 \$/);
+    assert.match(await (await m.get('/classement/20001', { cookie: '' })).text(), /\$9[\s\u202f,.]?800/);
     // Synchro complète : ce qui n'est pas renvoyé disparaît.
     assert.deepStrictEqual(await (await envoyer({ complet: true, resultats: [r('10002', '20002', 'Awa', 'community', 1250000, 900, 4210, '2026-12-02')] })).json(), { recus: 1, erreurs: 0 });
     assert.doesNotMatch(await (await m.get('/classement', { cookie: '' })).text(), /Kodjo/);

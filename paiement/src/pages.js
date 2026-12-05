@@ -398,14 +398,14 @@ const STYLE_ESPACE = `
   .espace { min-height:100vh; }
   main.espace-contenu { max-width:1480px; margin:0 auto; padding:20px 20px 56px; }
   /* Barre du bas (élèves, sur téléphone) : Classement, Remarques, Rappels, Profil. */
-  /* Barre du bas (DA OVM) : pilule flottante, l'onglet actif devient un rond rose lumineux. */
+  /* Barre du bas (DA OVM) : pilule flottante, l'onglet actif devient un rond vert lumineux. */
   .barre-bas { position:fixed; z-index:25; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); display:grid; grid-template-columns:repeat(4, 1fr); align-items:center; height:70px; padding:0 6px;
     border-radius:35px; background:rgba(28,28,28,.86); border:1px solid rgba(255,255,255,.07); box-shadow:0 20px 40px -10px #000; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
   .barre-bas a { position:relative; display:flex; flex-direction:column; align-items:center; gap:2px; padding:2px; color:#7c7c7c; text-decoration:none; font-size:10.5px; font-weight:600; }
   .barre-bas a .icone-bb { display:grid; place-items:center; width:40px; height:40px; border-radius:50%; transition:background .2s, box-shadow .2s; }
   .barre-bas svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
   .barre-bas a.actif { color:#fff; } .barre-bas a.actif > span:last-child { display:none; }
-  .barre-bas a.actif .icone-bb { color:#22000f; background:radial-gradient(120% 140% at 30% 20%,#ffb3dd 0,#ff5cb4 35%,#ff2f97 75%); box-shadow:0 0 22px -2px rgba(255,47,151,.75); }
+  .barre-bas a.actif .icone-bb { color:#0d1200; background:radial-gradient(120% 140% at 30% 20%,#f0ffb8 0,#dcf86a 35%,#c8f23a 75%); box-shadow:0 0 22px -2px rgba(200,242,58,.7); }
   .avec-barre-bas main.espace-contenu { padding-bottom:120px; }
   .barre-bas .icone-bb { position:relative; }
   .barre-bas .compteur-bb { position:absolute; top:-3px; right:-6px; min-width:17px; height:17px; padding:0 4px; border-radius:9px; background:#ff3b30; color:#fff;
