@@ -289,7 +289,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
     const g = await serveur();
     const ok = new Set();
     for (const id of ids) {
-      const membre = await g.members.fetch(id).catch(() => null);
+      const membre = g.members.cache.get(id) || await g.members.fetch(id).catch(() => null);
       const droit = membre && (c.public === 'tous' || niveauDuMembre(membre) === c.public) && (!roles.length || roles.some((x) => membre.roles.cache.has(x)));
       if (droit) ok.add(id); else await r.users.remove(id).catch(() => {});
     }
@@ -713,7 +713,11 @@ function demarrerBot({ floh: f, config, journal = console }) {
 
   async function commande(i) {
     if (!estAdmin(i.user.id)) return i.reply({ content: 'Cette commande est réservée au coach.', flags: EPHEMERE });
-    if (i.commandName === 'concours-gerer') return i.reply({ ...listeConcours(), flags: EPHEMERE, allowedMentions: { parse: [] } });
+    if (i.commandName === 'concours-gerer') {
+      // Réponse réservée tout de suite (Discord n'attend que 3 secondes), puis la liste.
+      await i.deferReply({ flags: EPHEMERE });
+      return i.editReply({ ...listeConcours(), allowedMentions: { parse: [] } });
+    }
     if (i.commandName === 'ovm-concours') {
       if (!R('salon_concours')) return i.reply({ content: 'Règle d\'abord le salon des concours : `/configurer concours:#concours`.', flags: EPHEMERE });
       const gagnants = i.options.getInteger('gagnants');

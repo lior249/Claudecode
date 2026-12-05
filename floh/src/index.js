@@ -25,5 +25,9 @@ if (!/^\d{1,2}:\d{2}$/.test(config.heureMaj)) {
   process.exit(1);
 }
 
+// Une erreur imprévue est notée dans les journaux, sans arrêter Floh.
+process.on('unhandledRejection', (e) => console.error('Floh : erreur non gérée', e));
+process.on('uncaughtException', (e) => console.error('Floh : exception non gérée', e));
+
 const floh = creerFloh({ base: ouvrirBase(config.fichierBase), fuseau: config.fuseau, heureMaj: config.heureMaj });
 demarrerBot({ floh, config });
