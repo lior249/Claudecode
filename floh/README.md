@@ -98,7 +98,7 @@ Floh doit pouvoir écrire et ajouter des réactions dans tous ces salons, et men
 
 **Toi, à tout moment, dans ton salon de notifications** : chaque résultat rempli y arrive sous forme de carte (texte, chiffres, captures), avec une mention pour la notification sur ton téléphone.
 - **Valider**, **Demander une modification** (tu écris ce qu'il doit changer : Floh le lui envoie en privé et remet un bouton « Modifier mon résultat » sous son post ; sa carte se met à jour quand il corrige), **Corriger** les chiffres toi-même, ou **Refuser**.
-- Tu peux **annuler ta décision** jusqu'à la publication de 18 h.
+- Une fois ta décision prise, la carte disparaît. Pour **annuler une validation**, retire le ✅ du post (appui long sur la réaction ✅, puis retire celle de Floh) : le résultat sort du classement, le ❗ revient et une nouvelle carte arrive chez toi. Possible jusqu'à la publication de 18 h.
 - À **17 h 30**, s'il reste des résultats pas encore validés, Floh t'envoie un rappel dans ce même salon, avec un lien vers chaque carte.
 
 **Dès que tu valides** (ou annules, ou corriges) un résultat :

@@ -19,7 +19,7 @@ Le bot s'appelle **Floh** (Flohbot). Il remplace tous les anciens bots (Bob, Plu
 ## 2. La validation
 
 1. Une fois le résultat rempli, la réponse de Floh disparaît de #wins-free : il ne reste que le post, avec ❗ (en attente) puis ✅ (validé). Le résultat reste enregistré.
-2. Chaque résultat rempli arrive sous forme de **carte dans ton salon de notifications** (privé), avec une mention. Boutons : **Valider**, **Demander une modification** (ton message est envoyé au membre, et le bouton « Modifier mon résultat » revient sous son post), **Corriger**, **Refuser**, **Voir le post**. Tu peux annuler ta décision jusqu'à 18 h.
+2. Chaque résultat rempli arrive sous forme de **carte dans ton salon de notifications** (privé), avec une mention. Boutons : **Valider**, **Demander une modification** (ton message est envoyé au membre, et le bouton « Modifier mon résultat » revient sous son post), **Corriger**, **Refuser**, **Voir le post**. Une fois ta décision prise, la carte disparaît. Pour annuler une validation, retire le ✅ du post : le résultat sort du classement, le ❗ revient et une nouvelle carte arrive (jusqu'à 18 h).
 3. À **17 h 30 (GMT)**, s'il reste des résultats pas encore validés, Floh te le rappelle dans ce salon, avec un lien vers chaque carte.
 4. **Dès que tu valides** (ou annules, ou corriges) : totaux, rôle de club et classement #ranking-stats à jour tout de suite, sans aucune mention.
 5. À **18 h (GMT)** : les gros wins validés depuis la veille sont publiés, puis **un seul @everyone** par salon win. C'est la seule mention de la journée. `/valider` permet de les publier tout de suite.

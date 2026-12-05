@@ -108,8 +108,8 @@ function carteNotif(r, { guildId, images = [], heureMaj }) {
 
 function demarrerBot({ floh: f, config, journal = console }) {
   const client = new Client({
-    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers],
-    partials: [Partials.Message, Partials.Channel],
+    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessageReactions],
+    partials: [Partials.Message, Partials.Channel, Partials.Reaction, Partials.User],
   });
   const R = (cle) => f.reglage(cle);
   const heureMaj = config.heureMaj.replace(':', ' h ').replace(' h 00', ' h');
@@ -348,6 +348,27 @@ function demarrerBot({ floh: f, config, journal = console }) {
     } catch (e) { journal.error('Floh : nouveau résultat', e.message); }
   });
 
+  // Tu retires le ✅ d'un post validé : la validation est annulée (tant que le gros win n'est pas parti).
+  async function retraitValidation(messageId) {
+    const r = f.parMessage(messageId);
+    if (!r || r.test || r.statut !== 'approuve' || r.applique) return;
+    const res = f.decider(r.id, 'complet');
+    if (res.erreur) return;
+    await marquer(res.resultat);
+    await signalerResultat(res.resultat);
+    await apresChangement(res.club);
+  }
+  const estValide = (reaction) => reaction.emoji?.name === '✅';
+  client.on(Events.MessageReactionRemove, (reaction, user) => {
+    if (estValide(reaction) && user.id === client.user.id) retraitValidation(reaction.message.id).catch((e) => journal.error('Floh : ✅ retiré', e.message));
+  });
+  client.on(Events.MessageReactionRemoveEmoji, (reaction) => {
+    if (estValide(reaction)) retraitValidation(reaction.message.id).catch((e) => journal.error('Floh : ✅ retiré', e.message));
+  });
+  client.on(Events.MessageReactionRemoveAll, (msg) => {
+    retraitValidation(msg.id).catch((e) => journal.error('Floh : réactions retirées', e.message));
+  });
+
   client.on(Events.MessageDelete, async (msg) => {
     try {
       const r = f.supprimerMessage(msg.id);
@@ -459,7 +480,10 @@ function demarrerBot({ floh: f, config, journal = console }) {
     if (['ok', 'non', 'annuler'].includes(action)) {
       const res = f.decider(id, { ok: 'approuve', non: 'refuse', annuler: 'complet' }[action]);
       if (res.erreur) return i.reply({ content: res.erreur, flags: EPHEMERE });
-      await i.update(await carte(res.resultat));
+      // Décision prise : la carte disparaît (pour annuler une validation, retire le ✅ du post).
+      await i.deferUpdate();
+      await i.message.delete().catch(() => {});
+      f.noterNotif(res.resultat.id, null);
       await marquer(res.resultat);
       return apresChangement(res.club);
     }
