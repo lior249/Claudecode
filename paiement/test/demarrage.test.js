@@ -181,3 +181,42 @@ test('gros coaching : à valider 30 minutes avant la fin', () => {
   t = new Date('2026-12-12T15:30:00Z');
   assert.deepStrictEqual(dm.aValider().map((e) => e.discord_id), ['444444']);
 });
+
+test('chat : bulles, « Vu », réponse du coach dans le même fil, demande du coaching de démarrage', async () => {
+  let t = new Date('2026-12-07T10:00:00Z');
+  const m = await monter({ config: configTest({ PARCOURS_OVM: 'oui' }), maintenant: () => t });
+  try {
+    const lui = { cookie: cookieSession(F, 'bilal') };
+    m.parcours.assurer(F, { pseudo: 'bilal' });
+    let page = await (await m.get('/remarques', lui)).text();
+    assert.match(page, /Envoyer un message/);
+    assert.match(page, /Demander de l&#39;aide|Demander de l'aide/);
+    assert.ok(!page.includes('Demander le coaching de démarrage'));
+    let r = await m.poster('/remarques/ecrire', { texte: 'Bonjour coach, une question sur le test 3.' }, lui);
+    assert.strictEqual(r.headers.get('location'), '/remarques');
+    page = await (await m.get('/remarques', lui)).text();
+    assert.match(page, /bulle moi[^>]*>[\s\S]*une question sur le test 3/);
+    assert.ok(!/<b>Vu<\/b>/.test(page), 'pas encore vu');
+    // Le coach ouvre la conversation, puis répond.
+    assert.match(await (await m.get('/admin/chat', coach)).text(), /bilal[\s\S]*pastille">1</);
+    assert.match(await (await m.get(`/admin/chat/${F}`, coach)).text(), /une question sur le test 3/);
+    r = await m.poster(`/admin/chat/${F}`, { texte: 'Regarde la leçon 2, puis renvoie.' }, coach);
+    assert.strictEqual(r.headers.get('location'), `/admin/chat/${F}`);
+    page = await (await m.get('/remarques', lui)).text();
+    assert.match(page, /<b>Vu<\/b>/);
+    assert.match(page, /bulle lui[^>]*>[\s\S]*Regarde la leçon 2/);
+    assert.match(await (await m.get(`/admin/chat/${F}`, coach)).text(), /Regarde la leçon 2[\s\S]*<b>Vu<\/b>/);
+    // Délai dépassé : la demande se fait depuis le chat.
+    const j4 = jourPlus(t, 4);
+    await m.poster('/admin/gros-coachings/dispo', { creneau: `${j4}|a` }, coach);
+    await m.poster('/parcours/gros-coaching', { creneau: `${j4}|a` }, lui);
+    t = new Date(`${j4}T09:00:00Z`);
+    page = await (await m.get('/remarques', lui)).text();
+    assert.match(page, /Demander le coaching de démarrage/);
+    r = await m.poster('/parcours/demander', { retour: 'chat', texte: '' }, lui);
+    assert.strictEqual(r.headers.get('location'), '/remarques?fait=demande');
+    page = await (await m.get('/remarques', lui)).text();
+    assert.match(page, /titre-b">Demander le coaching de démarrage/);
+    assert.ok(!page.includes('<button type="submit">Demander le coaching de démarrage'));
+  } finally { await m.fermer(); }
+});

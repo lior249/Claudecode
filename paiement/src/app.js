@@ -33,6 +33,7 @@ const { creerUpdatesMois } = require('./updates-mois');
 const { lienCompte } = require('./tiktok');
 const PF = require('./pages-profil');
 const DM = require('./pages-demarrage');
+const CH = require('./pages-chat');
 const { creerDemarrage } = require('./demarrage');
 const { roleLePlusHaut } = require('./pages-classement');
 const { verifierReponses } = require('./formulaires');
@@ -1495,8 +1496,13 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     const x = membreParcours(req, res, '/parcours');
     if (!x) return;
     const r = demarrage.demander(x.session.id, req.body.texte);
-    if (!r.erreur) prevenir('activiteEleve', x.p, `**demande le coaching de démarrage** (délai dépassé)${r.etat.demande_texte ? ` : « ${r.etat.demande_texte.slice(0, 300)} »` : ''}. Autorise-le quand vous en avez parlé.`, '/admin/gros-coachings');
-    res.redirect(303, r.erreur ? '/parcours' : '/parcours?fait=demande');
+    if (!r.erreur) {
+      // La demande arrive aussi dans le chat avec le coach.
+      messages.ecrireAuCoach(x.session.id, { texte: r.etat.demande_texte || 'Je demande à replanifier mon coaching de démarrage.', sujet: 'Demander le coaching de démarrage' });
+      prevenir('activiteEleve', x.p, `**demande le coaching de démarrage** (délai dépassé)${r.etat.demande_texte ? ` : « ${r.etat.demande_texte.slice(0, 300)} »` : ''}. Réponds-lui dans le chat, puis autorise-le dans Gros coachings.`, `/admin/chat/${encodeURIComponent(x.session.id)}`);
+    }
+    const chat = req.body.retour === 'chat';
+    res.redirect(303, r.erreur ? (chat ? '/remarques' : '/parcours') : (chat ? '/remarques?fait=demande' : '/parcours?fait=demande'));
   });
 
   // Coach : disponibilités des gros coachings, élèves bloqués, étapes à valider, tests des élèves.
@@ -2549,6 +2555,15 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     if (!x) return;
     commandes.db.prepare(`INSERT INTO profils_membres (discord_id, remarques_vues_le, maj_le) VALUES (?, ?, ?)
       ON CONFLICT(discord_id) DO UPDATE SET remarques_vues_le = excluded.remarques_vues_le`).run(x.p.discord_id, new Date().toISOString(), new Date().toISOString());
+    if (config.parcoursOvm) {
+      const id = x.p.discord_id;
+      const dm = demarrage.etat(id);
+      const fait = { envoye: 'Message envoyé à ton coach.', demande: 'Demande envoyée : ton coach va te répondre ici.' }[req.query.fait];
+      return res.send(CH.pageChatEleve(config, { espace: { ...x.espace, remarquesNouvelles: 0 },
+        fil: CH.filDe({ remarques: parcours.remarques(id), envoyes: messages.envoyesPar(id, 300) }),
+        presetDemarrage: Boolean(dm && dm.phase === 'delai' && !dm.demande_le),
+        message: req.query.erreur ? { erreur: true, texte: String(req.query.erreur).slice(0, 200) } : fait ? { texte: fait } : null }));
+    }
     res.send(PF.pageRemarques(config, { espace: { ...x.espace, remarquesNouvelles: 0 }, remarques: parcours.remarques(x.p.discord_id),
       envoyes: messages.envoyesPar(x.p.discord_id), fait: req.query.fait === 'envoye', erreur: req.query.erreur ? String(req.query.erreur).slice(0, 200) : null }));
   });
@@ -2632,7 +2647,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     const r = messages.ecrireAuCoach(x.p.discord_id, { texte: c.texte, images: imgs, sujet: c.sujet });
     if (r.erreur) return res.redirect(303, `/aide?erreur=${encodeURIComponent(r.erreur)}`);
     prevenir('messageAuCoach', r.message, x.p);
-    return res.redirect(303, '/aide?fait=1');
+    return res.redirect(303, config.parcoursOvm ? '/remarques?fait=envoye' : '/aide?fait=1');
   });
   // L'élève écrit au coach : rangé dans À traiter, et Bob prévient le coach.
   app.post('/remarques/ecrire', formulaire, (req, res) => {
@@ -2642,7 +2657,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     const r = messages.ecrireAuCoach(x.p.discord_id, { texte: req.body.texte, images: imgs });
     if (r.erreur) return res.redirect(303, `/remarques?erreur=${encodeURIComponent(r.erreur)}`);
     prevenir('messageAuCoach', r.message, x.p);
-    return res.redirect(303, '/remarques?fait=envoye');
+    return res.redirect(303, config.parcoursOvm ? '/remarques' : '/remarques?fait=envoye');
   });
   // Coach : lire un message d'élève, y répondre (un message à lui seul), ou le marquer traité.
   const messageRecuDe = (req, res) => {
@@ -2650,10 +2665,41 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     if (!m) res.status(404).send(P.pageMessage(config, 'Introuvable', 'Ce message n\'existe pas.', { lien: '/admin/a-traiter', texteLien: 'À traiter' }));
     return m;
   };
+  // Chat du coach : toutes les conversations, puis le fil d'un élève.
+  app.get('/admin/chat', (req, res) => {
+    if (!estAdmin(req, res, '/admin/chat')) return;
+    const nonLus = messages.nonLusParMembre();
+    const liste = parcours.tous().filter((p) => !p.retire_le).map((p) => {
+      const fil = CH.filDe({ remarques: parcours.remarques(p.discord_id), envoyes: messages.envoyesPar(p.discord_id, 5) });
+      const dernier = fil[fil.length - 1] || null;
+      return { id: p.discord_id, nom: nomEleveGc(p.discord_id), dernier, nonLus: nonLus.get(p.discord_id) || 0 };
+    }).sort((a, b) => (b.nonLus > 0) - (a.nonLus > 0) || String((b.dernier || {}).le || '').localeCompare(String((a.dernier || {}).le || '')) || a.nom.localeCompare(b.nom, 'fr'));
+    res.send(CH.pageConversations(config, { espace: espaceDe(lireSession(req, config.secretApp)), liste }));
+  });
+  app.get('/admin/chat/:id', (req, res) => {
+    if (!estAdmin(req, res, '/admin/chat')) return;
+    const p = parcours.get(req.params.id);
+    if (!p) return res.status(404).send(P.pageMessage(config, 'Introuvable', 'Cet élève n\'existe pas.', { lien: '/admin/chat', texteLien: 'Chat' }));
+    messages.marquerLusDe(p.discord_id);
+    const vu = (commandes.db.prepare('SELECT remarques_vues_le v FROM profils_membres WHERE discord_id = ?').get(p.discord_id) || {}).v || null;
+    res.send(CH.pageChatCoach(config, { espace: espaceDe(lireSession(req, config.secretApp)), id: p.discord_id, nom: nomEleveGc(p.discord_id),
+      fil: CH.filDe({ remarques: parcours.remarques(p.discord_id), envoyes: messages.envoyesPar(p.discord_id, 300), vuParEleveLe: vu }),
+      message: req.query.erreur ? { erreur: true, texte: String(req.query.erreur).slice(0, 200) } : null }));
+  });
+  app.post('/admin/chat/:id', formulaire, (req, res) => {
+    if (!estAdmin(req, res, '/admin/chat')) return;
+    const id = String(req.params.id);
+    const r = messages.envoyer({ titre: null, texte: req.body.texte, images: imagesDe(req.body), ids: [id] });
+    if (r.erreur) return res.redirect(303, `/admin/chat/${encodeURIComponent(id)}?erreur=${encodeURIComponent(r.erreur)}`);
+    diffuser(r.envoi, r.remarques);
+    messages.marquerTraitesDe(id);
+    res.redirect(303, `/admin/chat/${encodeURIComponent(id)}`);
+  });
   app.get('/admin/messages-recus/:id', (req, res) => {
     if (!estAdmin(req, res, `/admin/messages-recus/${encodeURIComponent(req.params.id)}`)) return;
     const m = messageRecuDe(req, res);
     if (!m) return;
+    if (config.parcoursOvm) return res.redirect(302, `/admin/chat/${encodeURIComponent(m.discord_id)}#m${m.id}`);
     messages.marquerLu(m.id);
     const nom = (qProfils.get.get(m.discord_id) || {}).prenom || (m.parcours && m.parcours.pseudo) || m.discord_id;
     res.send(PF.pageMessageRecu(config, { espace: espaceDe(lireSession(req, config.secretApp)), m, nom, fait: req.query.fait === 'repondu' }));

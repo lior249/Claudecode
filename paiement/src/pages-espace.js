@@ -70,6 +70,7 @@ function navEspace(espace = {}) {
       { cle: 'calendrier', libelle: 'Calendrier', lien: '/admin', icone: 'calendrier' },
       { cle: 'eleves', libelle: 'Élèves Elite', lien: '/admin/eleves', icone: 'eleves' },
       { cle: 'gros-coachings', libelle: 'Gros coachings', lien: '/admin/gros-coachings', icone: 'calendrier' },
+      { cle: 'chat', libelle: 'Chat', lien: '/admin/chat', icone: 'remarques' },
       { cle: 'formation', libelle: 'Formation', lien: '/formation', icone: 'formation' },
       ...(espace.ressources ? [{ cle: 'ressources', libelle: 'Ressources', lien: '/ressources', icone: 'ressources' }] : []));
   }

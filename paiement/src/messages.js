@@ -89,6 +89,10 @@ function creerMessages({ db, parcours, maintenant = () => new Date() }) {
     traitesRecents(n = 10) { return q.traites.all(new Date(maintenant().getTime() - 7 * 86400000).toISOString(), n).map((m) => ({ ...m, parcours: parcours.get(m.discord_id) })); },
     envoyesPar(discordId, n = 20) { return q.deMembre.all(String(discordId), n).map((m) => ({ ...m, images: images(m.images) })); },
     marquerLu(id) { q.lu.run(iso(), Number(id)); },
+    // Chat : le coach ouvre la conversation (tout est vu), puis répond (tout est traité).
+    marquerLusDe(discordId) { db.prepare('UPDATE messages_coach SET lu_le = ? WHERE discord_id = ? AND lu_le IS NULL').run(iso(), String(discordId)); },
+    marquerTraitesDe(discordId) { const now = iso(); db.prepare('UPDATE messages_coach SET traite_le = ?, lu_le = COALESCE(lu_le, ?) WHERE discord_id = ? AND traite_le IS NULL').run(now, now, String(discordId)); },
+    nonLusParMembre() { return new Map(db.prepare('SELECT discord_id, COUNT(*) n FROM messages_coach WHERE lu_le IS NULL GROUP BY discord_id').all().map((x) => [x.discord_id, x.n])); },
     marquerTraite(id) { const now = iso(); q.traite.run(now, now, Number(id)); },
   };
   return api;
