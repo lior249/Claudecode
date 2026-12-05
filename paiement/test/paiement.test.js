@@ -36,7 +36,7 @@ test('Community : accueil → connexion Discord → formulaire → SasPay → st
       assert.doesNotMatch(vente, /Bienvenue, visiteur|Ouvrir mon espace/);
     }
     const offres = await (await m.get('/form', { cookie: '' })).text();
-    assert.match(offres, /Accompagnement personnalisé[\s\S]*497[\s\S]*href="\/coaching\/elite"[\s\S]*Formation[\s\S]*30[\s\S]*href="\/community"/, 'accompagnement à gauche, formation à droite');
+    assert.match(offres, /Accompagnement personnalisé[\s\S]*497[\s\S]*href="\/coaching\/elite"[\s\S]*Formation[\s\S]*30[\s\S]*href="\/community\/paiement"/, 'accompagnement à gauche, formation à droite (paiement Space direct)');
     assert.match(offres, /href="https:\/\/discord\.gg\/tcB8C939QD"[^>]*>Rejoindre le Discord gratuit/);
     // /space : l'entrée des membres (connexion, puis leur espace).
     const accueil = await (await m.get('/space', { cookie: '' })).text();
@@ -55,8 +55,8 @@ test('Community : accueil → connexion Discord → formulaire → SasPay → st
     assert.strictEqual((await m.get('/app')).headers.get('location'), '/space', 'pas encore de programme : l\'entrée des membres');
     assert.ok(accueil.includes('href="https://discord.gg/test"'));
     assert.match(accueil, /video-vide/, 'emplacement vidéo réservé tant que WISTIA_ACCUEIL est vide');
-    // Toutes les pages sauf l'accueil demandent le compte Discord.
-    for (const chemin of ['/community', '/community/paiement', '/community/renouveler', '/coaching/elite', '/coaching/elite/renouveler', '/reduction']) {
+    // Toutes les pages sauf l'accueil (et le formulaire de candidature) demandent le compte Discord.
+    for (const chemin of ['/community', '/community/paiement', '/community/renouveler', '/coaching/elite/renouveler', '/reduction']) {
       assert.match(await (await m.get(chemin, { cookie: '' })).text(), /Connecte ton compte Discord/, chemin);
     }
     assert.match(await (await m.poster('/community/paiement', { nom: 'X', email: 'x@example.com' }, { cookie: '' })).text(), /Connecte ton compte Discord/);
@@ -177,10 +177,9 @@ test('Elite : 497 € pour 2 mois par lien personnel, puis 30 €/mois pour gard
   const m = await monter({ config: configTest({ TALLY_FORM_ID: 'abc123', WISTIA_VSL_ELITE: 'vsl1234567' }) });
   try {
     const cand = await (await m.get('/coaching/elite')).text();
-    assert.match(cand, /Quel est ton nom \?/, 'formulaire maison directement sur la page');
-    assert.doesNotMatch(cand, /Quel est ton pseudo Discord \?/, 'connecté : le pseudo est déjà connu');
-    assert.match(cand, /vsl1234567/);
-    assert.doesNotMatch(cand, /326|FCFA/);
+    assert.match(cand, /Présente-toi/, 'formulaire maison directement sur la page');
+    assert.doesNotMatch(cand, /Quel est ton pseudo Discord \?/, 'le Discord est relié après le formulaire');
+    assert.doesNotMatch(cand, /326\s?011/, 'pas de prix avant la validation');
     assert.strictEqual((await m.get('/coaching/elite/paiement/inventeAAAAAAAAAAAAAAAAAA')).status, 404);
 
     const { lien } = m.commandes.creerInvitation('Koffi');

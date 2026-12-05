@@ -88,13 +88,6 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
     return { content: texte, components: rangees };
   }
 
-  // Après validation : les deux moyens de paiement, au même prix.
-  function boutonsPaiementElite(c) {
-    return [
-      { label: 'Payer par mobile money', url: lienPerso(c.discord_id, c.pseudo, new URL(candidatures.lienPaiement(c)).pathname) },
-      { label: 'Payer par carte bancaire', url: config.offres.elite.lienCarte },
-    ];
-  }
 
   const dernieresErreurs = new Map();
   async function messagePrive(discordId, contenu) {
@@ -880,14 +873,18 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
     const r = candidatures.decider(id, decision);
     if (r.erreur) return r;
     const c = r.candidature;
-    if (decision === 'retenir') {
+    // Pas encore de Discord (formulaire rempli sans connexion) : le coach le prévient sur WhatsApp ; la page de suivi affiche la réponse.
+    if (!c.discord_id) { log(`candidature ${c.id} : ${decision} (sans Discord)`); return r; }
+    if (decision === 'valider') {
+      // Dans le salon d'attente, visible de lui seul : sa demande est traitée, il vient voir la réponse sur le site.
+      const lien = lienMagique(config, { id: c.discord_id, pseudo: c.pseudo }, `${config.offres.elite.base}/candidature`);
+      const texte = avecBoutons('**Ta demande d\'accompagnement a été traitée.** Viens voir si tu es accepté :', [{ label: 'Voir ma réponse', url: lien }]);
+      const ok = (await filPrive(c.discord_id, texte)) || (await notifier.membre(c.discord_id, texte));
+      if (!ok) console.warn(`[bob] candidature ${c.id} : réponse non transmise sur Discord`);
+    } else if (decision === 'retenir') {
       const lienSuite = lienMagique(config, { id: c.discord_id, pseudo: c.pseudo }, `${config.offres.elite.base}/candidature`);
       await notifier.membre(c.discord_id, avecBoutons('**Bonne nouvelle : ton profil a été retenu pour l\'Elite !**\nIl te reste une dernière étape.',
         [{ label: 'Continuer ma candidature', url: lienSuite }]));
-    } else if (decision === 'valider') {
-      await notifier.membre(c.discord_id, avecBoutons('**Ta candidature Elite est validée. Bienvenue !**\n'
-        + 'Confirme ton intégration en réglant l\'accompagnement. Choisis ton moyen de paiement : le prix est le même.',
-        boutonsPaiementElite(c)));
     } else {
       await notifier.membre(c.discord_id, 'Merci pour ta candidature. Après examen, **ton profil n\'a pas été retenu** pour l\'Elite cette fois-ci. '
         + 'Tu peux continuer à progresser avec Overmaxx Space.');
@@ -930,6 +927,37 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
     await notifier.admin({
       content: `**Nouvelle candidature Elite** : ${nom ? `**${nom}** · ` : ''}${c.pseudo || ''} (<@${c.discord_id}>)\n`
         + 'Consulte sa fiche sur Overmaxx pour voir ses réponses, puis **retiens-le ou refuse-le depuis la plateforme**.',
+      components: [boutonFiche(c.id)],
+    });
+  }
+
+  // Candidature rattachée à son Discord : rôle Attente (s'il n'a pas déjà un accès payé), puis un message
+  // dans le salon d'attente, visible de lui seul.
+  async function candidatRelie(c) {
+    if (!c || !c.discord_id) return;
+    const m = await membreDuServeur(c.discord_id);
+    const payants = Object.values(config.offres).map((o) => o.roleDiscord).filter(Boolean);
+    try {
+      if (m && config.discord.roleAttente && !payants.some((r) => m.roles.cache.has(r)) && !m.roles.cache.has(config.discord.roleAttente)) {
+        await m.roles.add(config.discord.roleAttente, 'Candidature à l\'accompagnement');
+      }
+    } catch (err) { console.warn('[bob] rôle Attente du candidat :', err.message); }
+    const appel = c.appel_debut ? ` Ton appel est prévu le **${new Date(c.appel_debut).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} (GMT)**.` : '';
+    const texte = `**Ta candidature à l'accompagnement est bien reçue.**${appel} Ton coach valide ton profil sous 12 heures et t'écrit sur WhatsApp. Je te préviens ici dès que ta demande est traitée.`;
+    if (!(await filPrive(c.discord_id, texte))) await notifier.membre(c.discord_id, texte);
+  }
+
+  // Appel réservé : le coach reçoit la fiche (nom, WhatsApp, créneau).
+  async function appelReserve(c) {
+    const reps = c.reponses ? JSON.parse(c.reponses) : [];
+    const v = (id) => (reps.find((x) => x.id === id) || {}).valeur || '';
+    const nom = [v('prenom'), v('nom')].filter(Boolean).join(' ') || c.pseudo || 'Candidat';
+    const quand = new Date(c.appel_debut).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
+    const alerte = c.profil === 'debutant' ? '\n⚠️ Pur débutant (éliminatoire).' : '';
+    await notifier.admin({
+      content: `**Nouvelle candidature à l'accompagnement** : **${nom}**${c.discord_id ? ` (<@${c.discord_id}>)` : ''}\n`
+        + `Appel : **${quand} (GMT)** · WhatsApp : ${c.whatsapp || v('whatsapp') || '?'}${alerte}\n`
+        + 'Envoie-lui le lien Meet sur WhatsApp, puis **valide ou refuse depuis sa fiche**.',
       components: [boutonFiche(c.id)],
     });
   }
@@ -2243,6 +2271,8 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
 
     appliquerDecision,
     candidatureRecue,
+    candidatRelie,
+    appelReserve,
     idDepuisPseudo,
     videoRecue,
 

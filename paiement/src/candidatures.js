@@ -9,7 +9,7 @@ const crypto = require('crypto');
 const TRANSITIONS = {
   retenir: { depuis: ['examen'], vers: 'retenu' },
   refuser: { depuis: ['examen', 'retenu', 'video'], vers: 'refuse' },
-  valider: { depuis: ['video'], vers: 'valide' },
+  valider: { depuis: ['examen', 'video'], vers: 'valide' },
 };
 const TYPES_VIDEO = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/3gpp': '3gp', 'video/x-m4v': 'm4v', 'video/mpeg': 'mpeg' };
 
@@ -31,6 +31,15 @@ function creerCandidatures({ db, config, commandes, maintenant = () => new Date(
     effacerVideo: db.prepare('UPDATE candidatures SET video_fichier = NULL WHERE id = ?'),
     invitation: db.prepare('UPDATE candidatures SET invitation_token = ? WHERE id = ?'),
     confirmation: db.prepare("UPDATE candidatures SET reponses_confirmation = ?, maj_le = ? WHERE id = ? AND statut = 'retenu'"),
+    soumettre: db.prepare(`INSERT INTO candidatures (discord_id, pseudo, statut, reponses, whatsapp, profil, realisation_lien, cree_le, maj_le)
+                           VALUES (?, ?, 'examen', ?, ?, ?, ?, ?, ?)`),
+    completer: db.prepare(`UPDATE candidatures SET pseudo = COALESCE(?, pseudo), statut = 'examen', reponses = ?, whatsapp = ?, profil = ?,
+                           realisation_lien = ?, maj_le = ? WHERE id = ? AND statut = 'formulaire'`),
+    lier: db.prepare('UPDATE candidatures SET discord_id = ?, pseudo = COALESCE(?, pseudo), maj_le = ? WHERE id = ? AND discord_id IS NULL'),
+    engager: db.prepare('UPDATE candidatures SET engagements_le = ?, maj_le = ? WHERE id = ? AND engagements_le IS NULL'),
+    reserver: db.prepare('UPDATE candidatures SET appel_debut = ?, maj_le = ? WHERE id = ? AND appel_debut IS NULL'),
+    pris: db.prepare("SELECT appel_debut FROM candidatures WHERE appel_debut >= ? AND statut <> 'refuse'"),
+    realisation: db.prepare("UPDATE candidatures SET video_fichier = ?, video_type = ?, video_taille = ?, maj_le = ? WHERE id = ? AND statut = 'examen' AND video_fichier IS NULL"),
     liste: db.prepare(`SELECT * FROM candidatures ORDER BY CASE statut WHEN 'video' THEN 0 WHEN 'examen' THEN 1 WHEN 'retenu' THEN 2
                        WHEN 'formulaire' THEN 3 ELSE 4 END, maj_le DESC LIMIT 200`),
   };
@@ -79,8 +88,10 @@ function creerCandidatures({ db, config, commandes, maintenant = () => new Date(
     },
 
     // Enregistre la vidéo envoyée (flux) ; refuse si trop lourde ou d'un autre type.
-    async enregistrerVideo(candidature, flux, { type, taille }) {
-      if (!candidature || candidature.statut !== 'retenu') return { erreur: 'Tu ne peux pas envoyer de vidéo à cette étape.' };
+    // realisation : le montage envoyé avec le formulaire (statut examen) ; sinon la vidéo d'un profil retenu.
+    async enregistrerVideo(candidature, flux, { type, taille, realisation = false }) {
+      const etape = realisation ? candidature && candidature.statut === 'examen' && !candidature.video_fichier : candidature && candidature.statut === 'retenu';
+      if (!etape) return { erreur: 'Tu ne peux pas envoyer de vidéo à cette étape.' };
       const ext = TYPES_VIDEO[String(type || '').split(';')[0].trim().toLowerCase()];
       if (!ext) return { erreur: 'Format non accepté. Envoie une vidéo MP4, MOV ou WEBM.' };
       if (taille && taille > tailleMax) return { erreur: `Vidéo trop lourde (maximum ${Math.round(tailleMax / 1048576)} Mo).` };
@@ -108,11 +119,84 @@ function creerCandidatures({ db, config, commandes, maintenant = () => new Date(
         try { fs.unlinkSync(chemin); } catch { /* rien */ }
         return { erreur: recu > tailleMax ? `Vidéo trop lourde (maximum ${Math.round(tailleMax / 1048576)} Mo).` : 'L\'envoi a échoué. Réessaie.' };
       }
-      if (q.video.run(nom, ext, recu, maintenant().toISOString(), candidature.id).changes !== 1) {
+      if ((realisation ? q.realisation : q.video).run(nom, ext, recu, maintenant().toISOString(), candidature.id).changes !== 1) {
         try { fs.unlinkSync(chemin); } catch { /* rien */ }
         return { erreur: 'Tu ne peux pas envoyer de vidéo à cette étape.' };
       }
       return { ok: true, candidature: q.parId.get(candidature.id) };
+    },
+
+    // Formulaire public (avant la connexion Discord) : la candidature part directement à l'examen.
+    // Avec un compte Discord connu : une seule candidature par compte.
+    soumettre({ discordId = null, pseudo = null, reponses, whatsapp = null, profil = null, realisationLien = null }) {
+      const iso = maintenant().toISOString();
+      const json = JSON.stringify(reponses);
+      if (discordId) {
+        const c = q.parDiscord.get(discordId);
+        if (c && c.statut !== 'formulaire') return { erreur: c.statut === 'refuse' ? 'Une candidature avec ce compte Discord a déjà été examinée.' : 'Tu as déjà une candidature en cours.' };
+        if (c) {
+          q.completer.run(pseudo, json, whatsapp, profil, realisationLien, iso, c.id);
+          return { ok: true, candidature: q.parId.get(c.id) };
+        }
+      }
+      const r = q.soumettre.run(discordId, pseudo, json, whatsapp, profil, realisationLien, iso, iso);
+      return { ok: true, candidature: q.parId.get(Number(r.lastInsertRowid)) };
+    },
+
+    // Connexion Discord après le formulaire : la candidature est rattachée à ce compte.
+    // Une candidature vide (créée par une ancienne connexion) est remplacée ; une autre candidature en cours bloque.
+    lier(c, discordId, pseudo) {
+      if (!c) return { erreur: 'Candidature introuvable.' };
+      if (c.discord_id) return c.discord_id === discordId ? { ok: true, candidature: c } : { erreur: 'Cette candidature est déjà reliée à un autre compte Discord.' };
+      const autre = q.parDiscord.get(discordId);
+      if (autre && autre.statut !== 'formulaire') return { erreur: 'Ce compte Discord a déjà une candidature.', candidature: autre };
+      if (autre) db.prepare('DELETE FROM candidatures WHERE id = ?').run(autre.id);
+      q.lier.run(discordId, pseudo || null, maintenant().toISOString(), c.id);
+      return { ok: true, candidature: q.parId.get(c.id) };
+    },
+
+    // Les 3 cases cochées après la vidéo de présentation.
+    engager(c) {
+      if (!c || c.statut !== 'examen') return { erreur: 'Tu ne peux pas faire ça à cette étape.' };
+      const iso = maintenant().toISOString();
+      q.engager.run(iso, iso, c.id);
+      return { ok: true, candidature: q.parId.get(c.id) };
+    },
+
+    // Créneaux de l'appel (heure GMT) : de debut à fin, tous les `minutes`, sur `jours` jours ; le jour même compris.
+    // Un créneau passé ou déjà pris par un autre candidat n'est pas réservable.
+    creneaux() {
+      const r = config.creneauxAppel || { debut: '11:30', fin: '14:00', minutes: 20, jours: 14 };
+      const now = maintenant();
+      const pris = new Set(q.pris.all(now.toISOString()).map((x) => x.appel_debut));
+      const [hd, md] = String(r.debut).split(':').map(Number);
+      const [hf, mf] = String(r.fin).split(':').map(Number);
+      const pas = Math.max(5, Number(r.minutes) || 20);
+      const jours = [];
+      for (let j = 0; j < (Number(r.jours) || 14); j++) {
+        const base = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + j);
+        const liste = [];
+        for (let m = hd * 60 + md; m + pas <= hf * 60 + mf; m += pas) {
+          const debut = new Date(base + m * 60000);
+          if (debut <= now) continue;
+          const iso = debut.toISOString();
+          liste.push({ debut: iso, heure: `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`, libre: !pris.has(iso) });
+        }
+        if (liste.length) jours.push({ date: new Date(base).toISOString().slice(0, 10), creneaux: liste });
+      }
+      return jours;
+    },
+    reserver(c, debut) {
+      if (!c || c.statut !== 'examen') return { erreur: 'Tu ne peux pas réserver à cette étape.' };
+      if (c.appel_debut) return { erreur: 'Ton appel est déjà réservé.' };
+      const ok = this.creneaux().some((j) => j.creneaux.some((x) => x.debut === debut && x.libre));
+      if (!ok) return { erreur: 'Ce créneau n\'est plus disponible. Choisis-en un autre.' };
+      try {
+        if (q.reserver.run(debut, maintenant().toISOString(), c.id).changes !== 1) return { erreur: 'Ton appel est déjà réservé.' };
+      } catch {
+        return { erreur: 'Ce créneau vient d\'être pris. Choisis-en un autre.' };
+      }
+      return { ok: true, candidature: q.parId.get(c.id) };
     },
 
     cheminVideo(c) {

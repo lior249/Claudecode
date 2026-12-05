@@ -24,80 +24,145 @@ function fauxBobDiscord(m) {
   return { bob, dms, kicks };
 }
 
-test('candidature Elite : connexion Discord → formulaire 1 (nom) → examen → retenu → formulaire 2 (vidéo) → validé → paiement', async () => {
+const REPONSES_ESSAYE = {
+  prenom: 'Ama', nom: 'Kouassi', age: '22', whatsapp: '+225 07 12 34 56 78', experience: 'J\'ai déjà essayé',
+  niveau: 'Entre 1 000 et 10 000 vues', decouverte: 'Par des amis', formation: 'Sur YouTube', montage: 'Oui',
+  realisation: 'https://www.tiktok.com/@ama/video/1', capcut_connu: 'Oui',
+};
+test('candidature à l\'accompagnement : formulaire public à branches → vidéo + 3 cases → créneau → Discord → validé → paiement', async () => {
   const CID = '500000000000000001';
   const holder = {};
   const m = await monter({ avecCandidatures: true, bob: {
-    idDepuisPseudo: async (p) => (p.toLowerCase() === 'koffi_99' ? CID : null),
-    candidatureRecue: (...a) => holder.bob.candidatureRecue(...a), videoRecue: (...a) => holder.bob.videoRecue(...a),
-    appliquerDecision: (...a) => holder.bob.appliquerDecision(...a),
+    appliquerDecision: (...a) => holder.bob.appliquerDecision(...a), candidatRelie: (...a) => holder.bob.candidatRelie(...a),
+    appelReserve: (...a) => holder.bob.appelReserve(...a),
   } });
   try {
     const d = fauxBobDiscord(m);
     holder.bob = d.bob;
-    const envoyer = (corps, cookie) => fetch(`${m.base}/api/candidature/formulaire`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(corps),
+    const envoyer = (corps, cookie = '') => fetch(`${m.base}/api/candidature/formulaire`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify(corps),
     });
 
-    // Sans connexion : la page demande d'abord le compte Discord, et l'envoi est refusé.
-    assert.match(await (await m.get('/coaching/elite', { cookie: '' })).text(), /Connecte ton compte Discord/);
-    assert.strictEqual((await envoyer({ reponses: { nom: 'Koffi Mensah' } })).status, 401);
-    // Connecté (bouton de Bob) : le pseudo n'est plus demandé.
-    const cookieC = cookieSession(CID, 'koffi_99');
-    const page = await (await m.get('/coaching/elite', { cookie: cookieC })).text();
-    assert.match(page, /Quel est ton nom \?/);
-    assert.doesNotMatch(page, /Quel est ton pseudo Discord \?/);
-    assert.match(page, /Ton formulaire est en cours de traitement/);
-    let r = await envoyer({ reponses: { nom: '' } }, cookieC);
-    assert.deepStrictEqual(await r.json(), { champ: 'nom', erreur: 'Cette question est obligatoire.' });
-    r = await envoyer({ reponses: { nom: 'Koffi Mensah' } }, cookieC);
+    // Sans connexion : le formulaire s'ouvre directement (la connexion Discord vient après).
+    const page = await (await m.get('/coaching/elite', { cookie: '' })).text();
+    assert.match(page, /Postule à l'accompagnement/);
+    assert.match(page, /Présente-toi/);
+    assert.match(page, /Pur débutant/);
+    assert.match(page, /ovx-candidature/, 'réponses gardées sur l\'appareil');
+    // Champ manquant ou numéro invalide : renvoyé sur l'écran « infos ».
+    let r = await envoyer({ reponses: { ...REPONSES_ESSAYE, whatsapp: '12' } });
+    assert.strictEqual(r.status, 400);
+    assert.strictEqual((await r.json()).champ, 'infos');
+    r = await envoyer({ reponses: { ...REPONSES_ESSAYE, niveau: '' } });
+    assert.strictEqual((await r.json()).champ, 'niveau', 'question de la branche « déjà essayé » obligatoire');
+    r = await envoyer({ reponses: { ...REPONSES_ESSAYE, realisation: '' } });
+    assert.strictEqual((await r.json()).champ, 'realisation', 'un lien ou un fichier');
+    r = await envoyer({ reponses: { ...REPONSES_ESSAYE } });
     assert.strictEqual(r.status, 200);
-    assert.strictEqual(m.candidatures.parDiscord(CID).statut, 'examen');
-    assert.ok(d.dms.some(([id, t]) => id === CID && /bien reçu/.test(t)));
+    const cookie = r.headers.get('set-cookie').split(';')[0];
+    let c = m.candidatures.parId(1);
+    assert.strictEqual(c.statut, 'examen');
+    assert.strictEqual(c.discord_id, null);
+    assert.strictEqual(c.whatsapp, '+225 07 12 34 56 78');
+    assert.strictEqual(c.profil, 'essaye');
+    assert.strictEqual(c.realisation_lien, 'https://www.tiktok.com/@ama/video/1');
+    assert.ok(!c.reponses.includes('capcut_connu'), 'réponse d\'une autre branche ignorée');
+    assert.strictEqual((await envoyer({ reponses: REPONSES_ESSAYE }, cookie)).status, 409, 'une candidature en cours par appareil');
+
+    // Étape 1 : la vidéo, puis les 3 cases.
+    let suite = await (await m.get('/coaching/elite/candidature', { cookie })).text();
+    assert.match(suite, /Ton formulaire est envoyé/);
+    assert.strictEqual((suite.match(/type="checkbox"/g) || []).length, 3);
+    assert.strictEqual((await m.poster('/coaching/elite/candidature/engagements', { e0: '1', e1: '1' }, { cookie })).status, 400);
+    assert.strictEqual((await m.poster('/coaching/elite/candidature/engagements', { e0: '1', e1: '1', e2: '1' }, { cookie })).status, 303);
+
+    // Étape 2 : le créneau (20 minutes entre 11 h 30 et 14 h GMT) ; un créneau pris ne l'est qu'une fois.
+    suite = await (await m.get('/coaching/elite/candidature', { cookie })).text();
+    assert.match(suite, /Choisis un créneau/);
+    assert.match(suite, /WhatsApp/);
+    const jours = m.candidatures.creneaux();
+    const heures = jours[jours.length - 1].creneaux.map((x) => x.heure);
+    assert.deepStrictEqual(heures, ['11:30', '11:50', '12:10', '12:30', '12:50', '13:10', '13:30']);
+    const debut = jours[1].creneaux[0].debut;
+    assert.strictEqual((await m.poster('/coaching/elite/candidature/creneau', { debut: '2020-01-01T11:30:00.000Z' }, { cookie })).status, 409);
+    assert.strictEqual((await m.poster('/coaching/elite/candidature/creneau', { debut }, { cookie })).status, 303);
+    assert.strictEqual(m.candidatures.parId(1).appel_debut, debut);
+    await new Promise((ok) => setTimeout(ok, 20));
     const alerte = d.dms.find(([id, t]) => id === ADMIN && /Nouvelle candidature/.test(t));
-    assert.match(alerte[1], /Koffi Mensah/);
-    assert.strictEqual((await envoyer({ reponses: { nom: 'X' } }, cookieC)).status, 409, 'une seule candidature');
+    assert.match(alerte[1], /Ama Kouassi/);
+    assert.match(alerte[1], /\+225 07 12 34 56 78/);
+    const autre = m.candidatures.soumettre({ reponses: [], whatsapp: '+22500000000' }).candidature;
+    m.candidatures.engager(autre);
+    assert.match(m.candidatures.reserver(autre, debut).erreur, /plus disponible|pris/);
+    assert.ok(!m.candidatures.creneaux()[1].creneaux[0].libre, 'créneau affiché comme pris');
 
-    // L'admin retient : Bob envoie le lien personnel de la suite.
-    await d.bob.surInteraction({ user: { id: ADMIN }, isButton: () => true, customId: 'cand:retenir:1', message: { content: 'x' }, update: async () => {}, reply: async () => {} });
-    const lien = urls(d.dms.find(([id, t]) => id === CID && /retenu/.test(t))[2])[0];
-    const connexion = await m.get(lien.replace('http://localhost', ''));
-    const cookie = connexion.headers.get('set-cookie').split(';')[0];
-    const f2 = await (await m.get('/coaching/elite/candidature', { cookie })).text();
-    assert.match(f2, /Ton profil est retenu/);
-    assert.match(f2, /Envoie une vidéo de toi/);
+    // Étape 3 : la connexion Discord rattache la candidature ; Floh lui écrit (rôle Attente).
+    suite = await (await m.get('/coaching/elite/candidature', { cookie })).text();
+    assert.match(suite, /Connecte ton Discord/);
+    const connecte = `${cookieSession(CID, 'ama_k')}; ${cookie}`;
+    suite = await (await m.get('/coaching/elite/candidature', { cookie: connecte })).text();
+    assert.match(suite, /sous 12 heures/);
+    c = m.candidatures.parId(1);
+    assert.strictEqual(c.discord_id, CID);
+    await new Promise((ok) => setTimeout(ok, 20));
+    assert.ok(d.dms.some(([id, t]) => id === CID && /bien reçue/.test(t)));
 
-    // Formulaire 2 : réponses puis vidéo (20 Mo max).
-    const conf = await fetch(`${m.base}/api/candidature/confirmation`, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify({ reponses: {} }) });
-    assert.strictEqual(conf.status, 200);
-    assert.strictEqual((await fetch(`${m.base}/api/candidature/video`, { method: 'POST', headers: { cookie, 'Content-Type': 'image/png' }, body: Buffer.alloc(10) })).status, 400);
-    assert.strictEqual((await fetch(`${m.base}/api/candidature/video`, { method: 'POST', headers: { cookie, 'Content-Type': 'video/mp4' }, body: Buffer.alloc(2048, 7) })).status, 200);
-    const c = m.candidatures.parId(1);
-    assert.strictEqual(c.statut, 'video');
-    const chemin = m.candidatures.cheminVideo(c);
-    assert.ok(fs.existsSync(chemin));
-    assert.ok(d.dms.some(([id, t]) => id === ADMIN && /Vidéo de candidature reçue/.test(t)));
-
-    // Admin : réponses, vidéo, validation.
+    // Admin : fiche (WhatsApp, appel, réalisation), puis validation.
     const admin = cookieSession(ADMIN, 'admin');
-    assert.strictEqual((await m.get('/admin/videos/1', { cookie })).status, 403);
     const liste = await (await m.get('/admin/candidatures', { cookie: admin })).text();
-    assert.match(liste, /Vidéo à regarder/);
-    assert.match(liste, /Koffi Mensah/);
-    assert.strictEqual((await m.get('/admin/videos/1', { cookie: admin, range: 'bytes=0-99' })).status, 206);
+    assert.match(liste, /Ama Kouassi/);
+    const fiche = await (await m.get('/admin/candidatures/1', { cookie: admin })).text();
+    assert.match(fiche, /wa\.me\/2250712345678/);
+    assert.match(fiche, /Appel réservé/);
+    assert.match(fiche, /tiktok\.com/);
     assert.strictEqual((await m.poster('/admin/candidatures/1/valider', {}, { cookie: admin })).status, 303);
-    assert.ok(!fs.existsSync(chemin), 'vidéo supprimée après la décision');
-    const lienPaiement = m.candidatures.lienPaiement(m.candidatures.parId(1));
-    const cheminPaiement = new URL(lienPaiement).pathname;
-    assert.ok(d.dms.some(([id, , c]) => id === CID && urls(c).some((u) => u.endsWith(`retour=${encodeURIComponent(cheminPaiement)}`))),
-      'bouton personnel : connecte puis ouvre le paiement');
-    const suivi = await (await m.get('/coaching/elite/candidature', { cookie })).text();
-    assert.match(suivi, /Mobile money/);
-    assert.ok(suivi.includes('href="https://whop.com/overmaxx/legroupe-secret-accompagnement-prive/"'), 'carte : offre Whop cachée par défaut');
-    assert.match(await (await m.get(cheminPaiement, { cookie })).text(), /326/);
-    assert.strictEqual((await m.get(cheminPaiement, { cookie: cookieSession('AUTRE', 'autre') })).status, 403, 'lien réservé au compte du candidat');
-    // Revenir sur /coaching/elite renvoie vers le suivi.
-    assert.strictEqual((await m.get('/coaching/elite', { cookie })).headers.get('location'), '/coaching/elite/candidature');
+    const message = d.dms.find(([id, t]) => id === CID && /a été traitée/.test(t));
+    assert.ok(message, 'Floh : « ta demande a été traitée »');
+    assert.ok(urls(message[2]).some((u) => u.includes(encodeURIComponent('/coaching/elite/candidature'))));
+
+    // Validé et connecté : « Postuler » ouvre directement le paiement.
+    const token = m.candidatures.parId(1).invitation_token;
+    assert.strictEqual((await m.get('/coaching/elite', { cookie: connecte })).headers.get('location'), `/coaching/elite/paiement/${token}`);
+    const valide = await (await m.get('/coaching/elite/candidature', { cookie: connecte })).text();
+    assert.match(valide, /Mobile money/);
+    assert.match(await (await m.get(`/coaching/elite/paiement/${token}`, { cookie: connecte })).text(), /326/);
+    assert.strictEqual((await m.get(`/coaching/elite/paiement/${token}`, { cookie: cookieSession('AUTRE', 'autre') })).status, 403, 'lien réservé au compte du candidat');
+  } finally { await m.fermer(); }
+});
+
+test('candidature : branche « pur débutant » (éliminatoire signalé), pas à l\'aise en montage → fin du formulaire ; réalisation en fichier', async () => {
+  const m = await monter({ avecCandidatures: true });
+  try {
+    const envoyer = (corps, cookie = '') => fetch(`${m.base}/api/candidature/formulaire`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify(corps),
+    });
+    const base = { prenom: 'Yao', nom: 'Koné', age: '19', whatsapp: '+221771234567', experience: 'Pur débutant' };
+    let r = await envoyer({ reponses: { ...base, montage: 'Non' } });
+    assert.strictEqual((await r.json()).champ, 'capcut_connu');
+    r = await envoyer({ reponses: { ...base, capcut_connu: 'Non', capcut_utilise: 'Non', montage: 'Non' } });
+    assert.strictEqual(r.status, 200);
+    const c = m.candidatures.parId(1);
+    assert.strictEqual(c.profil, 'debutant');
+    const fiche = await (await m.get('/admin/candidatures/1', { cookie: cookieSession(ADMIN, 'admin') })).text();
+    assert.match(fiche, /Pur débutant \(éliminatoire\)/);
+    assert.match(fiche, /Pas à l&#39;aise avec le montage|Pas à l'aise avec le montage/);
+
+    // Déjà monétisé : questions propres, puis découverte et formation ; réalisation envoyée en fichier.
+    const mon = { prenom: 'Awa', nom: 'Diop', age: '25', whatsapp: '+221 76 000 00 00', experience: 'J\'ai déjà monétisé',
+      gains: '1 500 €', mois_monetise: '4', temps_niveau: '6 mois', decouverte: 'YouTube', formation: 'Seul', montage: 'Oui' };
+    r = await envoyer({ reponses: mon });
+    assert.strictEqual((await r.json()).champ, 'realisation');
+    r = await envoyer({ reponses: mon, fichier: true });
+    assert.strictEqual(r.status, 200);
+    const cookie = r.headers.get('set-cookie').split(';')[0];
+    assert.strictEqual(m.candidatures.parId(2).profil, 'monetise');
+    const fichier = (type) => fetch(`${m.base}/api/candidature/realisation`, { method: 'POST', headers: { cookie, 'Content-Type': type }, body: Buffer.alloc(2048, 7) });
+    assert.strictEqual((await fichier('image/png')).status, 400);
+    assert.strictEqual((await fichier('video/mp4')).status, 200);
+    assert.strictEqual((await fichier('video/mp4')).status, 400, 'un seul fichier');
+    const c2 = m.candidatures.parId(2);
+    assert.strictEqual(c2.statut, 'examen');
+    assert.ok(fs.existsSync(m.candidatures.cheminVideo(c2)));
   } finally { await m.fermer(); }
 });
 
@@ -107,8 +172,8 @@ test('candidature refusée : message, rôle Attente retiré du serveur ; décisi
     const d = fauxBobDiscord(m);
     const c = m.candidatures.demarrer('C1', 'yao');
     assert.match(m.candidatures.decider(c.id, 'retenir').erreur, /Déjà traitée|statut/);
+    assert.match(m.candidatures.decider(c.id, 'valider').erreur, /statut/, 'formulaire pas encore envoyé');
     m.candidatures.recevoirFormulaire('C1', [{ label: 'Q', valeur: 'R' }]);
-    assert.match(m.candidatures.decider(c.id, 'valider').erreur, /statut/);
     const r = await d.bob.appliquerDecision(c.id, 'refuser');
     assert.ok(r.ok);
     assert.ok(d.dms.some(([id, t]) => id === 'C1' && /pas été retenu/.test(t)));
@@ -185,13 +250,11 @@ test('formulaire rempli sans connexion : Bob retrouve le candidat grâce à son 
 test('page de connexion : pseudo Discord, tutoriel en 3 images (servies avec cache), bouton Rejoindre le Discord', async () => {
   const m = await monter({ avecCandidatures: true });
   try {
-    const page = await (await m.get('/coaching/elite', { cookie: '' })).text();
+    const page = await (await m.get('/connexion?retour=%2Fcoaching%2Felite%2Fcandidature', { cookie: '' })).text();
     assert.match(page, /Connecte ton compte Discord/);
-    assert.match(page, /name="retour" value="\/coaching\/elite"/);
-    assert.match(page, /Où trouver mon pseudo \?/);
+    assert.match(page, /name="retour" value="\/coaching\/elite\/candidature"/);
     assert.match(page, /Rejoindre le Discord/);
     assert.ok(page.includes('href="https://discord.gg/test"'));
-    assert.match(page, /\/static\/aide\/pseudo-3\.jpg/);
     for (const n of [1, 2, 3]) {
       const r = await m.get(`/static/aide/pseudo-${n}.jpg`);
       assert.strictEqual(r.status, 200);
@@ -234,12 +297,12 @@ test('suivi sans connexion : après le formulaire, la page suit la candidature e
   const m = await monter({ avecCandidatures: true, bob: { idDepuisPseudo: async () => '900000000000000001', candidatureRecue: async () => {}, videoRecue: async () => {} } });
   try {
     const r = await fetch(`${m.base}/api/candidature/formulaire`, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: cookieSession('900000000000000001', 'ama_d') },
-      body: JSON.stringify({ reponses: { nom: 'Ama' } }) });
+      body: JSON.stringify({ reponses: REPONSES_ESSAYE }) });
     assert.strictEqual(r.status, 200);
     const cookie = r.headers.get('set-cookie').split(';')[0];
     assert.match(cookie, /^ovx_cand=/);
     assert.deepStrictEqual(await (await m.get('/api/candidature', { cookie })).json(), { statut: 'examen' });
-    assert.match(await (await m.get('/coaching/elite/candidature', { cookie })).text(), /se met à jour toute seule/);
+    assert.match(await (await m.get('/coaching/elite/candidature', { cookie })).text(), /Ton formulaire est envoyé/);
     assert.strictEqual((await m.get('/coaching/elite', { cookie })).headers.get('location'), '/coaching/elite/candidature');
 
     m.candidatures.decider(1, 'retenir');
@@ -353,7 +416,7 @@ test('suppression d\'une candidature par l\'admin : la personne peut recommencer
   const m = await monter({ avecCandidatures: true, bob: { idDepuisPseudo: async () => '910000000000000001', candidatureRecue: async () => {} } });
   try {
     const envoyer = () => fetch(`${m.base}/api/candidature/formulaire`, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: cookieSession('910000000000000001', 'noflow') },
-      body: JSON.stringify({ reponses: { nom: 'Test' } }) });
+      body: JSON.stringify({ reponses: REPONSES_ESSAYE }) });
     assert.strictEqual((await envoyer()).status, 200);
     assert.strictEqual((await envoyer()).status, 409, 'une candidature en cours bloque un nouvel envoi');
     const admin = cookieSession(ADMIN, 'admin');
@@ -389,10 +452,8 @@ test('candidature validée : paiement par mobile money OU par carte (offre Whop 
     m.db.prepare("UPDATE candidatures SET statut = 'video' WHERE id = ?").run(c.id);
     assert.ok((await d.bob.appliquerDecision(c.id, 'valider')).ok);
     const lienMobile = m.candidatures.lienPaiement(m.candidatures.parId(c.id));
-    const dm = d.dms.find(([id, t]) => id === CID && /validée/.test(t));
-    const [boutonMobile, boutonCarte] = urls(dm[2]);
-    assert.ok(boutonMobile.endsWith(`retour=${encodeURIComponent(new URL(lienMobile).pathname)}`), 'mobile money : bouton personnel');
-    assert.strictEqual(boutonCarte, CARTE);
+    const dm = d.dms.find(([id, t]) => id === CID && /a été traitée/.test(t));
+    assert.ok(urls(dm[2])[0].endsWith(`retour=${encodeURIComponent('/coaching/elite/candidature')}`), 'bouton personnel vers la réponse');
 
     const cookie = cookieSession(CID, 'awa');
     const suivi = await (await m.get('/coaching/elite/candidature', { cookie })).text();

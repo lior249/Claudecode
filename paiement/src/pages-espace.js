@@ -204,25 +204,133 @@ const boutonDiscord = (config) => (config.lienDiscord
   ? `<a class="bouton" href="${echapper(config.lienDiscord)}" style="max-width:340px" data-tuto-bob>Rejoindre le Discord</a>${fenetreTutoBob(config)}` : '');
 
 // /coaching/elite : formulaire 1 (candidature), façon Tally, sans connexion. Aucun prix affiché.
-function pageEliteCandidature(config, { session } = {}) {
-  const o = config.offres.elite;
+function pageEliteCandidature(config) {
   const f = FORMULAIRES.candidature;
-  // Connecté avec Discord (bouton de Bob) : on sait déjà qui il est, la question du pseudo est sautée.
-  const questions = session ? f.questions.filter((x) => x.id !== 'discord') : f.questions;
-  const vsl = blocVideo(o.wistiaVsl, `Présentation ${o.nom}`);
   const intro = `
-    <p class="tf-num">Accompagnement privé · sur sélection</p>
-    <h1 class="tf-q">${echapper(o.nom)}</h1>
-    <p class="tf-aide">Regarde la vidéo jusqu'au bout, puis réponds aux questions. Ça prend 2 minutes.</p>
-    ${vsl}
-    <div class="tf-actions"><button class="tf-ok" type="button" data-commencer>Commencer</button><span class="tf-indice">${questions.length} question${questions.length > 1 ? 's' : ''}</span></div>`;
-  const fin = `
-    <div class="icone-ronde">${ICONE.ok}</div>
-    <h1 class="tf-q">Ton formulaire est en cours de traitement.</h1>
-    <p class="tf-aide">Floh, notre bot, te répondra en <b style="color:#fff">message privé sur Discord sous 24 heures</b>. Tu peux aussi garder cette page ouverte : <b style="color:#fff">elle se met à jour toute seule</b> et t'affichera la suite si ton profil est retenu.</p>
-    <p class="tf-aide" style="margin-bottom:8px">Pas encore sur le serveur Overmaxx ? Rejoins-le maintenant, sinon Floh ne pourra pas t'écrire.</p>
-    ${boutonDiscord(config)}`;
-  return pageFormulaire(config, { titre: f.titre, mode: 'candidature', questions, intro, fin, videoMaxMo: config.videoMaxMo || 20 });
+    <p class="tf-num">Accompagnement personnalisé · sur sélection</p>
+    <h1 class="tf-q">Postule à l'accompagnement</h1>
+    <p class="tf-aide">Quelques questions pour connaître ton profil : ça prend 3 minutes. Ton coach étudie ta candidature, puis te contacte sur WhatsApp.</p>
+    <div class="tf-actions"><button class="tf-ok" type="button" data-commencer>Commencer</button></div>`;
+  return pageFormulaire(config, { titre: f.titre, mode: 'candidature', questions: f.questions, intro, fin: '', videoMaxMo: config.videoMaxMo || 20,
+    memoire: 'ovx-candidature', apres: `${config.offres.elite.base}/candidature`, test: config.youtubeTestCandidature || null });
+}
+
+// Après le formulaire : les étapes de la candidature, dans l'ordre (vidéo + engagements, créneau, Discord, attente).
+const STYLE_ETAPES = `<style>
+  main:has(.cand) { max-width:640px; padding:40px 24px 64px; }
+  .cand { --lime:#c8f23a; }
+  .cand .etiquette { color:var(--lime); }
+  .cand h1 { font-size:clamp(24px, 6vw, 32px); letter-spacing:-0.03em; margin:6px 0 10px; }
+  .cand .chapo { color:var(--doux); margin:0 0 22px; }
+  .cand .video { margin:0 0 22px; }
+  .cand .etapes-cand { display:flex; gap:6px; margin:0 0 26px; }
+  .cand .etapes-cand i { flex:1; height:4px; border-radius:4px; background:#222; } .cand .etapes-cand i.fait { background:var(--lime); }
+  .cand .cases { display:grid; gap:10px; margin:0 0 18px; }
+  .cand .case-eng { display:flex; gap:12px; align-items:flex-start; padding:14px; border:1px solid #2a2a2a; border-radius:14px; background:#0d0d0d; cursor:pointer; line-height:1.4; }
+  .cand .case-eng input { width:20px; height:20px; margin:1px 0 0; flex:none; accent-color:var(--lime); }
+  .cand .case-eng:has(input:checked) { border-color:#3d4a14; background:#11150a; }
+  .cand fieldset { border:0; padding:0; margin:0; } .cand fieldset:disabled .case-eng { opacity:.45; cursor:not-allowed; }
+  .cand .verrou { color:var(--doux); font-size:14px; margin:0 0 14px; }
+  .cand .bouton { background:var(--lime); color:#0d1200; border-color:var(--lime); }
+  .cand .bouton.secondaire { background:transparent; color:#fff; border-color:#333; }
+  .cand .bouton:disabled { opacity:.45; }
+  .cand .jours { display:flex; gap:8px; overflow-x:auto; padding:2px 0 10px; margin:0 0 12px; scrollbar-width:none; }
+  .cand .jour { flex:none; min-width:66px; padding:10px 8px; border:1px solid #2a2a2a; border-radius:14px; background:#0d0d0d; color:#fff; text-align:center; cursor:pointer; font:600 13px var(--police); }
+  .cand .jour small { display:block; color:var(--doux); font-weight:500; font-size:11px; text-transform:capitalize; }
+  .cand .jour b { display:block; font-size:20px; }
+  .cand .jour[aria-pressed="true"] { border-color:var(--lime); background:#151a05; } .cand .jour[aria-pressed="true"] small { color:var(--lime); }
+  .cand .heures { display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:8px; margin:0 0 18px; }
+  .cand .heure { padding:12px 6px; border:1px solid #333; border-radius:12px; background:transparent; color:#fff; font:700 15px var(--police); cursor:pointer; }
+  .cand .heure:disabled { color:#4a4a4a; border-color:#1d1d1d; text-decoration:line-through; cursor:not-allowed; }
+  .cand .heure[aria-pressed="true"] { background:var(--lime); border-color:var(--lime); color:#0d1200; }
+  .cand .resume { display:flex; gap:12px; align-items:center; padding:14px 16px; border:1px solid #3d4a14; border-radius:14px; background:#0b0f02; margin:0 0 18px; }
+  .cand .resume b { color:#fff; } .cand .resume .em { font-size:22px; }
+  .cand .note { color:var(--doux); font-size:14px; }
+</style>`;
+const ENGAGEMENTS = [
+  'Je suis d\'accord avec les conditions de l\'accompagnement.',
+  'Je corresponds au profil recherché.',
+  'J\'ai soumis les informations pour faire valider mon profil avant d\'accéder à l\'accompagnement.',
+];
+const dateAppel = (iso) => {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })} à ${d.toISOString().slice(11, 16)} (GMT)`;
+};
+function etapesCand(n) { return `<div class="etapes-cand" aria-hidden="true">${[1, 2, 3, 4].map((k) => `<i class="${k <= n ? 'fait' : ''}"></i>`).join('')}</div>`; }
+
+function pageEtapeCandidature(config, { candidature: c, creneaux = [], lienDiscord, erreur }) {
+  const base = config.offres.elite.base;
+  const err = erreur ? `<p class="erreur-form">${echapper(erreur)}</p>` : '';
+  let corps = '';
+  let script = '';
+  if (!c.engagements_le) {
+    const wistia = config.wistiaCandidature;
+    corps = `${etapesCand(1)}<p class="etiquette">Candidature envoyée</p>
+    <h1>Ton formulaire est envoyé ✓</h1>
+    <p class="chapo">Regarde cette vidéo de 3 minutes : elle t'explique ce qui t'attend dans l'accompagnement.</p>
+    ${blocVideo(wistia, 'Ce qui t\'attend')}${err}
+    <form method="post" action="${base}/candidature/engagements">
+      ${wistia ? '<p class="verrou" data-verrou>🔒 Les cases se débloquent à la fin de la vidéo.</p>' : ''}
+      <fieldset${wistia ? ' disabled' : ''}><div class="cases">${ENGAGEMENTS.map((t, k) => `<label class="case-eng"><input type="checkbox" name="e${k}" value="1" required><span>${t}</span></label>`).join('')}</div></fieldset>
+      <button class="bouton" type="submit" data-continuer disabled>Continuer</button>
+    </form>`;
+    script = `(function () {
+      var f = document.querySelector('.cand fieldset'), b = document.querySelector('[data-continuer]'), v = document.querySelector('[data-verrou]');
+      var cases = [].slice.call(document.querySelectorAll('.case-eng input'));
+      function maj() { b.disabled = f.disabled || !cases.every(function (x) { return x.checked; }); }
+      cases.forEach(function (x) { x.onchange = maj; });
+      function ouvrir() { f.disabled = false; if (v) v.hidden = true; maj(); }
+      ${wistia ? `window._wq = window._wq || [];
+      window._wq.push({ id: ${JSON.stringify(wistia)}, onReady: function (video) {
+        video.bind('end', ouvrir);
+        video.bind('percentwatchedchanged', function (p) { if (p >= 0.97) ouvrir(); });
+      } });` : 'ouvrir();'}
+    })();`;
+    if (wistia) corps += '<script src="https://fast.wistia.com/assets/external/E-v1.js" async></script>';
+  } else if (!c.appel_debut) {
+    const jours = creneaux;
+    const jourCourt = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'short', timeZone: 'UTC' }).replace('.', '');
+    const mois = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('fr-FR', { month: 'short', timeZone: 'UTC' }).replace('.', '');
+    corps = `${etapesCand(2)}<p class="etiquette">Ton appel de validation</p>
+    <h1>Choisis un créneau</h1>
+    <p class="chapo">Le message pour valider ton coaching te sera envoyé sur <b style="color:#fff">WhatsApp</b>. En attendant, sélectionne un créneau pour ton appel de 20 minutes avec le coach (heure GMT).</p>${err}
+    ${jours.length ? `<form method="post" action="${base}/candidature/creneau">
+      <div class="jours" role="group" aria-label="Jour">${jours.map((j, k) => `<button type="button" class="jour" data-jour="${j.date}" aria-pressed="${k === 0}">
+        <small>${jourCourt(j.date)}</small><b>${Number(j.date.slice(8, 10))}</b><small>${mois(j.date)}</small></button>`).join('')}</div>
+      ${jours.map((j, k) => `<div class="heures" data-heures="${j.date}"${k ? ' hidden' : ''}>${j.creneaux.map((x) => `<button type="button" class="heure" data-debut="${x.debut}" aria-pressed="false"${x.libre ? '' : ' disabled title="Déjà pris"'}>${x.heure}</button>`).join('')}</div>`).join('')}
+      <input type="hidden" name="debut" value="">
+      <button class="bouton" type="submit" disabled data-reserver>Réserver ce créneau</button>
+    </form>` : '<div class="carte"><p style="margin:0">Aucun créneau libre pour le moment. Reviens un peu plus tard.</p></div>'}`;
+    script = `(function () {
+      var champ = document.querySelector('input[name=debut]'), ok = document.querySelector('[data-reserver]'); if (!champ) return;
+      document.querySelectorAll('.jour').forEach(function (j) { j.onclick = function () {
+        document.querySelectorAll('.jour').forEach(function (x) { x.setAttribute('aria-pressed', String(x === j)); });
+        document.querySelectorAll('[data-heures]').forEach(function (h) { h.hidden = h.getAttribute('data-heures') !== j.getAttribute('data-jour'); });
+      }; });
+      document.querySelectorAll('.heure').forEach(function (h) { h.onclick = function () {
+        document.querySelectorAll('.heure').forEach(function (x) { x.setAttribute('aria-pressed', String(x === h)); });
+        champ.value = h.getAttribute('data-debut'); ok.disabled = false; ok.textContent = 'Réserver ' + h.textContent + ' (GMT)';
+      }; });
+    })();`;
+  } else if (!c.discord_id) {
+    corps = `${etapesCand(3)}<p class="etiquette">Dernière étape</p>
+    <h1>Connecte ton Discord</h1>
+    <div class="resume"><span class="em">📅</span><span>Ton appel : <b>${echapper(dateAppel(c.appel_debut))}</b></span></div>
+    <p class="chapo">Connecte ton compte Discord : tu rejoins le serveur Overmaxx et le salon d'attente, où Floh te dira quand ta demande est traitée.</p>${err}
+    <a class="bouton" href="${echapper(lienDiscord || '/discord/candidature')}">Connecter mon Discord</a>`;
+  } else {
+    corps = `${etapesCand(4)}<p class="etiquette">Candidature en cours de validation</p>
+    <h1>C'est noté, à très vite !</h1>
+    <div class="resume"><span class="em">📅</span><span>Ton appel : <b>${echapper(dateAppel(c.appel_debut))}</b></span></div>
+    <p class="chapo">Ton coach valide ton profil <b style="color:#fff">sous 12 heures maximum</b> et t'envoie le lien de l'appel (Google Meet) sur <b style="color:#fff">WhatsApp</b>.
+      Floh te prévient aussi dans le salon d'attente du Discord. <b style="color:#fff">Cette page se met à jour toute seule.</b></p>
+    ${config.lienDiscord ? `<a class="bouton secondaire" href="${echapper(config.lienDiscord)}">Ouvrir le Discord</a>` : ''}`;
+    script = `(function () { setInterval(function () {
+      fetch('/api/candidature', { cache: 'no-store' }).then(function (r) { return r.json(); })
+        .then(function (d) { if (d.statut && d.statut !== 'examen') location.reload(); }).catch(function () {});
+    }, 8000); })();`;
+  }
+  return gabarit('Candidature', `${STYLE_ETAPES}<div class="cand">${corps}</div>`, script ? { script } : {});
 }
 
 // Formulaire 2 (profils retenus), ouvert par le lien de Bob.
@@ -256,11 +364,11 @@ function pageCandidature(config, { session, candidature, lienPaiement, paye, mes
     }, 8000);
   })();`;
 
-  if (!session) {
+  if (!candidature) {
     return gabarit('Candidature', `${titre('Suivre ma candidature')}
-    <div class="carte"><p class="doux" style="margin:0">Toutes les réponses arrivent sur Discord, par message privé de <b style="color:#fff">Floh</b>, notre bot.
-      Quand ton profil est retenu, il t'envoie le lien de la suite du formulaire.</p></div>
+    <div class="carte"><p class="doux" style="margin:0">Tu as déjà postulé sur un autre appareil ? Connecte-toi avec ton compte Discord pour retrouver ta candidature.</p></div>
     <a class="bouton" href="${o.base}">Remplir le formulaire de candidature</a>
+    ${lienDiscord ? `<a class="bouton secondaire" href="${echapper(lienDiscord)}">Me connecter avec Discord</a>` : ''}
     ${config.lienDiscord ? `<a class="bouton secondaire" href="${echapper(config.lienDiscord)}" data-tuto-bob>Rejoindre le Discord</a>${fenetreTutoBob(config)}` : ''}`);
   }
   const c = candidature;
@@ -330,13 +438,32 @@ function pageCandidature(config, { session, candidature, lienPaiement, paye, mes
       corps = titre('Candidature');
   }
   return gabarit('Candidature', `${message ? `<p class="erreur-form">${echapper(message)}</p>` : ''}${corps}
-  <a class="bouton secondaire" href="/deconnexion">Se déconnecter</a>`, script && !apercu ? { script } : {});
+  ${session && session.id ? '<a class="bouton secondaire" href="/deconnexion">Se déconnecter</a>' : ''}`, script && !apercu ? { script } : {});
 }
 
 // /admin/candidatures : réponses, vidéos et décisions.
-const LIBELLES_CANDIDATURE = { formulaire: 'Formulaire à remplir', examen: 'À examiner', retenu: 'Retenu, vidéo attendue', video: 'Vidéo à regarder', refuse: 'Refusé', valide: 'Validé' };
-const DECISIONS_CANDIDATURE = { examen: ['retenir', 'refuser'], video: ['valider', 'refuser'], retenu: ['refuser'] };
+const LIBELLES_CANDIDATURE = { formulaire: 'Formulaire à remplir', examen: 'À valider', retenu: 'Retenu, vidéo attendue', video: 'Vidéo à regarder', refuse: 'Refusé', valide: 'Validé' };
+const DECISIONS_CANDIDATURE = { examen: ['valider', 'refuser'], video: ['valider', 'refuser'], retenu: ['refuser'] };
 const NOMS_DECISION = { retenir: 'Retenir', refuser: 'Refuser', valider: 'Valider' };
+
+// En tête de fiche : WhatsApp (lien direct), appel réservé, réalisation, et les points éliminatoires.
+const valeurDe = (c, id) => ((c.reponses || []).find((r) => r.id === id) || {}).valeur || '';
+function infosCandidat(c) {
+  const wa = c.whatsapp || valeurDe(c, 'whatsapp');
+  const lien = c.realisation_lien || (/^https?:/.test(valeurDe(c, 'realisation')) ? valeurDe(c, 'realisation') : '');
+  const alertes = [];
+  if (c.profil === 'debutant') alertes.push('Pur débutant (éliminatoire)');
+  if (valeurDe(c, 'montage') === 'Non') alertes.push('Pas à l\'aise avec le montage');
+  const lignes = [
+    wa ? `<div><dt>WhatsApp</dt><dd><a href="https://wa.me/${echapper(wa.replace(/\D/g, ''))}" target="_blank" rel="noopener">${echapper(wa)}</a></dd></div>` : '',
+    c.appel_debut ? `<div><dt>Appel réservé</dt><dd><b>${echapper(new Date(c.appel_debut).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }))} (GMT)</b></dd></div>` : '',
+    lien ? `<div><dt>Réalisation</dt><dd><a href="${echapper(lien)}" target="_blank" rel="noopener">${echapper(lien)}</a></dd></div>` : '',
+    `<div><dt>Discord</dt><dd>${c.discord_id ? `${echapper(c.pseudo || c.discord_id)}` : '<span class="doux">pas encore connecté</span>'}</dd></div>`,
+    c.engagements_le ? '<div><dt>Engagements</dt><dd>Vidéo vue, 3 cases cochées</dd></div>' : '',
+  ].join('');
+  return `${alertes.length ? `<p style="margin:0 0 10px;display:flex;gap:6px;flex-wrap:wrap">${alertes.map((a) => `<span class="petit-bouton" style="border-color:var(--erreur);color:var(--erreur)">${echapper(a)}</span>`).join('')}</p>` : ''}
+    <dl class="details">${lignes}</dl>`;
+}
 
 function carteCandidature(c, { fiche = false } = {}) {
   const liste = (rep) => `<dl class="details">${rep.map((r) => `<div><dt>${echapper(r.label)}</dt><dd>${echapper(r.valeur)}</dd></div>`).join('')}</dl>`;
@@ -344,10 +471,11 @@ function carteCandidature(c, { fiche = false } = {}) {
   return `
     <div class="carte">
       <p class="etiquette">${echapper(LIBELLES_CANDIDATURE[c.statut] || c.statut)} · ${echapper(new Date(c.maj_le).toLocaleDateString('fr-FR'))}</p>
-      <h2>${fiche ? echapper(c.pseudo || c.discord_id) : `<a href="/admin/candidatures/${c.id}" style="text-decoration:none">${echapper(c.pseudo || c.discord_id)} →</a>`}</h2>
-      ${c.reponses.length ? liste(c.reponses) : ''}
+      <h2>${fiche ? echapper(nomCandidat(c)) : `<a href="/admin/candidatures/${c.id}" style="text-decoration:none">${echapper(nomCandidat(c))} →</a>`}</h2>
+      ${infosCandidat(c)}
+      ${c.reponses.length ? liste(c.reponses.filter((r) => !['prenom', 'nom', 'whatsapp', 'realisation'].includes(r.id))) : ''}
       ${c.reponsesConfirmation && c.reponsesConfirmation.length ? `<p class="etiquette" style="margin-top:14px">Formulaire de confirmation</p>${liste(c.reponsesConfirmation)}` : ''}
-      ${c.video_fichier ? `<video controls preload="metadata" playsinline src="/admin/videos/${c.id}" style="width:100%;max-height:70vh;border-radius:14px;margin-top:12px;background:#000"></video>` : ''}
+      ${c.video_fichier ? `<p class="etiquette" style="margin-top:14px">Vidéo envoyée</p><video controls preload="metadata" playsinline src="/admin/videos/${c.id}" style="width:100%;max-height:70vh;border-radius:14px;margin-top:12px;background:#000"></video>` : ''}
       ${decisions.length ? `<div style="display:flex;gap:10px">${decisions.map((d) => `<form method="post" action="/admin/candidatures/${c.id}/${d}" style="flex:1">
         ${fiche ? '<input type="hidden" name="retour" value="fiche">' : ''}
         <button class="bouton${d === 'refuser' ? ' secondaire' : ''}" type="submit">${NOMS_DECISION[d]}</button></form>`).join('')}</div>` : ''}
@@ -356,6 +484,8 @@ function carteCandidature(c, { fiche = false } = {}) {
 
 // Liste compacte : une ligne par candidat, et « Inspecter » ouvre ses réponses et les décisions.
 const nomCandidat = (c) => {
+  const complet = [valeurDe(c, 'prenom'), valeurDe(c, 'nom')].filter(Boolean).join(' ');
+  if (complet) return complet;
   const r = (c.reponses || []).find((x) => /nom/i.test(x.label) && !/discord|pseudo/i.test(x.label)) || (c.reponses || [])[0];
   return (r && r.valeur) || c.pseudo || c.discord_id;
 };
@@ -363,7 +493,7 @@ const COULEUR_STATUT = { examen: 'attente', video: 'attente', retenu: 'neutre', 
 function pageAdminCandidatures(config, { liste, espace }) {
   const lignes = liste.map((c) => `<tr>
     <td>Candidature Elite</td>
-    <td><b>${echapper(nomCandidat(c))}</b><br><span class="doux">${echapper(c.pseudo || c.discord_id)}</span></td>
+    <td><b>${echapper(nomCandidat(c))}</b><br><span class="doux">${echapper(c.pseudo || c.discord_id || c.whatsapp || '')}</span></td>
     <td><span class="statut-cand" data-etat="${COULEUR_STATUT[c.statut] || 'neutre'}">${echapper(LIBELLES_CANDIDATURE[c.statut] || c.statut)}</span></td>
     <td>${echapper(new Date(c.maj_le).toLocaleDateString('fr-FR'))}</td>
     <td style="text-align:right"><a class="bouton secondaire" style="width:auto;min-height:36px;margin:0;padding:7px 16px;display:inline-flex" href="/admin/candidatures/${c.id}">Inspecter</a></td></tr>`).join('');
@@ -383,11 +513,11 @@ function pageAdminCandidatures(config, { liste, espace }) {
 // /admin/candidatures/:id : la fiche d'un candidat (lien envoyé par Bob).
 function pageAdminCandidature(config, { candidature, espace, message }) {
   const c = candidature;
-  const etapes = [['Formulaire', ['examen', 'retenu', 'video', 'valide', 'refuse']], ['Retenu', ['retenu', 'video', 'valide']], ['Vidéo', ['video', 'valide']], ['Validé', ['valide']]];
+  const etapes = [['Formulaire', ['examen', 'retenu', 'video', 'valide', 'refuse']], ['Validé', ['valide']]];
   const frise = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px">${etapes.map(([n, ok]) => `<span class="petit-bouton" style="${ok.includes(c.statut) ? 'background:#fff;color:#000;border-color:#fff' : ''}">${n}</span>`).join('')}${c.statut === 'refuse' ? '<span class="petit-bouton" style="border-color:var(--erreur);color:var(--erreur)">Refusé</span>' : ''}</div>`;
-  return pageEspace(`Candidature ${c.pseudo || ''}`, `
+  return pageEspace(`Candidature ${nomCandidat(c)}`, `
   <a class="retour" href="/admin/candidatures"><span aria-hidden="true">‹</span> Toutes les candidatures</a>
-  <div class="titre-page"><div><p class="etiquette">Candidature Elite</p><h1>${echapper(c.pseudo || c.discord_id)}</h1></div></div>
+  <div class="titre-page"><div><p class="etiquette">Candidature Elite</p><h1>${echapper(nomCandidat(c))}</h1></div></div>
   ${message ? `<p class="ok">${echapper(message)}</p>` : ''}
   ${frise}
   <div style="max-width:760px">${carteCandidature(c, { fiche: true })}
@@ -497,4 +627,5 @@ function pageAdminPages(config, { espace }) {
   ${groupes.map(([titre, liste]) => `<div class="carte"><h2>${echapper(titre)}</h2><ul class="liste">${lignes(liste)}</ul></div>`).join('')}`, espace, 'pages');
 }
 
-module.exports = { navEspace, pageEspace, pageAdminPages, pageConnexionRequise, pageConnexionEnvoyee, pageEliteCandidature, pageConfirmation, pageCandidature, pageAdminCandidatures, pageAdminCandidature, pageAdminMembres };
+module.exports = {
+  pageEtapeCandidature, navEspace, pageEspace, pageAdminPages, pageConnexionRequise, pageConnexionEnvoyee, pageEliteCandidature, pageConfirmation, pageCandidature, pageAdminCandidatures, pageAdminCandidature, pageAdminMembres };

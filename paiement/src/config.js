@@ -41,6 +41,16 @@ function chargerConfig({ strict = true } = {}) {
     wistiaAccueil: lire('WISTIA_ACCUEIL', ''), // vidéo de présentation de la page d'accueil
     wistiaOffres: lire('WISTIA_OFFRES', ''), // petite vidéo au-dessus des 2 offres (/form) : ce qui se passe après chaque bouton
     lienDiscordGratuit: lire('LIEN_DISCORD_GRATUIT', 'https://discord.gg/tcB8C939QD'),
+    // Candidature à l'accompagnement : vidéo de 3 minutes après l'envoi, vidéo YouTube du test de montage,
+    // et créneaux de l'appel (heure GMT, de 20 minutes, réservables jusqu'à N jours à l'avance).
+    wistiaCandidature: lire('WISTIA_CANDIDATURE', ''),
+    youtubeTestCandidature: lire('YOUTUBE_TEST_CANDIDATURE', ''),
+    creneauxAppel: {
+      debut: lire('APPEL_DEBUT', '11:30'),
+      fin: lire('APPEL_FIN', '14:00'),
+      minutes: Number(lire('APPEL_MINUTES', '20')),
+      jours: Number(lire('APPEL_JOURS', '14')),
+    },
     contactSupport: lire('CONTACT_SUPPORT', ''),
     secretApp: lire('APP_SECRET'),
     // Clé partagée avec Floh (le bot Discord) pour recevoir les résultats validés : FLOH_CLE, la même dans floh.env.

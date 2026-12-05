@@ -761,7 +761,7 @@ function pageOffres(config) {
       <a class="of-bouton" href="${lien}">${bouton}</a>
     </article>`;
   return gabarit('Rejoindre Overmaxx', `<style>${STYLE_PAY}
-  main:has(.offres) { max-width:860px; padding:26px 18px 56px; }
+  main:has(.offres) { max-width:880px; padding:44px 24px 64px; }
   .offres { --lime:#c8f23a; text-align:center; }
   .of-pastille { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; border:1px solid #242424; background:#0c0c0c; color:#9a9a9a; font:600 10.5px var(--police); letter-spacing:.12em; text-transform:uppercase; }
   .of-pastille i { width:6px; height:6px; border-radius:50%; background:var(--lime); box-shadow:0 0 8px var(--lime); }
@@ -791,7 +791,6 @@ function pageOffres(config) {
   .of-discord { margin:22px 0 0; color:#6a6a6a; font-size:12px; } .pay.offres .of-discord a { color:#9a9a9a; }
   .pay.offres a.of-bouton { color:#fff; } .pay.offres .vedette a.of-bouton { color:#0d1200; }
 </style><div class="pay offres">
-  <span class="of-pastille"><i></i>Rejoindre Overmaxx</span>
   <h1>Choisis ta formule</h1>
   <p class="of-intro">Regarde la vidéo : elle t'explique en une minute ce qui se passe après chaque bouton.</p>
   ${blocVideo(config.wistiaOffres, 'Comment ça se passe')}
@@ -805,7 +804,7 @@ function pageOffres(config) {
       prix: euros(community.prixRenouvellement), unite: '/ mois', sousPrix: `${fcfa(community.prixRenouvellement)} · sans engagement`,
       titreListe: 'Ce qui est inclus :',
       liste: ['La formation vidéo complète', 'Les meilleures niches et méthodes du moment', 'Le rôle Space et les salons privés du Discord'],
-      bouton: 'Rejoindre la formation', lien: community.base })}
+      bouton: 'Rejoindre la formation', lien: `${community.base}/paiement` })}
   </div>
   ${config.lienDiscordGratuit ? `<p class="of-discord">Pas encore prêt ? <a href="${echapper(config.lienDiscordGratuit)}" target="_blank" rel="noopener">Rejoindre le Discord gratuit</a></p>` : ''}
   </div>`, { entete: false });

@@ -37,7 +37,7 @@ const DM = require('./pages-demarrage');
 const CH = require('./pages-chat');
 const { creerDemarrage } = require('./demarrage');
 const { roleLePlusHaut } = require('./pages-classement');
-const { verifierReponses } = require('./formulaires');
+const { verifierReponses, PROFILS } = require('./formulaires');
 const { creerExercices } = require('./exercices');
 const { creerGemini } = require('./gemini');
 const FX = require('./pages-exercices');
@@ -840,12 +840,16 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
   const elite = config.offres.elite;
   app.get('/coaching/elite', (req, res) => {
     if (estLeCoach(lireSession(req, config.secretApp))) return res.redirect(302, '/admin/candidatures');
-    // Déjà candidat (formulaire envoyé, même suivi par le seul cookie de candidature) : on montre où il en est.
+    // Candidat validé (et pas encore payé) : directement le paiement, plus le formulaire.
     const { c } = candidatureDe(req);
+    if (c && c.statut === 'valide' && c.invitation_token) {
+      const inv = commandes.invitation(c.invitation_token);
+      if (inv && !inv.utilisee_le) return res.redirect(302, `${elite.base}/paiement/${c.invitation_token}`);
+    }
+    // Déjà candidat (formulaire envoyé, même suivi par le seul cookie de candidature) : on montre où il en est.
     if (c && c.statut !== 'formulaire') return res.redirect(302, `${config.offres.elite.base}/candidature`);
-    const session = connecte(req, res, elite.base, 'Candidature Elite');
-    if (!session) return undefined;
-    return res.send(E.pageEliteCandidature(config, { session }));
+    // Le formulaire est public : la connexion Discord vient après.
+    return res.send(E.pageEliteCandidature(config));
   });
   function invitationValide(req, res, session) {
     const inv = commandes.invitation(req.params.token);
@@ -1169,7 +1173,10 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
           const dejaMembre = roles && Object.values(config.offres).some((o) => o.roleDiscord && roles.includes(o.roleDiscord));
           await oauth.ajouterAuServeur(u.id, u.accessToken, dejaMembre ? [] : [config.discord.roleAttente]);
         }
-        candidatures.demarrer(u.id, u.pseudo);
+        // Candidature remplie avant la connexion (suivie par le cookie) : elle est rattachée à ce compte.
+        const { c: suivie } = candidatureDe(req);
+        if (suivie && !suivie.discord_id) relierCandidature(res, suivie, u);
+        else candidatures.demarrer(u.id, u.pseudo);
       }
       return res.redirect(302, retour);
     } catch (err) {
@@ -1381,13 +1388,34 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     if (c && c.discord_id === t.discord) return { c, session: session || { id: c.discord_id, pseudo: c.pseudo } };
     return { c: null, session };
   }
+  // Rattache la candidature (remplie sans Discord) au compte connecté ; Floh lui donne le rôle Attente et lui écrit.
+  function relierCandidature(res, c, u) {
+    const r = candidatures.lier(c, u.id, u.pseudo);
+    if (r.erreur) { console.warn(`[candidature ${c.id}] liaison Discord : ${r.erreur}`); return r; }
+    poserSuivi(res, r.candidature);
+    if (bob && bob.candidatRelie) bob.candidatRelie(r.candidature).catch(() => {});
+    return r;
+  }
+  const etapeCandidature = (c, o = {}) => E.pageEtapeCandidature(config, {
+    candidature: c, creneaux: c.engagements_le && !c.appel_debut ? candidatures.creneaux() : [],
+    lienDiscord: config.oauthActif ? lienDiscord({ but: 'candidat' }, { rejoindre: true }) : '/connexion?retour=%2Fcoaching%2Felite%2Fcandidature', ...o,
+  });
 
   app.get('/coaching/elite/candidature', (req, res) => {
     if (estLeCoach(lireSession(req, config.secretApp))) return res.redirect(302, '/admin/candidatures');
     const suivi = candidatureDe(req);
-    let { c, session } = suivi;
-    if (!c && session && candidatures) c = candidatures.demarrer(session.id, session.pseudo);
-    if (!c) return res.send(E.pageCandidature(config, { session: null, lienDiscord: lienDiscord({ but: 'candidat' }, { rejoindre: true }) }));
+    let { c } = suivi;
+    const { session } = suivi;
+    const connecteVraiment = lireSession(req, config.secretApp);
+    if (!c && connecteVraiment && candidatures) c = candidatures.parDiscord(connecteVraiment.id);
+    if (!c) return res.send(E.pageCandidature(config, { session: null, lienDiscord: config.oauthActif ? lienDiscord({ but: 'candidat' }, { rejoindre: true }) : '' }));
+    if (c.statut === 'formulaire') return res.redirect(302, elite.base);
+    // Connecté par un autre moyen (code, lien de Floh) avec une candidature pas encore rattachée.
+    if (!c.discord_id && connecteVraiment) {
+      const r = relierCandidature(res, c, connecteVraiment);
+      if (r.ok) c = r.candidature;
+    }
+    if (c.statut === 'examen') return res.send(etapeCandidature(c));
     if (c.statut === 'retenu') return res.send(E.pageConfirmation(config, { session }));
     const inv = c.invitation_token ? commandes.invitation(c.invitation_token) : null;
     return res.send(E.pageCandidature(config, { session, candidature: c, lienPaiement: candidatures.lienPaiement(c), paye: Boolean(inv && inv.utilisee_le) }));
@@ -1406,29 +1434,60 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     return false;
   }
 
-  // Formulaire 1 (candidature) : vérifie les réponses et retrouve le candidat sur le serveur Discord.
+  // Formulaire 1 (candidature à l'accompagnement) : public, rempli avant la connexion Discord.
+  // Le cookie de suivi lui permet ensuite de continuer (vidéo, créneau, Discord) depuis ce navigateur.
   app.post('/api/candidature/formulaire', json, async (req, res) => {
     if (!candidatures) return res.status(503).json({ erreur: 'Les candidatures ne sont pas encore ouvertes.' });
     if (tropDEnvois(req)) return res.status(429).json({ erreur: 'Trop d\'essais. Réessaie dans une heure.' });
-    // Connexion obligatoire (bouton de Bob) : le candidat est le compte Discord connecté.
     const session = lireSession(req, config.secretApp);
-    if (!session) return res.status(401).json({ erreur: 'Ta connexion a expiré. Recharge la page pour te reconnecter avec Discord.' });
     if (estLeCoach(session)) return res.status(403).json({ erreur: 'C\'est toi le coach : tu ne postules pas à l\'Elite.' });
-    const v = verifierReponses('candidature', req.body && req.body.reponses, { sauter: ['discord'] });
+    const brutes = (req.body && req.body.reponses) || {};
+    const v = verifierReponses('candidature', brutes, { avecFichier: Boolean(req.body && req.body.fichier) });
     if (v.erreur) return res.status(400).json(v);
-    const discordId = session.id;
-    const pseudo = session.pseudo || null;
-    const existante = candidatures.parDiscord(discordId);
-    if (existante && existante.statut !== 'formulaire') {
-      return res.status(409).json({ erreur: existante.statut === 'refuse'
-        ? 'Une candidature avec ce compte Discord a déjà été examinée.' : 'Tu as déjà une candidature en cours. Floh te répond sur Discord.' });
-    }
-    candidatures.demarrer(discordId, pseudo);
-    const reponses = v.reponses.map(({ label, valeur }) => ({ label, valeur }));
-    const cand = candidatures.recevoirFormulaire(discordId, reponses);
-    if (cand && bob) bob.candidatureRecue(cand, reponses).catch(() => {});
-    if (cand) poserSuivi(res, cand);
+    const { c: deja } = candidatureDe(req);
+    if (deja && deja.statut !== 'formulaire' && deja.statut !== 'refuse') return res.status(409).json({ erreur: 'Tu as déjà une candidature en cours.', suite: `${elite.base}/candidature` });
+    const valeur = (id) => (v.reponses.find((x) => x.id === id) || {}).valeur || null;
+    const lien = valeur('realisation');
+    const r = candidatures.soumettre({
+      discordId: session ? session.id : null, pseudo: session ? session.pseudo : null, reponses: v.reponses,
+      whatsapp: valeur('whatsapp'), profil: PROFILS[String(brutes.experience || '').trim()] || null, realisationLien: lien && /^https?:/i.test(lien) ? lien : null,
+    });
+    if (r.erreur) return res.status(409).json({ erreur: r.erreur });
+    poserSuivi(res, r.candidature);
     return res.json({ ok: true });
+  });
+
+  // Les 3 cases cochées après la vidéo de présentation.
+  app.post('/coaching/elite/candidature/engagements', formulaire, (req, res) => {
+    const { c } = candidatureDe(req);
+    if (!c) return res.redirect(303, elite.base);
+    if (!['e0', 'e1', 'e2'].every((k) => req.body && req.body[k])) return res.status(400).send(etapeCandidature(c, { erreur: 'Coche les 3 cases pour continuer.' }));
+    candidatures.engager(c);
+    return res.redirect(303, `${elite.base}/candidature`);
+  });
+
+  // Réservation de l'appel : un créneau libre de 20 minutes ; le coach est prévenu avec la fiche.
+  app.post('/coaching/elite/candidature/creneau', formulaire, (req, res) => {
+    const { c } = candidatureDe(req);
+    if (!c) return res.redirect(303, elite.base);
+    const r = candidatures.reserver(c, String((req.body && req.body.debut) || ''));
+    if (r.erreur) return res.status(409).send(etapeCandidature(candidatures.parId(c.id), { erreur: r.erreur }));
+    if (bob && bob.appelReserve) bob.appelReserve(r.candidature).catch(() => {});
+    return res.redirect(303, `${elite.base}/candidature`);
+  });
+
+  // Réalisation envoyée en fichier avec le formulaire.
+  app.post('/api/candidature/realisation', async (req, res) => {
+    const { c } = candidatureDe(req);
+    if (!c) { req.resume(); return res.status(401).json({ erreur: 'Ta candidature est introuvable. Recharge la page.' }); }
+    try {
+      const r = await candidatures.enregistrerVideo(c, req, { type: req.get('content-type'), taille: Number(req.get('content-length')) || 0, realisation: true });
+      if (r.erreur) { req.resume(); return res.status(400).json(r); }
+      return res.json({ ok: true });
+    } catch (err) {
+      console.error('[candidature] réalisation :', err.message);
+      return res.status(500).json({ erreur: 'L\'envoi a échoué. Réessaie.' });
+    }
   });
 
   // Formulaire 2 (profils retenus) : réponses écrites ; la vidéo suit sur /api/candidature/video.

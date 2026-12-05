@@ -866,6 +866,43 @@ function migrerV41(db) {
   PRAGMA user_version = 41;`);
 }
 
+// v42 : candidature Elite remplie avant la connexion Discord (discord_id facultatif), numéro WhatsApp,
+// réalisation (lien), engagements cochés après la vidéo, et créneau de l'appel (un créneau = un seul candidat).
+function migrerV42(db) {
+  if (db.prepare('PRAGMA user_version').get().user_version >= 42) return;
+  const anciennes = colonnes(db, 'candidatures');
+  const garder = ['id', 'discord_id', 'pseudo', 'statut', 'reponses', 'reponses_confirmation', 'video_fichier', 'video_type', 'video_taille',
+    'invitation_token', 'cree_le', 'maj_le', 'decision_le'].filter((c) => anciennes.includes(c));
+  db.exec(`BEGIN;
+  CREATE TABLE candidatures_v42 (
+    id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+    discord_id            TEXT UNIQUE,
+    pseudo                TEXT,
+    statut                TEXT NOT NULL DEFAULT 'formulaire'
+                          CHECK (statut IN ('formulaire', 'examen', 'retenu', 'video', 'refuse', 'valide')),
+    reponses              TEXT,
+    reponses_confirmation TEXT,
+    video_fichier         TEXT,
+    video_type            TEXT,
+    video_taille          INTEGER,
+    invitation_token      TEXT,
+    whatsapp              TEXT,
+    profil                TEXT,
+    realisation_lien      TEXT,
+    engagements_le        TEXT,
+    appel_debut           TEXT,
+    cree_le               TEXT NOT NULL,
+    maj_le                TEXT NOT NULL,
+    decision_le           TEXT
+  );
+  INSERT INTO candidatures_v42 (${garder.join(', ')}) SELECT ${garder.join(', ')} FROM candidatures;
+  DROP TABLE candidatures;
+  ALTER TABLE candidatures_v42 RENAME TO candidatures;
+  CREATE UNIQUE INDEX candidatures_appel ON candidatures(appel_debut) WHERE appel_debut IS NOT NULL;
+  PRAGMA user_version = 42;
+  COMMIT;`);
+}
+
 function ouvrirBase(fichier) {
   // Masque l'avertissement « expérimental » de node:sqlite, sans toucher aux autres avertissements.
   const emettre = process.emitWarning;
@@ -916,6 +953,7 @@ function ouvrirBase(fichier) {
   migrerV39(db);
   migrerV40(db);
   migrerV41(db);
+  migrerV42(db);
   return db;
 }
 
