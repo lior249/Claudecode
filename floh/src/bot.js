@@ -880,14 +880,19 @@ function demarrerBot({ floh: f, config, journal = console }) {
         await (await message(c.salon_id, c.message_id))?.delete().catch(() => {});
         return i.update({ content: `🗑️ **${c.titre}** est supprimé.`, components: [] });
       }
-      const champ = (cle, label, style, requis, max, valeur) => new LabelBuilder().setLabel(label).setTextInputComponent(
-        new TextInputBuilder().setCustomId(cle).setStyle(style).setRequired(requis).setMaxLength(max).setValue(String(valeur || '').slice(0, max)));
+      // Discord refuse un libellé de plus de 45 caractères et une valeur vide : on ne préremplit que ce qui existe.
+      const champ = (cle, label, style, requis, max, valeur) => {
+        const t = new TextInputBuilder().setCustomId(cle).setStyle(style).setRequired(requis).setMaxLength(max);
+        const v = String(valeur ?? '').slice(0, max);
+        if (v) t.setValue(v);
+        return new LabelBuilder().setLabel(label.slice(0, 45)).setTextInputComponent(t);
+      };
       return i.showModal(new ModalBuilder().setCustomId(`floh:cmodifie:${c.id}`).setTitle('Modifier le concours').addLabelComponents(
         champ('titre', 'Titre', TextInputStyle.Short, true, 120, c.titre),
         champ('description', 'Description rapide', TextInputStyle.Paragraph, false, 1000, c.description),
         champ('criteres', 'Critères pour participer (un par ligne)', TextInputStyle.Paragraph, false, 1000, c.criteres),
         champ('reduction', 'Réduction en % (ex. 100, ou 100/75/50)', TextInputStyle.Short, true, 40, c.lots.map((l) => l.pct).join('/')),
-        champ('mois', 'Durée de la réduction en mois (ex. 12, ou 6/3/1)', TextInputStyle.Short, true, 40, c.lots.map((l) => l.mois).join('/')),
+        champ('mois', 'Durée en mois (ex. 12, ou 6/3/1)', TextInputStyle.Short, true, 40, c.lots.map((l) => l.mois).join('/')),
       ));
     }
     // Gain de concours : « C'est fait » ferme le fil privé de winners-deal (le gagnant ou le coach).
