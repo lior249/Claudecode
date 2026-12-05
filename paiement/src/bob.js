@@ -717,6 +717,8 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
   }
 
   async function surInteraction(i) {
+    // Jeton partagé avec Floh : ses commandes et ses boutons (« floh: ») sont pour lui.
+    if (config.discord.viaFloh && (i.isChatInputCommand() || String(i.customId || '').startsWith('floh:'))) return;
     const estAdmin = i.user.id === config.discord.adminId;
     if (i.isButton() && i.customId.startsWith('cand:')) {
       if (!estAdmin) return i.reply({ content: 'Réservé à l\'admin.', flags: MessageFlags.Ephemeral });
@@ -2122,7 +2124,8 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
         log(`connecté en tant que ${client.user.tag}`);
         try {
           serveur = await client.guilds.fetch(config.discord.serveurId);
-          await serveur.commands.set(COMMANDES);
+          // Avec le jeton de Floh, les commandes du serveur sont celles de Floh : on n'y touche pas.
+          if (!config.discord.viaFloh) await serveur.commands.set(COMMANDES);
         } catch (err) { console.error('[bob] serveur Discord introuvable ou commandes refusées :', err.message); }
         // Serveur gratuit (l'ancien serveur) : détecté tout seul quand Bob y est invité.
         try { await detecterServeurAttente(); } catch (err) { console.warn('[bob] serveur gratuit :', err.message); }

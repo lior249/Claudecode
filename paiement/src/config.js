@@ -103,6 +103,9 @@ function chargerConfig({ strict = true } = {}) {
 
     discord: {
       jetonBot: lire('DISCORD_BOT_TOKEN'),
+      // Bob joue avec le jeton de Floh (Bob a été retiré du serveur) : il n'enregistre aucune commande
+      // et ne répond qu'à ses propres boutons ; Floh garde ses commandes et ses boutons « floh: ».
+      viaFloh: /^(oui|1|true)$/i.test(lire('BOB_VIA_FLOH') || ''),
       clientId: lire('DISCORD_CLIENT_ID'),
       clientSecret: lire('DISCORD_CLIENT_SECRET'),
       serveurId: lire('DISCORD_GUILD_ID'),

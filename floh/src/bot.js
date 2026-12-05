@@ -515,6 +515,8 @@ function demarrerBot({ floh: f, config, journal = console }) {
   });
 
   client.on(Events.InteractionCreate, async (i) => {
+    // Les boutons et fenêtres du site (Bob, qui tourne avec le même jeton) ne sont pas pour Floh.
+    if ((i.isButton() || i.isModalSubmit()) && !String(i.customId).startsWith('floh:')) return;
     try {
       if (i.isChatInputCommand()) return await commande(i);
       if (i.isButton()) return await clic(i);
