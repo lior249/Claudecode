@@ -212,6 +212,23 @@ function creerCoaching({ db, config, maintenant = () => new Date() }) {
   const api = {
     JOURS,
     creneaux,
+    dureeMinutes: c.dureeMinutes || 30,
+    // Maintenance : une séance de 10 minutes réservée seule (au plus maxParSemaine par semaine, au moins delaiReservationHeures avant).
+    reserverUne(discordId, date, heure, pseudo) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date)) || !creneaux.includes(heure)) return { erreur: 'Créneau invalide.' };
+      if (aHeure(date, heure) - maintenant() < c.delaiReservationHeures * 3600 * 1000) return { erreur: `Réserve au moins ${c.delaiReservationHeures} heures avant.` };
+      const lundi = lundiDe(new Date(`${date}T12:00:00.000Z`));
+      const n = occurrences(lundi, ajouterJours(lundi, 6), { discordId }).filter((o) => !o.touchee).length;
+      if (c.maxParSemaine && n >= c.maxParSemaine) return { erreur: `Tu as déjà ${c.maxParSemaine} coachings cette semaine : c'est le maximum.` };
+      if (!estLibre(date, heure)) return { erreur: 'Ce créneau n\'est plus libre. Choisis-en un autre.' };
+      try {
+        transaction(() => { q.insererPonctuelle.run(discordId, date, heure, 'semaine', iso()); assurerProfil(discordId, pseudo); });
+      } catch (err) {
+        if (/UNIQUE/.test(err.message)) return { erreur: 'Ce créneau vient d\'être pris. Choisis-en un autre.' };
+        throw err;
+      }
+      return { ok: true, seance: { date, heure, debut: aHeure(date, heure), type: 'semaine' } };
+    },
     RAPPELS_POSSIBLES,
     MAX_RESERVES,
     TYPES_PONCTUELLES,

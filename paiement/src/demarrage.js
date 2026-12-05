@@ -85,6 +85,17 @@ function creerDemarrage({ db, config, parcours, maintenant = () => new Date() })
     return depuis;
   }
   const depuis = lancer();
+  // Passage à la maintenance (séances de 10 minutes, 21 h – 23 h) : les anciens créneaux fixes et les séances à venir
+  // qui ne tombent plus sur un créneau sont retirés, une seule fois. Chacun réserve ensuite sur la nouvelle grille.
+  if (config.coaching && config.coaching.maintenance && !q.reglage.get('maintenance')) {
+    const heures = config.coaching.creneaux;
+    db.exec('DELETE FROM reservations');
+    const aujourdhui = dateISO(maintenant());
+    for (const x of db.prepare("SELECT id, heure FROM seances_ponctuelles WHERE date >= ? AND type != 'entree'").all(aujourdhui)) {
+      if (!heures.includes(x.heure)) db.prepare('DELETE FROM seances_ponctuelles WHERE id = ?').run(x.id);
+    }
+    q.regler.run('maintenance', iso());
+  }
 
   // Un parcours vient d'être créé : nouvel élève (payé après le lancement) → nouveau parcours ; ancien → maintenance.
   function accueillir(p) {
@@ -253,6 +264,12 @@ function creerDemarrage({ db, config, parcours, maintenant = () => new Date() })
     return jours;
   }
 
+  // Les gros coachings à valider : 30 minutes avant la fin du créneau (démarrage confirmé, ou 2e gros coaching).
+  function aValider() {
+    const limite = maintenant().getTime() + 30 * 60000;
+    return eleves().filter((e) => ['pret', 'gros2'].includes(e.phase) && e.prochain && new Date(e.prochain.fin).getTime() <= limite);
+  }
+
   // Tous les élèves du nouveau parcours, avec leur phase (pour le coach).
   const eleves = () => q.tous.all().map((d) => etat(d.discord_id)).filter(Boolean);
 
@@ -268,7 +285,7 @@ function creerDemarrage({ db, config, parcours, maintenant = () => new Date() })
   }
 
   return {
-    depuis, accueillir, etat, grille, reserver, recevoirFichier, envoyerTest, confirmer, demander, autoriser, valider, basculerDispo, planning, eleves, tache,
+    depuis, accueillir, aValider, etat, grille, reserver, recevoirFichier, envoyerTest, confirmer, demander, autoriser, valider, basculerDispo, planning, eleves, tache,
     fichier: (nom) => q.fichier.get(String(nom)) || null,
     cheminFichier: (nom) => (/^[a-f0-9]{24}\.[a-z0-9]{2,4}$/.test(String(nom)) ? path.join(dossier, String(nom)) : null),
   };

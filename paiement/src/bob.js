@@ -734,6 +734,19 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
       const r = await envoyerInvitationCall(id, date, heure);
       return i.update({ content: `${i.message.content}\n\n**${r.deja ? 'Invitation déjà envoyée.' : 'Invitation envoyée à l\'élève.'}**`, components: [] });
     }
+    // « Valider l'étape de [membre] ? » (gros coachings du nouveau parcours).
+    if (i.isButton() && i.customId.startsWith('gc:')) {
+      if (!estAdmin) return i.reply({ content: 'Réservé au coach.', flags: MessageFlags.Ephemeral });
+      const [, , id, numero] = i.customId.split(':');
+      const dm = parcours && parcours.demarrage;
+      const r = dm ? dm.valider(id, Number(numero)) : { erreur: 'La plateforme est indisponible : valide depuis le site.' };
+      if (r.erreur) return i.reply({ content: r.erreur, flags: MessageFlags.Ephemeral });
+      const p = parcours.get(id);
+      await prevenirParcours.messageEleve(p, Number(numero) === 1
+        ? 'Ton **coaching de démarrage** est validé : tu peux réserver tes coachings de maintenance et ton 2e gros coaching.'
+        : 'Ton **2e gros coaching** est validé : place à la maintenance.', '/parcours').catch(() => {});
+      return i.update({ content: `${String((i.message && i.message.content) || '').split('\n\n**')[0]}\n\n**Étape validée.**`, components: [] });
+    }
     // Valider / invalider un coaching passé (la décision est prise par la plateforme : api.decisionCoaching).
     if ((i.isButton() && i.customId.startsWith('valid:')) || (i.isModalSubmit && i.isModalSubmit() && i.customId.startsWith('valid:'))) {
       if (!estAdmin) return i.reply({ content: 'Réservé au coach.', flags: MessageFlags.Ephemeral });
@@ -1996,6 +2009,24 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
       await notifier.admin(avecBoutons(`⏰ **Rappel** : ${r.texte}`, [{ label: 'Ouvrir', url: lienCoach(notifsAdmin.pageDuRappel(r)) }]));
     }
   }
+  // 30 minutes avant la fin d'un gros coaching (2 h) : « Valider l'étape de [membre] ? », une seule fois.
+  async function grosCoachingsAValider() {
+    const dm = parcours && parcours.demarrage;
+    if (!dm) return;
+    for (const e of dm.aValider()) {
+      const cle = `gros-coaching:${e.discord_id}:${e.prochain.numero}:${e.prochain.date}`;
+      if (dejaEnvoye(cle)) continue;
+      marquer(cle);
+      const p = parcours.get(e.discord_id) || {};
+      const nom = p.nom || p.pseudo || e.discord_id;
+      const ligne = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId(`gc:ok:${e.discord_id}:${e.prochain.numero}`).setLabel('Oui, valider').setStyle(ButtonStyle.Success),
+        new ButtonBuilder().setLabel('Ouvrir').setStyle(ButtonStyle.Link).setURL(lienCoach(`/admin/gros-coachings/${encodeURIComponent(e.discord_id)}`)));
+      await notifier.admin({ content: `**Valider l'étape de ${nom}** (<@${e.discord_id}>) ? ${e.prochain.numero === 1 ? 'Coaching de démarrage' : '2e gros coaching'} en cours.\n`
+        + (e.prochain.numero === 1 ? 'Oui : il pourra réserver ses coachings de maintenance et son 2e gros coaching.' : 'Oui : il passe en maintenance.'), components: [ligne] }).catch((err) => console.error('[bob] gros coaching :', err.message));
+    }
+  }
+
   async function cycle() {
     if (enCours) return;
     enCours = true;
@@ -2008,6 +2039,7 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
       await rappelsMois();
       await notificationsDifferees();
       await rappelsAdmin();
+      await grosCoachingsAValider();
       if (tour % 10 === 0) { await suivreCarte(); await nettoyerAttente(); await relancerCandidats(); await relancerWhop(); await relancerParcours(); await surveillerAbsences(); await demanderDisponibilites(); await majAvatars(); }
       if (tour++ % 10 === 0) await libererCreneaux();
     } catch (err) {

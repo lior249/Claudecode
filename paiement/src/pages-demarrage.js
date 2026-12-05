@@ -218,7 +218,7 @@ function pageGrosCoachings(config, { espace, jours, eleves, nomDe, maintenant = 
   const grilles = semaines.map((s) => `<div class="carte"><h2 style="font-size:16px">Semaine du ${echapper(dateLongue(s[0].date))}</h2>
     <div class="grille-gc" style="--n:7"><span></span>${s.map((j) => `<div class="tete">${JOURS_COURTS[jourDe(j.date).getUTCDay()]}<b>${jourDe(j.date).getUTCDate()}</b></div>`).join('')}
     ${Object.keys(BLOCS).map((b) => `<span class="heure">${BLOCS[b].libelle}</span>${s.map((j) => caseCoach(j, j.blocs.find((x) => x.bloc === b))).join('')}`).join('')}</div></div>`).join('');
-  const aValider = eleves.filter((e) => (e.phase === 'tests' || e.phase === 'pret' || e.phase === 'gros2') && e.prochain && new Date(e.prochain.debut) <= new Date(maintenant.getTime() + 30 * 60000));
+  const aValider = eleves.filter((e) => (e.phase === 'pret' || e.phase === 'gros2') && e.prochain && new Date(e.prochain.fin) <= new Date(maintenant.getTime() + 30 * 60000));
   const bloques = eleves.filter((e) => e.phase === 'delai');
   const ligne = (e, actions = '') => `<li style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--bord)">
     <a href="/admin/gros-coachings/${encodeURIComponent(e.discord_id)}" style="flex:1;min-width:180px;color:#fff;text-decoration:none"><b>${echapper(nomDe(e.discord_id))}</b>
@@ -253,4 +253,85 @@ function pageEleveDemarrage(config, { espace, etat: e, nom, fichiers, message: m
   }).join('')}</div>`).join('')}`, espace, 'gros-coachings');
 }
 
-module.exports = { pageDemarrage, pageGrille, pageTest, pageConfirmer, encartGros2, pageGrosCoachings, pageEleveDemarrage, phraseCoaching, dateLongue };
+// ---------- Maintenance : séances de 10 minutes, grille jours × heures ----------
+function pageMaintenance(config, { espace, semaines, seances, max, conseil, message: m }) {
+  const grille = (sem, i) => {
+    const jours = [...new Set(sem.cases.map((c) => c.date))];
+    const heures = [...new Set(sem.cases.map((c) => c.heure))];
+    const mes = sem.cases.filter((c) => c.etat === 'moi').length;
+    return `<div class="carte"><div class="envoi-tete"><h2 style="font-size:16px">${i ? 'Semaine prochaine' : 'Cette semaine'}</h2><span class="doux petit">${mes} / ${max} réservé${mes > 1 ? 's' : ''}</span></div>
+    <div class="grille-gc maint" style="--n:7">
+      <span></span>${jours.map((d) => `<div class="tete">${JOURS_COURTS[jourDe(d).getUTCDay()]}<b>${jourDe(d).getUTCDate()}</b></div>`).join('')}
+      ${heures.map((h) => `<span class="heure">${h.replace(':', ' h ')}</span>${jours.map((d) => {
+    const c = sem.cases.find((x) => x.date === d && x.heure === h);
+    if (c.etat === 'moi') return '<span class="case moi">Toi</span>';
+    if (c.etat === 'libre' && mes < max) return `<form method="post" action="/coaching/maintenance"><input type="hidden" name="creneau" value="${d}|${h}"><button class="case libre" type="submit" aria-label="Réserver le ${dateLongue(d)} à ${h} GMT"></button></form>`;
+    return `<span class="case${c.etat === 'libre' ? ' libre-plein' : ''}" aria-hidden="true"></span>`;
+  }).join('')}`).join('')}
+    </div></div>`;
+  };
+  const liste = seances.length ? seances.map((x) => `<li style="padding:10px 0;border-top:1px solid var(--bord)">
+      <b>${echapper(dateLongue(x.date))} à ${echapper(x.heure)} GMT</b>${x.touchee ? ' <span class="doux petit">· annulée par ton coach</span>' : ''}
+      ${x.touchee ? '' : `<details style="margin-top:6px"><summary class="doux petit">Annuler (jusqu'à 30 minutes avant)</summary>
+        <form method="post" action="/coaching/maintenance/annuler" style="margin-top:8px"><input type="hidden" name="creneau" value="${echapper(x.date)}|${echapper(x.heure)}">
+        <textarea name="justification" required minlength="5" maxlength="500" placeholder="Pourquoi tu annules ?"></textarea>
+        <button class="bouton secondaire" type="submit" style="margin-top:8px">Annuler cette séance</button></form></details>`}</li>`).join('')
+    : '<p class="doux" style="margin:0">Aucune séance prévue.</p>';
+  return pageEspace('Coachings de maintenance', `${STYLE}<style>
+    .grille-gc.maint { gap:4px; } .grille-gc.maint .case { min-height:30px; border-radius:8px; font-size:10.5px; }
+    .grille-gc.maint .heure { font-size:11px; } .case.libre-plein { background:#3a2a1a; border:0; }
+  </style>
+  <div class="titre-page"><div><p class="etiquette">Accompagnement</p><h1>Coachings de maintenance</h1></div></div>
+  ${message(m)}
+  <p class="doux">Des séances de 10 minutes avec ton coach, tous les jours de 21 h à 23 h GMT. <b>${conseil} par semaine conseillées, ${max} au maximum.</b> Réserve au plus tard 4 heures avant.</p>
+  <p class="legende-gc" style="margin:0 0 12px"><span><i style="background:#ff9a3c"></i>Libre : touche pour réserver</span><span><i style="background:#1b1b10;border:2px solid #c8f23a"></i>Ta séance</span></p>
+  ${semaines.map(grille).join('')}
+  <div class="carte"><h2>Mes séances</h2><ul style="list-style:none;margin:0;padding:0">${liste}</ul></div>`, espace, 'coaching');
+}
+
+// ---------- Coach : le tableau Kanban du nouveau parcours ----------
+const COLONNES_KANBAN = [
+  { cle: 'formation', titre: 'Formation en cours', phases: ['reserver1', 'tests'] },
+  { cle: 'pret', titre: 'Prêt pour le coaching de démarrage', phases: ['pret'] },
+  { cle: 'delai', titre: 'Délai dépassé', phases: ['delai'] },
+  { cle: 'gros2', titre: '2e gros coaching', phases: ['reserver2', 'gros2'] },
+  { cle: 'maintenance', titre: 'Maintenance', phases: ['maintenance', null] },
+];
+function pageKanbanOvm(config, { espace, eleves, message: m }) {
+  const carte = (x) => {
+    const e = x.etat;
+    const detail = !e ? 'Déjà là au lancement'
+      : e.phase === 'reserver1' ? 'Coaching de démarrage à réserver'
+        : e.phase === 'tests' ? `Tests ${e.nbEnvois}/${e.total} · ${BLOCS[e.prochain.bloc].libelle}, ${dateLongue(e.prochain.date)}`
+          : e.phase === 'pret' ? `BANANA13 reçu · ${dateLongue(e.prochain.date)}, ${BLOCS[e.prochain.bloc].libelle}`
+            : e.phase === 'delai' ? (e.demande_le ? 'Demande envoyée : à autoriser' : 'Pas encore de demande')
+              : e.phase === 'reserver2' ? '2e gros coaching à réserver'
+                : e.phase === 'gros2' ? `${dateLongue(e.prochain.date)}, ${BLOCS[e.prochain.bloc].libelle}` : 'Les 2 gros coachings sont faits';
+    const lien = e ? `/admin/gros-coachings/${encodeURIComponent(x.id)}` : `/admin/membres/${encodeURIComponent(x.id)}`;
+    const action = e && e.phase === 'delai' ? `<form method="post" action="/admin/gros-coachings/${encodeURIComponent(x.id)}/autoriser" style="margin:0"><input type="hidden" name="retour" value="kanban"><button class="petit-bouton" type="submit">Autoriser à réserver</button></form>`
+      : e && x.aValider ? `<form method="post" action="/admin/gros-coachings/${encodeURIComponent(x.id)}/valider" style="margin:0"><input type="hidden" name="numero" value="${e.prochain.numero}"><input type="hidden" name="retour" value="kanban"><button class="petit-bouton" type="submit">Valider l'étape</button></form>` : '';
+    return `<article class="eleve-k"><a class="nom" href="${lien}">${echapper(x.nom)}</a><span class="sous">${echapper(detail)}</span>${x.prochaineMaintenance ? `<span class="sous">Prochaine maintenance : ${echapper(dateLongue(x.prochaineMaintenance.date))} à ${echapper(x.prochaineMaintenance.heure)}</span>` : ''}${action}</article>`;
+  };
+  const cols = COLONNES_KANBAN.map((c, i) => {
+    const liste = eleves.filter((x) => c.phases.includes(x.etat ? x.etat.phase : null));
+    return `<section class="col-k"><header><b><span class="num">${i + 1}</span>${echapper(c.titre)}</b><small>${liste.length}</small></header>
+      ${liste.length ? liste.map(carte).join('') : '<p class="vide-k">Personne</p>'}</section>`;
+  }).join('');
+  return pageEspace('Élèves Elite', `<style>
+    .kanban-k { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(210px, 1fr); overflow-x:auto; padding-bottom:12px; scroll-snap-type:x mandatory; }
+    @media (max-width: 720px) { .kanban-k { grid-auto-columns:86%; } }
+    @media (min-width: 1000px) { .kanban-k { grid-auto-flow:row; grid-template-columns:repeat(5, minmax(0, 1fr)); overflow:visible; } }
+    .col-k { scroll-snap-align:start; border-left:1px solid var(--bord); padding:4px 12px 12px; display:flex; flex-direction:column; gap:10px; min-height:220px; }
+    .col-k:first-child { border-left:0; padding-left:0; }
+    .col-k > header { display:flex; justify-content:space-between; align-items:baseline; gap:8px; padding:2px 4px 6px; } .col-k > header b { font-size:14px; } .col-k > header small { color:var(--doux); }
+    .col-k .num { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:#222; font-size:12px; font-weight:800; margin-right:6px; }
+    .eleve-k { background:var(--surface); border:1px solid var(--bord); border-radius:14px; padding:12px 14px; display:grid; gap:6px; }
+    .eleve-k .nom { font-weight:700; color:#fff; text-decoration:none; font-size:15px; overflow-wrap:anywhere; } .eleve-k .sous { color:var(--doux); font-size:12.5px; }
+    .vide-k { color:var(--gris); font-size:13px; text-align:center; padding:18px 6px; border:1px dashed var(--bord); border-radius:12px; margin:0; }
+  </style>
+  <div class="titre-page"><div><p class="etiquette">Accompagnement</p><h1>Élèves Elite</h1></div><a class="doux petit" href="/admin/eleves?vue=etapes">Ancien tableau ›</a></div>
+  ${message(m)}
+  <div class="kanban-k">${cols}</div>`, espace, 'eleves');
+}
+
+module.exports = { pageKanbanOvm, pageMaintenance, pageDemarrage, pageGrille, pageTest, pageConfirmer, encartGros2, pageGrosCoachings, pageEleveDemarrage, phraseCoaching, dateLongue };

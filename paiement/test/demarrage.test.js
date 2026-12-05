@@ -123,3 +123,61 @@ test('délai dépassé : coaching annulé, demande dans le chat, le coach autori
     assert.strictEqual((await m.get('/parcours', lui)).headers.get('location'), '/parcours/gros-coaching');
   } finally { await m.fermer(); }
 });
+
+test('maintenance : 10 minutes de 21 h à 23 h, 4 par semaine au plus, 4 heures avant, ouverte après le démarrage', async () => {
+  const { fauxOAuth, ROLES } = require('./aide');
+  let t = new Date('2026-12-07T10:00:00Z'); // lundi
+  const G = '700000000000000503';
+  const cfg = configTest({ PARCOURS_OVM: 'oui' });
+  assert.deepStrictEqual(cfg.coaching.creneaux, ['21:00', '21:10', '21:20', '21:30', '21:40', '21:50', '22:00', '22:10', '22:20', '22:30', '22:40', '22:50']);
+  const m = await monter({ config: cfg, maintenant: () => t, oauth: fauxOAuth({ [E]: [ROLES.elite], [G]: [ROLES.elite] }) });
+  try {
+    const moi = { cookie: cookieSession(E, 'awa') };
+    // Nouveau parcours : pas encore de maintenance.
+    m.parcours.assurer(E, { pseudo: 'awa' });
+    assert.match(await (await m.get('/coaching', moi)).text(), /s&#39;ouvrent quand ton coach|s'ouvrent quand ton coach/);
+    // Un ancien élève (déjà en maintenance) réserve.
+    const lui = { cookie: cookieSession(G, 'gus') };
+    m.parcours.assurer(G, { pseudo: 'gus', entree: '2026-11-20T00:00:00Z' });
+    assert.strictEqual(m.parcours.get(G).etape, 4);
+    let page = await (await m.get('/coaching', lui)).text();
+    assert.match(page, /Coachings de maintenance/);
+    assert.match(page, /2 par semaine conseillées, 4 au maximum/);
+    for (const j of ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10']) {
+      const r = await m.poster('/coaching/maintenance', { creneau: `${j}|21:10` }, lui);
+      assert.strictEqual(r.headers.get('location'), '/coaching?ok=maintenance', j);
+    }
+    let r = await m.poster('/coaching/maintenance', { creneau: '2026-12-11|21:10' }, lui);
+    assert.match(decodeURIComponent(r.headers.get('location')), /c'est le maximum/);
+    r = await m.poster('/coaching/maintenance', { creneau: '2026-12-14|22:50' }, lui);
+    assert.strictEqual(r.headers.get('location'), '/coaching?ok=maintenance', 'la semaine suivante repart à 0');
+    // Moins de 4 heures avant : refusé.
+    t = new Date('2026-12-15T19:00:00Z');
+    r = await m.poster('/coaching/maintenance', { creneau: '2026-12-15|21:00' }, lui);
+    assert.match(decodeURIComponent(r.headers.get('location')), /4 heures avant/);
+    page = await (await m.get('/coaching', lui)).text();
+    assert.match(page, /Mes séances/);
+    // Le Kanban : 5 colonnes.
+    const k = await (await m.get('/admin/eleves', coach)).text();
+    for (const c of ['Formation en cours', 'Prêt pour le coaching de démarrage', 'Délai dépassé', '2e gros coaching', 'Maintenance']) assert.ok(k.includes(c), c);
+    assert.match(k, /Maintenance<\/b><small>1<\/small>[\s\S]*gus/);
+    assert.match(k, /Formation en cours<\/b><small>1<\/small>[\s\S]*awa/);
+  } finally { await m.fermer(); }
+});
+
+test('gros coaching : à valider 30 minutes avant la fin', () => {
+  const db = ouvrirBase(':memory:');
+  const config = configTest({ PARCOURS_OVM: 'oui' });
+  let t = new Date('2026-12-07T10:00:00Z');
+  const parcours = creerParcours({ db, config, maintenant: () => t });
+  const dm = creerDemarrage({ db, config, parcours, maintenant: () => t });
+  parcours.demarrage = dm;
+  parcours.assurer('444444', { pseudo: 'kodjo' });
+  dm.basculerDispo('2026-12-12', 'a');
+  assert.ok(dm.reserver('444444', '2026-12-12', 'a').etat);
+  db.prepare("UPDATE demarrage SET banana_le = ? WHERE discord_id = '444444'").run(t.toISOString());
+  t = new Date('2026-12-12T15:29:00Z');
+  assert.strictEqual(dm.aValider().length, 0);
+  t = new Date('2026-12-12T15:30:00Z');
+  assert.deepStrictEqual(dm.aValider().map((e) => e.discord_id), ['444444']);
+});

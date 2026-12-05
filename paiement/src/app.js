@@ -1079,12 +1079,38 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     }
     if (!elite.roleDiscord || !roles.includes(elite.roleDiscord)) return { interdit: 'Le coaching privé est réservé aux membres Elite.' };
     const p = parcours.get(session.id);
+    if (p && config.coaching.maintenance && enDemarrage(session.id)) {
+      return { interdit: 'Tes coachings de maintenance s\'ouvrent quand ton coach a validé ton coaching de démarrage.', parcours: true };
+    }
     if (p && p.etape < 3 && !coaching.creneauxFixes(session.id).length) {
       return { interdit: 'Tes coachings réguliers s\'ouvrent à l\'étape 3 de ton parcours. Avant, tu réserves ton coaching d\'entrée depuis Mon parcours.', parcours: true };
     }
     return { ok: true };
   }
 
+  // Maintenance : réserver ou annuler une séance de 10 minutes.
+  app.post('/coaching/maintenance', formulaire, async (req, res) => {
+    const session = lireSession(req, config.secretApp);
+    if (!session) return res.redirect(303, '/coaching');
+    const d = await droitsCoaching(session).catch(() => ({}));
+    if (!d.ok) return res.redirect(303, '/coaching');
+    const [date, heure] = String(req.body.creneau || '').split('|');
+    const r = coaching.reserverUne(session.id, date, heure, session.pseudo);
+    if (r.erreur) return res.redirect(303, `/coaching?erreur=${encodeURIComponent(r.erreur)}`);
+    const p = parcours.get(session.id);
+    if (p) prevenir('activiteEleve', p, `a réservé un **coaching de maintenance** : ${DM.dateLongue(date)} à ${heure} GMT.`, '/admin');
+    res.redirect(303, '/coaching?ok=maintenance');
+  });
+  app.post('/coaching/maintenance/annuler', formulaire, (req, res) => {
+    const session = lireSession(req, config.secretApp);
+    if (!session) return res.redirect(303, '/coaching');
+    const [date, heure] = String(req.body.creneau || '').split('|');
+    const r = coaching.annuler(session.id, date, heure, String(req.body.justification || ''));
+    if (r.erreur) return res.redirect(303, `/coaching?erreur=${encodeURIComponent(r.erreur)}`);
+    const p = parcours.get(session.id);
+    if (p) prevenir('activiteEleve', p, `a **annulé** son coaching du ${DM.dateLongue(date)} à ${heure} GMT : « ${String(req.body.justification || '').slice(0, 300)} »`, '/admin');
+    res.redirect(303, '/coaching?annule=1');
+  });
   app.get('/coaching', async (req, res) => {
     const session = lireSession(req, config.secretApp);
     if (estLeCoach(session)) return res.redirect(302, '/admin'); // le coach a son calendrier
@@ -1092,11 +1118,17 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     try {
       const d = await droitsCoaching(session);
       if (!d.ok) return res.send(C.pageCoaching(config, { session, interdit: d.interdit, versParcours: d.parcours, espace: espaceDe(session) }));
-      const messages = { 1: 'Tes créneaux fixes sont enregistrés. Bob t\'a envoyé le récapitulatif.', semaine: 'Ta semaine est réservée. Bob t\'a envoyé le récapitulatif.',
+      const messages = { maintenance: 'Séance réservée. Bob te la rappellera.', 1: 'Tes créneaux fixes sont enregistrés. Bob t\'a envoyé le récapitulatif.', semaine: 'Ta semaine est réservée. Bob t\'a envoyé le récapitulatif.',
         report: 'Séance reportée. Ton coach est prévenu.', reserve: 'Coaching en réserve réservé. Ton coach est prévenu.',
         reprogramme: 'Séance reprogrammée. Ton coach est prévenu.', garde: 'Gardé en réserve : utilise-le quand tu veux.' };
       const message = messages[req.query.ok] || (req.query.annule ? 'Séance annulée. Ton coach est prévenu.' : null)
         || ({ valide: 'Merci, c\'est confirmé.', envoye: 'Envoyé : ton coach va traiter ta demande.' })[req.query.fait] || (req.query.erreur ? String(req.query.erreur).slice(0, 200) : null);
+      if (config.coaching.maintenance) {
+        const lundi0 = coaching.lundiDe(coaching.maintenant ? coaching.maintenant() : new Date());
+        return res.send(DM.pageMaintenance(config, { espace: espaceDe(session), max: config.coaching.maxParSemaine, conseil: config.coaching.minParSemaine,
+          semaines: [lundi0, coaching.ajouterJours(lundi0, 7)].map((l) => coaching.grilleSemaine(session.id, l)), seances: coaching.prochainesSeances(session.id, 14),
+          message: message ? { texte: message, erreur: Boolean(req.query.erreur) } : null }));
+      }
       const mode = req.query.mode === 'semaine' ? 'semaine' : 'fixe';
       const cetteSemaine = coaching.lundiDe(new Date());
       const lundis = [cetteSemaine, coaching.ajouterJours(cetteSemaine, 7)];
@@ -1494,7 +1526,8 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     if (!estAdmin(req, res, '/admin/gros-coachings')) return;
     const r = demarrage.autoriser(req.params.id);
     if (!r.erreur) prevenir('messageEleve', parcours.get(req.params.id), 'Ton coach t\'autorise à replanifier ton **coaching de démarrage** : choisis un nouveau créneau.', '/parcours/gros-coaching');
-    res.redirect(303, r.erreur ? `/admin/gros-coachings?erreur=${encodeURIComponent(r.erreur)}` : '/admin/gros-coachings?fait=autorise');
+    const base = req.body.retour === 'kanban' ? '/admin/eleves' : '/admin/gros-coachings';
+    res.redirect(303, r.erreur ? `${base}?erreur=${encodeURIComponent(r.erreur)}` : `${base}?fait=autorise`);
   });
   app.post('/admin/gros-coachings/:id/valider', formulaire, (req, res) => {
     if (!estAdmin(req, res, '/admin/gros-coachings')) return;
@@ -1503,7 +1536,8 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     if (!r.erreur) prevenir('messageEleve', parcours.get(req.params.id), numero === 1
       ? 'Ton **coaching de démarrage** est validé : tu peux réserver tes coachings de maintenance et ton 2e gros coaching.'
       : 'Ton **2e gros coaching** est validé : place à la maintenance.', '/parcours');
-    res.redirect(303, r.erreur ? `/admin/gros-coachings?erreur=${encodeURIComponent(r.erreur)}` : `/admin/gros-coachings?fait=valide${numero}`);
+    const base = req.body.retour === 'kanban' ? '/admin/eleves' : '/admin/gros-coachings';
+    res.redirect(303, r.erreur ? `${base}?erreur=${encodeURIComponent(r.erreur)}` : `${base}?fait=valide${numero}`);
   });
   app.get('/admin/demarrage/fichier/:nom', (req, res) => {
     const session = lireSession(req, config.secretApp);
@@ -3168,6 +3202,17 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
   }
   app.get('/admin/eleves', (req, res) => {
     if (!estAdmin(req, res, '/admin/eleves')) return;
+    if (config.parcoursOvm && !['etapes', 'liste'].includes(req.query.vue)) {
+      const now = (coaching.maintenant || (() => new Date()))();
+      const eleves = parcours.tous().filter((p) => !p.retire_le).map((p) => {
+        const e = demarrage.etat(p.discord_id);
+        const m = coaching.prochainesSeances(p.discord_id, 14)[0];
+        return { id: p.discord_id, nom: nomEleveGc(p.discord_id), etat: e, prochaineMaintenance: m ? { date: m.date, heure: m.heure } : null,
+          aValider: Boolean(e && e.prochain && ['pret', 'gros2'].includes(e.phase) && new Date(e.prochain.fin).getTime() - 30 * 60000 <= now.getTime()) };
+      }).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+      return res.send(DM.pageKanbanOvm(config, { espace: espaceDe(lireSession(req, config.secretApp)), eleves,
+        message: MESSAGES_GC[req.query.fait] ? { texte: MESSAGES_GC[req.query.fait] } : req.query.erreur ? { erreur: true, texte: String(req.query.erreur).slice(0, 200) } : null }));
+    }
     const fait = req.query.fait === 'ajoute' ? 'Élève ajouté à l\'étape 1 : glisse-le à son étape.' : req.query.fait === 'infos' ? 'Infos enregistrées.'
       : /^[1-4]$/.test(String(req.query.fait || '')) ? `Élève placé à l'étape ${req.query.fait}. Bob l'a prévenu.` : null;
     res.send(K.pageEleves(config, { espace: espaceDe(lireSession(req, config.secretApp)), eleves: donneesEleves(), vue: req.query.vue === 'liste' ? 'liste' : 'kanban', choix: choixStrategie(),

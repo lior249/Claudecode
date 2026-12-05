@@ -47,7 +47,7 @@ function creerValidations({ db, coaching, maintenant = () => new Date() }) {
       const nouvelles = [];
       for (const o of coaching.occurrences(du, now.toISOString().slice(0, 10))) {
         if (o.touchee) continue;
-        if (debutDe(o.date, o.heure).getTime() + (DUREE_MIN + APRES_MIN) * 60000 > now.getTime()) continue;
+        if (debutDe(o.date, o.heure).getTime() + (((coaching && coaching.dureeMinutes) || DUREE_MIN) + APRES_MIN) * 60000 > now.getTime()) continue;
         if (q.creer.run(o.discordId, o.date, o.heure, 'apres', null, null, null, iso()).changes) nouvelles.push(q.de.get(o.discordId, o.date, o.heure));
       }
       return nouvelles;

@@ -140,9 +140,21 @@ function chargerConfig({ strict = true } = {}) {
     videoMaxMo: Number(lire('VIDEO_MAX_MO', '20')),
     videoParcoursMo: Number(lire('VIDEO_PARCOURS_MO', '150')), // vidéos des étapes 1 et 3 de l'accompagnement
 
-    coaching: {
+    // Nouveau site (PARCOURS_OVM) : la maintenance, séances de 10 minutes tous les jours de 21 h à 23 h GMT (12 par jour),
+    // 4 par semaine au plus (2 conseillées). Sinon : l'ancien coaching de 30 minutes.
+    coaching: lire('PARCOURS_OVM', 'oui') !== 'non' ? {
+      creneaux: Array.from({ length: 12 }, (_, i) => `${String(21 + Math.floor(i / 6)).padStart(2, '0')}:${String((i % 6) * 10).padStart(2, '0')}`),
+      dureeMinutes: 10,
+      maintenance: true,
+      minParSemaine: 2,
+      maxParSemaine: Number(lire('MAINTENANCE_MAX_PAR_SEMAINE', '4')),
+      delaiReservationHeures: Number(lire('COACHING_DELAI_HEURES', '4')),
+      annulationMinutes: Number(lire('COACHING_ANNULATION_MINUTES', '30')),
+      rappelAdminHeures: Number(lire('COACHING_RAPPEL_ADMIN_HEURES', '2')),
+    } : {
       // Heures GMT des créneaux de 30 minutes.
       creneaux: lire('COACHING_CRENEAUX', '15:00,15:30,16:00,16:30,17:00,17:30,21:00,21:30,22:00,22:30').split(',').map((s) => s.trim()),
+      dureeMinutes: 30,
       minParSemaine: Number(lire('COACHING_MIN_PAR_SEMAINE', '3')),
       maxParSemaine: Number(lire('COACHING_MAX_PAR_SEMAINE', '5')),
       delaiReservationHeures: Number(lire('COACHING_DELAI_HEURES', '4')),
