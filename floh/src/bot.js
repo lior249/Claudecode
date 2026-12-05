@@ -6,7 +6,7 @@ const {
   TextInputBuilder, TextInputStyle, ChannelType, LabelBuilder, FileUploadBuilder, AttachmentBuilder, PermissionFlagsBits, SlashCommandBuilder, MessageFlags,
 } = require('discord.js');
 const { groupes, dollars } = require('./nombres');
-const { NIVEAUX, CLUBS, PALIERS, AIDE_RESULTAT, clubDe, rangClub, grosWin, carteClassement, carteRecords, classement, messageWin, messageTrophee, messageTrophees, messageReduction, moisDuRevenu, nomMois } = require('./logique');
+const { NIVEAUX, CLUBS, PALIERS, clubDe, rangClub, grosWin, carteClassement, carteRecords, classement, messageWin, messageTrophee, messageTrophees, messageReduction, moisDuRevenu, nomMois } = require('./logique');
 
 const { carteConcours, messageGain, annonceFin, lireLots, SUIVIS } = require('./concours');
 const BANNIERE_CONCOURS = require('node:path').join(__dirname, 'assets', 'challenge.png');
@@ -112,7 +112,7 @@ function choixType(r, maintenant = Date.now(), fuseau = 'Africa/Abidjan') {
 function reponseResultat(r) {
   if (r.statut === 'incomplet') {
     return {
-      embeds: [{ color: 0xf0b232, description: `Ton résultat a l'air intéressant, <@${r.auteur_id}> ! 🔥\nDonne-nous plus de détails : le résultat d'une vidéo, ou ton **revenu total du mois** (du 28 au 5), qui compte pour le classement **Overmaxx 30**.${r.test ? '\n\n🧪 Salon de test : rien n\'est compté.' : ''}` }],
+      embeds: [{ color: 0xf0b232, description: `Ton résultat a l'air intéressant, <@${r.auteur_id}> ! 🔥\nRemplis les détails de ton résultat (vues, abonnés, dollars) pour qu'il entre dans le classement.${r.test ? '\n\n🧪 Salon de test : rien n\'est compté.' : ''}` }],
       components: [rangee(bouton(`floh:completer:${r.id}`, 'Compléter mon résultat', ButtonStyle.Primary), bouton(`floh:decliner:${r.id}`, 'Décliner'))],
     };
   }
@@ -642,6 +642,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
   const estValide = (reaction) => reaction.emoji?.name === '✅';
   client.on(Events.MessageReactionRemove, (reaction, user) => {
     if (estValide(reaction) && user.id === client.user.id) retraitValidation(reaction.message.id).catch((e) => journal.error('Floh : ✅ retiré', e.message));
+    if (reaction.emoji?.name === FUSEE && estAdmin(user.id) && f.parMessage(reaction.message.id)?.type === 'monetisation') retraitValidation(reaction.message.id).catch((e) => journal.error('Floh : 🚀 retirée', e.message));
   });
   client.on(Events.MessageReactionRemoveEmoji, (reaction) => {
     if (estValide(reaction)) retraitValidation(reaction.message.id).catch((e) => journal.error('Floh : ✅ retiré', e.message));
@@ -687,8 +688,34 @@ function demarrerBot({ floh: f, config, journal = console }) {
     const enPrive = await msg.author.send(`⭐ Le coach a remarqué ton résultat 👉 ${lienPost(config.guildId, r)}\nViens le compléter (bouton « Compléter mon résultat » sous ton post) pour qu'il entre dans le classement et parte dans les gros wins. C'est facultatif.`).then(() => true).catch(() => false);
     return dire(`${nom} : ${r.reponse_id ? 'bouton « Compléter mon résultat » sous le post' : '⚠️ impossible de répondre sous le post (permissions de Floh dans ce salon)'}, ${enPrive ? 'message privé envoyé' : 'messages privés fermés'}.`);
   }
+  // Tu mets 🚀 sur un résultat : monétisation activée, validée, et annoncée tout de suite dans le salon win.
+  async function fuseeCoach(reaction, user) {
+    if (reaction.emoji?.name !== FUSEE || !estAdmin(user.id)) return;
+    if (reaction.partial) await reaction.fetch();
+    const msg = reaction.message.partial ? await reaction.message.fetch() : reaction.message;
+    if (!msg.guild || msg.guild.id !== config.guildId || msg.channelId !== R('salon_resultats') || msg.author?.bot) return;
+    const r0 = f.nouveauResultat({ messageId: msg.id, salonId: msg.channelId, auteurId: msg.author.id, pseudo: msg.member?.displayName || msg.author.username, description: msg.content, test: false });
+    const ancien = f.resultat(r0.id);
+    const res = f.monetiser(r0.id);
+    if (res.erreur) return;
+    const r = res.resultat;
+    // Un ancien gros win (chiffres) est remplacé par celui de la monétisation.
+    if (ancien.win_id) await retirerGrosWin(ancien);
+    // Plus rien à remplir : la réponse sous le post et la carte de vérification disparaissent.
+    if (r.reponse_id) { await (await message(r.salon_id, r.reponse_id))?.delete().catch(() => {}); f.noterReponse(r.id, null); }
+    if (r.notif_id) { await (await message(R('salon_notifications'), r.notif_id))?.delete().catch(() => {}); f.noterNotif(r.id, null); }
+    const fini = f.resultat(r.id);
+    await marquer(fini);
+    const souci = await publierGrosWin(fini);
+    if (souci) await notifier({ content: `⚠️ ${souci}`, allowedMentions: { parse: [] } }).catch(() => {});
+    const site = await majSite(f.resultat(r.id));
+    await annoncerTrophees(f.resultat(r.id), site?.trophees);
+    rafraichirConcours({ force: true }).catch(() => {});
+    await apresChangement(res.club);
+  }
   client.on(Events.MessageReactionAdd, (reaction, user) => {
     etoile(reaction, user).catch((e) => journal.error('Floh : ⭐', e.message));
+    fuseeCoach(reaction, user).catch((e) => journal.error('Floh : 🚀', e.message));
   });
 
   client.on(Events.MessageDelete, async (msg) => {
@@ -922,10 +949,8 @@ function demarrerBot({ floh: f, config, journal = console }) {
       if (r.auteur_id !== i.user.id) return i.reply({ content: "Seul l'auteur du résultat peut faire ça.", flags: EPHEMERE });
       if (r.statut === 'approuve' || r.statut === 'refuse') return i.reply({ content: 'Ce résultat a déjà été vérifié : il ne se modifie plus.', flags: EPHEMERE });
       // D'abord les conseils et l'exemple, puis la fenêtre à remplir.
-      if (action === 'completer') {
-        return i.reply({ content: `${AIDE_RESULTAT}\n\n**Quel type de résultat ?**\n• **Résultat standard** : les vues, l'argent et les abonnés d'une vidéo.\n• **Monétisation activée** : tu viens d'activer la monétisation (ta capture suffit, rien à remplir).\n• **Récap du mois** : tes vues et tes dollars au total sur le mois (du 28 au 5 seulement). C'est lui qui compte pour le classement.`,
-          components: [choixType(r, Date.now(), config.fuseau)], flags: EPHEMERE });
-      }
+      // Un seul choix : la fenêtre du résultat (un ancien récap du mois garde la sienne).
+      if (action === 'completer') return i.showModal(r.type === 'mensuel' ? modaleMensuel(r) : modaleResultat(r));
       if (action === 'remplir') return i.showModal(modaleResultat(r));
       // Monétisation activée : rien à remplir, la capture du post est la preuve.
       if (action === 'monet') {

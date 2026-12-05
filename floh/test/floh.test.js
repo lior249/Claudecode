@@ -499,3 +499,13 @@ test('salon des résultats : seul un message avec une image est un résultat', (
   assert.equal(estResultat(msg([{ name: 'notes.txt', contentType: 'text/plain' }])), false);
   assert.equal(estResultat(msg([{ name: 'capture.jpg' }])), true);
 });
+
+test('🚀 du coach : monétisation validée tout de suite, sans rien remplir', () => {
+  const f = creerFloh();
+  const r = f.nouveauResultat({ messageId: 'm9', salonId: 's', auteurId: 'u1', pseudo: 'Léa', description: 'capture', test: false });
+  const res = f.monetiser(r.id);
+  assert.equal(res.resultat.statut, 'approuve');
+  assert.equal(res.resultat.type, 'monetisation');
+  assert.equal(res.resultat.dollars, 0);
+  assert.match(f.monetiser(r.id).erreur, /Déjà/);
+});

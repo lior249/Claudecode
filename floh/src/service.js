@@ -208,6 +208,18 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
     return { resultat: resultat(r.id), club };
   }
 
+  // Tu mets 🚀 sur un post : monétisation activée, validée tout de suite (aucun chiffre, la capture sert de preuve).
+  function monetiser(id) {
+    const r = resultat(id);
+    if (!r || r.test || r.statut === 'supprime') return { erreur: 'Résultat introuvable.' };
+    if (r.type === 'monetisation' && r.statut === 'approuve') return { erreur: 'Déjà validé en monétisation.' };
+    const t = maintenant();
+    db.prepare("UPDATE resultats SET vues = 0, abonnes = 0, dollars = 0, type = 'monetisation', mois = NULL, statut = 'approuve', complete_le = COALESCE(complete_le, ?), decide_le = ? WHERE id = ?")
+      .run(t, t, r.id);
+    const club = recalculer(r.auteur_id, r.pseudo);
+    return { resultat: resultat(r.id), club };
+  }
+
   // Tu corriges les chiffres d'un membre avant d'approuver.
   function corriger(id, champs) {
     const r = resultat(id);
@@ -267,7 +279,7 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
   const concours = creerConcours(db, maintenant);
 
   return {
-    concours, db, reglage, regler, resultat, parMessage, nouveauResultat, prerempli, completer, decliner, supprimerMessage,
+    concours, db, reglage, regler, resultat, parMessage, nouveauResultat, prerempli, completer, decliner, monetiser, supprimerMessage,
     aDecider, enAttente, decider, corriger, recalculer, recalculerTous, membresClasses, approuves, membre, reinitialiser, doitRappeler, doitAnnoncer, aRelancer, noterReponse, noterNotif, majNiveau, noterWin, salonsAAnnoncer, marquerAnnonces,
   };
 }
