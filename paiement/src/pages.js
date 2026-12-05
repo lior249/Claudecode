@@ -5,11 +5,11 @@
 // Les textes de la page d'accueil sont regroupés dans CONTENU pour être modifiés facilement.
 
 const CONTENU = {
-  accroche: 'Rejoins la communauté et paie en mobile money.',
+  accroche: 'La communauté privée Overmaxx, par mobile money ou par carte.',
   avantages: [
     'La formation vidéo complète, hébergée sur Whop',
-    'Le serveur Discord privé de la communauté',
-    'Les coachings et le suivi',
+    'Le rôle Space et les salons privés du Discord',
+    'Les meilleures niches et méthodes du moment (sans suivi)',
   ],
 };
 
@@ -27,6 +27,7 @@ const ICONE = {
   retour: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
   fermer: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   mobile: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>',
+  carte: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg>',
   ok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   echec: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>',
   plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
@@ -205,6 +206,56 @@ const STYLE = `
   [hidden] { display:none !important; }
   @media (prefers-reduced-motion: reduce) { .logo.anime i, .globe { animation:none; } .frise li[data-etat="encours"] .point { animation-duration:2.5s; } }
 `;
+
+// Pages de paiement : même DA que la plateforme (noir, bordures fines, accent lime #c8f23a), textes plus petits et plus aérés.
+const STYLE_PAY = `
+  main:has(.pay) { max-width:430px; padding:28px 26px 56px; }
+  .pay { --lime:#c8f23a; font-size:13px; }
+  .pay h1 { font-size:19px; margin:4px 0 8px; }
+  .pay h2 { font-size:13.5px; }
+  .pay p { line-height:1.55; }
+  .pay .doux { font-size:12.5px; }
+  .pay .etiquette { color:var(--lime); font-size:10.5px; margin:0 0 4px; }
+  .pay .carte { position:relative; padding:16px 18px; border-radius:18px; border:1px solid #1f1f1f;
+    background:linear-gradient(180deg, #111 0%, #0a0a0a 100%); box-shadow:inset 0 1px 0 rgba(255,255,255,.04); }
+  .pay .carte.vive { border-color:#3d4a14; background:radial-gradient(120% 90% at 50% 0%, rgba(200,242,58,.10) 0%, transparent 60%), linear-gradient(180deg, #111 0%, #0a0a0a 100%); }
+  .pay .prix { font-size:24px; color:#fff; } .pay .prix small { font-size:12px; }
+  .pay .prix-barre { color:var(--gris); text-decoration:line-through; font-size:13px; margin-left:6px; }
+  .pay .pastille { display:inline-block; padding:3px 9px; border-radius:999px; background:#1d2408; border:1px solid #3d4a14; color:var(--lime); font:700 11px/1.4 var(--police); }
+  .pay .liste li { padding:8px 0; font-size:13px; } .pay .liste svg { color:var(--lime); width:16px; height:16px; }
+  .pay .bouton { min-height:44px; font-size:13.5px; border-radius:14px; position:relative; overflow:hidden; }
+  .pay .bouton:not(.secondaire) { color:#0d1200; border-color:#c8f23a;
+    background:radial-gradient(120% 140% at 30% 20%, #f0ffb8 0, #dcf86a 35%, #c8f23a 75%); box-shadow:0 10px 28px -12px rgba(200,242,58,.65); }
+  .pay .bouton:not(.secondaire)::before { content:""; position:absolute; left:0; bottom:0; width:40%; height:300%; pointer-events:none;
+    background:linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); animation:ovx-reflet 3.6s ease-in-out infinite; }
+  .pay .bouton.secondaire { background:#121212; border-color:#2a2a2a; }
+  .pay .bouton.secondaire:hover { border-color:#3d4a14; }
+  .pay .moyens { display:grid; gap:10px; margin:14px 0 0; }
+  .pay .moyen { display:flex; align-items:center; gap:12px; padding:13px 14px; border-radius:16px; border:1px solid #1f1f1f; background:#0c0c0c; color:#fff; text-decoration:none; }
+  .pay .moyen > svg { flex:none; width:20px; height:20px; padding:8px; box-sizing:content-box; border-radius:12px; background:#1d2408; color:var(--lime); }
+  .pay .moyen b { display:block; font-size:13.5px; } .pay .moyen small { display:block; color:var(--doux); font-size:11.5px; margin-top:1px; }
+  .pay .moyen .fleche { margin-left:auto; color:var(--doux); font-size:18px; }
+  .pay .moyen.principal { border-color:#3d4a14; box-shadow:0 0 0 1px rgba(200,242,58,.08), 0 14px 30px -18px rgba(200,242,58,.5); }
+  .pay .moyen[aria-disabled="true"] { opacity:.5; pointer-events:none; }
+  .pay label { font-size:12.5px; margin:14px 0 6px; }
+  .pay input { padding:12px 13px; border-radius:12px; border-color:#2a2a2a; background:#050505; }
+  .pay input:focus { outline:none; border-color:#c8f23a; box-shadow:0 0 0 3px rgba(200,242,58,.15); }
+  .pay .code { font-size:17px; border-color:var(--lime); color:var(--lime); background:#0b0f02; }
+  .pay .ligne-prix { display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:9px 0; border-top:1px solid #1c1c1c; }
+  .pay .ligne-prix:first-of-type { border-top:0; }
+  .pay a:not(.bouton):not(.moyen) { color:var(--lime); }
+  @media (prefers-reduced-motion: reduce) { .pay .bouton::before { animation:none; display:none; } }
+`;
+
+// Les deux façons de payer, sur chaque page de paiement : mobile money (SasPay) et carte bancaire (Whop).
+function blocMoyens({ mobile, carte, prix }) {
+  const carteHtml = carte
+    ? `<a class="moyen" href="${echapper(carte)}" target="_blank" rel="noopener">${ICONE.carte}<span><b>Carte bancaire</b><small>Visa, Mastercard · via Whop, ton rôle arrive tout seul</small></span><span class="fleche">›</span></a>`
+    : `<span class="moyen" aria-disabled="true">${ICONE.carte}<span><b>Carte bancaire</b><small>Pas encore disponible ici : paie par mobile money</small></span></span>`;
+  const mobileHtml = mobile
+    ? `<a class="moyen principal" href="${echapper(mobile)}">${ICONE.mobile}<span><b>Mobile money${prix ? ` · ${echapper(prix)}` : ''}</b><small>Wave, Orange Money, MTN, Moov · via SasPay</small></span><span class="fleche">›</span></a>` : '';
+  return `<div class="moyens">${mobileHtml}${carteHtml}</div>`;
+}
 
 function logo(classe = '') {
   return `<span class="logo ${classe}" aria-label="Overmaxx">OVERMAXX<i></i><i></i><i></i></span>`;
@@ -646,15 +697,15 @@ function pagePresentation(config, cle) {
   const o = OFFRES[cle]; const offre = config.offres[cle];
   const vsl = offre.wistiaVsl || '';
   const video = vsl
-    ? `<div class="video"><iframe class="wistia_embed" name="wistia_embed" src="https://fast.wistia.net/embed/iframe/${echapper(vsl)}?videoFoam=true&playerColor=4f46ff"
+    ? `<div class="video"><iframe class="wistia_embed" name="wistia_embed" src="https://fast.wistia.net/embed/iframe/${echapper(vsl)}?videoFoam=true&playerColor=c8f23a"
         title="${echapper(o.nomProduit)}" allow="autoplay; fullscreen" allowfullscreen></iframe></div>` : blocVideo('', `Présentation ${o.nomProduit}`);
-  return gabarit(o.nomProduit, `<style>
-  .pr-tete { text-align:center; margin:0 0 14px; } .pr-tete .etiquette { color:#8f8aff; } .pr-tete h1 { margin:4px 0 6px; font-size:clamp(28px, 8vw, 40px); letter-spacing:-0.03em; }
-  .pr-objectif { margin:14px 0; padding:12px 14px; border-radius:14px; background:#0d0c2a; border:1px solid #2b2780; } .pr-objectif b { color:#fff; }
+  return gabarit(o.nomProduit, `<style>${STYLE_PAY}</style><div class="pay"><style>
+  .pr-tete { text-align:center; margin:0 0 14px; } .pr-tete .etiquette { color:#c8f23a; } .pr-tete h1 { margin:4px 0 6px; font-size:clamp(22px, 6vw, 30px); letter-spacing:-0.03em; }
+  .pr-objectif { margin:14px 0; padding:12px 14px; border-radius:14px; background:#0b0f02; border:1px solid #3d4a14; } .pr-objectif b { color:#fff; }
   .pr-liste { list-style:none; margin:10px 0 0; padding:0; display:grid; gap:8px; } .pr-liste li { display:flex; gap:10px; align-items:flex-start; }
   .pr-liste .em { width:24px; flex:none; text-align:center; } .pr-liste b { color:#fff; }
   .pr-rejoindre[aria-disabled="true"] { opacity:.45; pointer-events:none; filter:grayscale(.6); }
-  .pr-rejoindre { background:#4f46ff; border-color:#4f46ff; color:#fff; }
+  
   .pr-verrou { text-align:center; margin:8px 0 0; }
 </style>
   <div class="pr-tete"><p class="etiquette">${echapper(o.titre)}</p><h1>${echapper(o.nomProduit)}</h1><p class="doux" style="margin:0">${echapper(o.phrase)}</p></div>
@@ -674,7 +725,7 @@ function pagePresentation(config, cle) {
       video.bind('end', ouvrir);
       video.bind('percentwatchedchanged', function (p) { if (p >= 0.97) ouvrir(); });
     } });
-  })();</script>` : ''}`, { entete: false });
+  })();</script>` : ''}</div>`, { entete: false });
 }
 
 // overmaxx.online : la seule page ouverte à tous. Son seul but : faire entrer sur le Discord (étape En Attente).
@@ -684,16 +735,16 @@ const ETAPES_TUTO_BOB = [
   ['bob-1.jpg', 'Ouvre Discord et touche <b>ton nom</b>, en bas de l\'écran.'],
   ['bob-2.jpg', 'Sur ton profil, touche <b>Paramètres</b> (Settings), en bas.'],
   ['bob-3.jpg', 'Touche <b>Contenu et social</b> (Content &amp; Social).'],
-  ['bob-4.jpg', 'Active <b>Messages privés et demandes d\'ami</b> (Direct Messages and Friend Requests). C\'est ce réglage qui permet à Bob de t\'écrire.'],
+  ['bob-4.jpg', 'Active <b>Messages privés et demandes d\'ami</b> (Direct Messages and Friend Requests). C\'est ce réglage qui permet à Floh de t\'écrire.'],
 ];
 function fenetreTutoBob(config, { rejoindre = true } = {}) {
   return `<dialog class="fenetre tuto-bob" id="tuto-bob" aria-labelledby="tuto-bob-titre">
     <button class="fermer" type="button" aria-label="Fermer" data-fermer>×</button>
-    <h2 id="tuto-bob-titre">${rejoindre ? 'Avant de rejoindre le Discord' : 'Autorise Bob à t\'écrire'}</h2>
-    <p class="doux" style="margin:0">Bob, notre bot, t'écrit en message privé : connexion au site, rappels, coachings.
+    <h2 id="tuto-bob-titre">${rejoindre ? 'Avant de rejoindre le Discord' : 'Autorise Floh à t\'écrire'}</h2>
+    <p class="doux" style="margin:0">Floh, notre bot, t'écrit en message privé : connexion au site, rappels, coachings.
       Vérifie ce réglage dans ton application Discord${rejoindre ? ', puis rejoins le serveur' : ''} : sinon, ses messages ne t'arrivent pas.</p>
     <ol>${ETAPES_TUTO_BOB.map(([img, t], i) => `<li><p><b>${i + 1}.</b> ${t}</p><img src="/static/aide/${img}" alt="Étape ${i + 1} dans Discord" loading="lazy"></li>`).join('')}</ol>
-    <p class="doux petit" style="margin:16px 0 0">Les réglages des demandes d'ami ne changent rien pour Bob.</p>
+    <p class="doux petit" style="margin:16px 0 0">Les réglages des demandes d'ami ne changent rien pour Floh.</p>
     ${rejoindre && config.lienDiscord ? `<a class="bouton" href="${echapper(config.lienDiscord)}">C'est fait, rejoindre le Discord</a>`
     : '<button class="bouton" type="button" data-fermer>C\'est fait</button>'}
   </dialog>
@@ -720,7 +771,7 @@ function pageBienvenue(config, { pseudo, espace, appareil } = {}) {
   // Visiteur : la vidéo, puis Rejoindre le Discord (bouton blanc) ; « Déjà membre ? » Se connecter (bouton transparent).
   const actions = !pseudo ? `
     <h1>Bienvenue sur Overmaxx</h1>
-    <p class="doux">Rejoins le serveur Discord : Bob, notre bot, t'accueille et t'ouvre ton espace.</p>
+    <p class="doux">Rejoins le serveur Discord : Floh, notre bot, t'accueille et t'ouvre ton espace.</p>
     ${config.lienDiscord ? `<a class="bouton" href="${echapper(config.lienDiscord)}" data-tuto-bob>Rejoindre le Discord</a>
     ${fenetreTutoBob(config)}` : ''}${seConnecter}`
     : espace ? `
@@ -730,7 +781,7 @@ function pageBienvenue(config, { pseudo, espace, appareil } = {}) {
       : `
     <h1>Bienvenue, ${echapper(pseudo)}</h1>
     <p class="doux">Choisis ton programme pour commencer.</p>
-    <a class="bouton" href="${echapper(config.offres.community.base)}">Rejoindre la Community</a>
+    <a class="bouton" href="${echapper(config.offres.community.base)}">Rejoindre Overmaxx Space</a>
     <a class="bouton secondaire" href="${echapper(config.offres.elite.base)}">Postuler à l'Elite</a>${changer}`;
   return gabarit(config.nomFormation || 'Overmaxx', `
   <div class="bienvenue">
@@ -740,62 +791,104 @@ function pageBienvenue(config, { pseudo, espace, appareil } = {}) {
   </div>`, { entete: false });
 }
 
-function pageAccueil(config, offre = config.offres.community) {
-  const inscription = formatPrix(offre.prixEntree, config.devise);
-  const renouv = formatPrix(offre.prixRenouvellement, config.devise);
-  const periode = offre.dureeJours === 30 ? 'mois' : `${offre.dureeJours} jours`;
-  return gabarit(offre.nom, `
-  <div class="hero"><div class="globe"></div>${logo('anime')}</div>
+function pageAccueil(config, offre = config.offres.community, { reduction = 0, montant, lienCarte } = {}) {
+  const mensuel = formatPrix(offre.prixRenouvellement, config.devise);
+  const aPayer = formatPrix(montant || offre.prixEntree, config.devise);
+  return gabarit(offre.nom, `<style>${STYLE_PAY}</style><div class="pay">
+  <div class="hero" style="height:150px"><div class="globe"></div>${logo('anime')}</div>
   <p class="doux centre">${echapper(CONTENU.accroche)}</p>
-  <div class="carte">
-    <p class="etiquette">Inscription</p>
-    <div class="prix">${inscription.html}</div>
-    <p class="doux petit">${offre.dureeJours} premiers jours inclus</p>
-    <p class="etiquette" style="margin-top:18px">Ensuite</p>
-    <div class="prix" style="font-size:20px">${renouv.html.includes('<small>') ? renouv.html.replace('<small>', `<small>/ ${periode} · `) : `${renouv.html} <small>/ ${periode}</small>`}</div>
-    <p class="doux petit">pour garder ton accès. Ton tarif est garanti tant que tu renouvelles avant la fin.</p>
+  <div class="carte vive">
+    <p class="etiquette">${echapper(offre.nom)}</p>
+    <div class="prix">${aPayer.html} <small>/ mois</small></div>
+    ${reduction ? `<p style="margin:8px 0 0"><span class="pastille">Réduction de club −${reduction} %</span><span class="prix-barre">${echapper(mensuel.texte)}</span></p>` : ''}
+    <p class="doux" style="margin:8px 0 0">Sans engagement. Sans paiement à la fin du mois, tu redeviens membre Free.</p>
   </div>
   <div class="carte">
     <h2>Ce que tu obtiens</h2>
-    <ul class="liste">${CONTENU.avantages.map((a) => `<li>${ICONE.ok}<span>${echapper(a)}</span></li>`).join('')}</ul>
+    <ul class="liste">${CONTENU.avantages.map((x) => `<li>${ICONE.ok}<span>${echapper(x)}</span></li>`).join('')}</ul>
   </div>
-  <a class="bouton" href="${offre.base}/paiement">${ICONE.mobile}Payer par mobile money</a>
-  <p class="doux petit centre" style="margin-top:12px">Wave, Orange Money, MTN, Moov, via SasPay.</p>
-  ${offre.lienCarte ? `<a class="bouton secondaire" href="${echapper(offre.lienCarte)}" target="_blank" rel="noopener">Payer par carte</a>
-  <p class="doux petit centre" style="margin-top:12px">Carte bancaire, via Whop. Ton rôle arrive tout seul sur Discord.</p>` : ''}
-  <p class="doux petit centre">Déjà membre ? <a href="${offre.base}/renouveler">Renouveler mon abonnement</a></p>`, { entete: false });
+  <p class="etiquette" style="margin:18px 0 0">Choisis ton moyen de paiement</p>
+  ${blocMoyens({ mobile: `${offre.base}/paiement`, carte: lienCarte === undefined ? offre.lienCarte : lienCarte, prix: aPayer.texte })}
+  <p class="doux petit centre" style="margin-top:16px">Déjà membre ? <a href="${offre.base}/renouveler">Payer mon mois</a> · <a href="/reduction">Ma réduction de club</a></p>
+  </div>`, { entete: false });
 }
 
-// Étape 2 — informations demandées par SasPay
-function pageFormulaire(config, { offre = config.offres.community, type, erreur, valeurs = {}, emailVerrouille, action, montant, retour, lienCarte } = {}) {
+// Étape 2 — informations demandées par SasPay (mobile money), avec le paiement par carte juste en dessous.
+function pageFormulaire(config, { offre = config.offres.community, type, erreur, valeurs = {}, emailVerrouille, action, montant, retour, lienCarte, reduction = 0 } = {}) {
   const renouv = type === 'renouvellement';
-  const prix = formatPrix(montant || (renouv ? offre.prixRenouvellement : offre.prixEntree), config.devise);
+  const mensuel = renouv || offre.id === 'community';
+  const prix = formatPrix(montant || (mensuel ? offre.prixRenouvellement : offre.prixEntree), config.devise);
+  const plein = formatPrix(mensuel ? offre.prixRenouvellement : offre.prixEntree, config.devise);
   const cible = action || (renouv ? `${offre.base}/renouveler` : `${offre.base}/paiement`);
-  return gabarit(renouv ? 'Renouveler mon abonnement' : 'Paiement', `
-  <p class="etiquette">${renouv ? `Renouvellement · ${echapper(offre.nom)}` : `Étape 2 sur 4 · ${echapper(offre.nom)}`}</p>
-  <h1>${renouv ? 'Renouveler mon abonnement' : 'Tes informations'}</h1>
-  ${renouv ? `<p class="doux">${prix.texte} pour ${offre.dureeJours} jours d'accès en plus.</p>` : `
-  <div class="carte">
+  const titre = renouv ? (offre.id === 'elite' ? 'Garder mon rôle Elite' : 'Payer mon mois') : offre.id === 'elite' ? 'Accompagnement Elite' : 'Rejoindre Space';
+  const resume = offre.id === 'elite'
+    ? (renouv ? 'Ton rôle Elite et l\'accès à la plateforme pour 30 jours de plus (sans suivi).' : '2 mois d\'accompagnement complet. Ensuite, 30 €/mois si tu veux garder ton rôle Elite (sans suivi).')
+    : '30 jours d\'accès à la formation et aux salons Space.';
+  return gabarit(titre, `<style>${STYLE_PAY}</style><div class="pay">
+  <p class="etiquette">${echapper(offre.nom)}${renouv ? ' · Mensuel' : ''}</p>
+  <h1>${titre}</h1>
+  <div class="carte vive">
+    <p class="doux" style="margin:0 0 4px">${mensuel ? 'Ce mois' : 'Paiement unique'}</p>
+    <div class="prix">${prix.html}</div>
+    ${reduction && mensuel ? `<p style="margin:8px 0 0"><span class="pastille">Réduction de club −${reduction} %</span><span class="prix-barre">${echapper(plein.texte)}</span></p>` : ''}
+    <p class="doux" style="margin:8px 0 0">${resume}</p>
+  </div>
+  ${!renouv ? `<div class="carte">
     <h2>Avant de payer</h2>
     <ul class="liste">
-      <li><span class="numero">1</span><span>Garde bien l'email que tu mets ici : tu le redonneras sur Whop pour débloquer ton accès.</span></li>
-      <li><span class="numero">2</span><span>Si tu n'as pas encore de compte, crée-le sur <a href="https://whop.com" target="_blank" rel="noopener">whop.com</a>.</span></li>
+      <li><span class="numero" style="background:#c8f23a">1</span><span>Garde bien l'email que tu mets ici : tu le redonneras sur Whop pour débloquer ton accès.</span></li>
+      <li><span class="numero" style="background:#c8f23a">2</span><span>Pas encore de compte Whop ? Crée-le sur <a href="https://whop.com" target="_blank" rel="noopener">whop.com</a>.</span></li>
     </ul>
-  </div>`}
-  <form class="carte" method="post" action="${echapper(cible)}">
+  </div>` : ''}
+  <p class="etiquette" style="margin:18px 0 0">Mobile money</p>
+  <form class="carte" method="post" action="${echapper(cible)}" style="margin-top:8px">
     ${erreur ? `<p class="erreur-form">${erreur}</p>` : ''}
     ${emailVerrouille ? `<input type="hidden" name="m" value="${echapper(valeurs.m)}">` : ''}
-    <label for="nom">Ton nom complet</label>
+    <label for="nom" style="margin-top:0">Ton nom complet</label>
     <input id="nom" name="nom" required maxlength="100" autocomplete="name" value="${echapper(valeurs.nom)}">
     <label for="email">Ton email</label>
     <input id="email" name="email" type="email" required maxlength="200" autocomplete="email" value="${echapper(valeurs.email)}"${emailVerrouille ? ' readonly' : ''}>
     <label for="telephone">Numéro mobile money <span class="doux">(optionnel)</span></label>
     <input id="telephone" name="telephone" type="tel" maxlength="20" autocomplete="tel" placeholder="+228 90 00 00 00" value="${echapper(valeurs.telephone)}">
     <button class="bouton" type="submit">${ICONE.mobile}Payer ${prix.texte}</button>
-    <p class="doux petit centre" style="margin:12px 0 0">Tu vas être redirigé vers la page de paiement sécurisée SasPay.</p>
+    <p class="doux petit centre" style="margin:10px 0 0">Wave, Orange Money, MTN, Moov · page sécurisée SasPay.</p>
   </form>
-  ${lienCarte ? `<a class="bouton secondaire" href="${echapper(lienCarte)}">Payer plutôt par carte bancaire</a>` : ''}
-  ${retour ? `<a class="bouton secondaire" href="${echapper(retour)}">Retour</a>` : ''}`);
+  <p class="etiquette" style="margin:18px 0 0">Ou par carte</p>
+  ${blocMoyens({ carte: lienCarte })}
+  ${mensuel ? '<p class="doux petit centre" style="margin-top:14px">GOAT, 5K ou 10K Club ? <a href="/reduction">Applique ta réduction</a></p>' : ''}
+  ${retour ? `<a class="bouton secondaire" href="${echapper(retour)}">Retour</a>` : ''}
+  </div>`);
+}
+
+// Réduction de club : le code personnel du membre (GOAT −50 %, 5K −75 %, 10K −100 %), à appliquer une fois.
+function pageReduction(config, { club, code, pourcentage = 0, abonnements = [], prix, erreur, applique } = {}) {
+  const PALIERS = [['GOAT', 50, '🐐'], ['5K Club', 75, '🔥'], ['10K Club', 100, '💎']];
+  const dejaApplique = code && code.applique_le;
+  const ligneAbo = (m) => {
+    const o = config.offres[m.programme];
+    const p = formatPrix(prix(o), config.devise);
+    return `<div class="ligne-prix"><span>${echapper(o.nom)}</span><span><b>${Number(prix(o)) <= 0 ? 'Offert' : `${p.texte} / mois`}</b></span></div>`;
+  };
+  return gabarit('Ma réduction de club', `<style>${STYLE_PAY}</style><div class="pay">
+  <p class="etiquette">Réduction de club</p>
+  <h1>${club ? `Bravo, tu es ${echapper(club.nom)} !` : 'Ta réduction de club'}</h1>
+  <p class="doux">Tes résultats validés te font gagner une réduction sur chaque mois, à vie.</p>
+  <div class="carte">
+    ${PALIERS.map(([nom, pct, em]) => `<div class="ligne-prix"><span>${em} ${nom}</span><span class="${club && club.nom === nom ? 'pastille' : 'doux'}">−${pct} %</span></div>`).join('')}
+  </div>
+  ${applique ? '<div class="carte vive"><p style="margin:0"><b>Réduction appliquée.</b> Elle vaut pour tous tes prochains mois.</p></div>' : ''}
+  ${erreur ? `<p class="erreur-form">${echapper(erreur)}</p>` : ''}
+  ${club && code ? `<div class="carte vive">
+    <p class="etiquette">Ton code personnel</p>
+    <div class="code">${echapper(code.code)}</div>
+    ${dejaApplique ? `<p class="doux" style="margin:10px 0 0">Appliqué : −${pourcentage} % sur chaque mois.</p>`
+    : `<form method="post" action="/reduction"><input type="hidden" name="code" value="${echapper(code.code)}">
+      <button class="bouton" type="submit">Appliquer ma réduction (−${club.pourcentage} %)</button></form>`}
+  </div>` : `<div class="carte"><p style="margin:0">Pas encore de club : atteins <b>1 000 $</b> de revenus validés pour devenir <b>GOAT</b> (−50 %), puis 5 000 $ et 10 000 $.</p></div>`}
+  ${abonnements.length ? `<p class="etiquette" style="margin:18px 0 6px">Tes abonnements</p><div class="carte">${abonnements.map(ligneAbo).join('')}</div>` : ''}
+  ${pourcentage >= 100 ? '<p class="doux centre">10K Club : ton accès se prolonge tout seul, tu n\'as plus rien à payer.</p>'
+    : abonnements.length ? `<a class="bouton" href="${echapper(config.offres[abonnements[0].programme].base)}/renouveler">Payer mon mois</a>` : ''}
+  </div>`);
 }
 
 // Étape 3 — page de statut : vérifie le paiement puis redirige (onglets Statut / Détails).
@@ -954,7 +1047,7 @@ function blocWhop({ titre, intro, email, lienWhop }) {
       <li>À la question de Whop, <b>colle cet email</b>.</li>
     </ol>
     <a class="bouton" href="${echapper(lienWhop)}" target="_blank" rel="noopener">Ouvrir l'offre sur Whop</a>
-    <p class="doux petit" style="margin:12px 0 0">Ton accès est validé automatiquement en moins d'une minute. Bob te prévient sur Discord.
+    <p class="doux petit" style="margin:12px 0 0">Ton accès est validé automatiquement en moins d'une minute. Floh te prévient sur Discord.
       <a href="/acces/email-whop">J'ai donné un autre email à Whop</a></p>
   </div>`;
 }
@@ -970,7 +1063,7 @@ function pageGuide(config, { offre, ref, membre, lienWhop, discordLie, erreurDis
     ? `<p class="ok" style="margin:0">Discord connecté${membre.discord_pseudo ? ` (${echapper(membre.discord_pseudo)})` : ''}. Tu es sur le serveur.</p>`
     : `<p class="doux">1. Rejoins le serveur${lienMembres(config) ? '' : ' Discord Overmaxx'} des membres :</p>
        ${lienMembres(config) ? `<a class="bouton" href="${echapper(lienMembres(config))}">Rejoindre le serveur des membres</a>` : ''}
-       ${codeLiaison ? `<p class="doux" style="margin-top:14px">2. Dans Discord, tape cette commande. Bob, notre bot, te donne ton rôle :</p>
+       ${codeLiaison ? `<p class="doux" style="margin-top:14px">2. Dans Discord, tape cette commande. Floh, notre bot, te donne ton rôle :</p>
        <div class="code" style="font-size:18px;letter-spacing:1px">/lier ${echapper(codeLiaison)}</div>` : ''}
        ${erreurDiscord ? `<p class="erreur-form">${echapper(erreurDiscord)}</p>` : ''}
        ${config.oauthActif ? `<p class="doux petit" style="margin:12px 0 0">Ou, depuis un ordinateur : <a href="${echapper(lienDiscord || `/discord/lier/${ref}`)}">connecter Discord sur le web</a>.</p>` : ''}`;
@@ -988,7 +1081,7 @@ function pageGuide(config, { offre, ref, membre, lienWhop, discordLie, erreurDis
       <li>${ICONE.ok}<span>${offre.id === 'elite'
         ? `Paiement confirmé : ton accompagnement de 90 jours court jusqu'au <b style="color:#fff">${echapper(formatDate(membre.acces_jusqu_au))}</b>.`
         : `Paiement confirmé : accès jusqu'au <b style="color:#fff">${echapper(formatDate(membre.acces_jusqu_au))}</b>.
-        Bob te rappellera de renouveler (${formatPrix(membre.prix_renouvellement || offre.prixRenouvellement, config.devise).texte} ${periode}).`}</span></li>
+        Floh te rappellera de renouveler (${formatPrix(membre.prix_renouvellement || offre.prixRenouvellement, config.devise).texte} ${periode}).`}</span></li>
       ${discordLie ? `<li>${ICONE.ok}<span>Discord connecté${membre.discord_pseudo ? ` (${echapper(membre.discord_pseudo)})` : ''} : ton rôle est ajouté sur le serveur.</span></li>` : ''}
       ${whopFait ? `<li>${ICONE.ok}<span>Accès Whop validé.</span></li>` : ''}
     </ul>
@@ -1022,7 +1115,7 @@ function pageEmailWhop(config, { membres = [], erreur, valeur, fait } = {}) {
     <div class="icone-ronde">${ICONE.ok}</div>
     <h1 class="centre">C'est noté</h1>
     <div class="carte"><p style="margin:0">Ta demande d'accès Whop faite avec <b>${echapper(fait)}</b> sera validée dans la minute.
-      Bob te prévient sur Discord. Si tu n'as pas encore fait la demande sur Whop, fais-la avec cet email.</p></div>`);
+      Floh te prévient sur Discord. Si tu n'as pas encore fait la demande sur Whop, fais-la avec cet email.</p></div>`);
   }
   if (!membres.length) {
     return gabarit('Email Whop', `
@@ -1055,5 +1148,5 @@ function pageMessage(config, titre, message, { lien = '/', texteLien = 'Retour' 
 
 module.exports = { VERSION_ICONES, pagePresentation, decompte, SCRIPT_DECOMPTE, banniereEvenements,
   CONTENU, ICONE, echapper, gabarit, gabaritEspace, logo, formatPrix, formatDate, blocSupport, blocVideo,
-  pageBienvenue, pageAccueil, fenetreTutoBob, pageEmailWhop, pageFormulaire, pageConfirmation, pageGuide, pageRenouvele, pageMessage,
+  pageBienvenue, pageAccueil, fenetreTutoBob, pageEmailWhop, pageFormulaire, pageReduction, STYLE_PAY, blocMoyens, pageConfirmation, pageGuide, pageRenouvele, pageMessage,
 };

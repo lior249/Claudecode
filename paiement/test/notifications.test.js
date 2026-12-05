@@ -36,7 +36,7 @@ test('notifications : clés gardées dans la base, abonnements contrôlés, choi
     assert.ok(!abonnementValide({ endpoint: 'http://fcm.googleapis.com/x', keys: abonnementFaux().keys }));
     assert.ok(abonnementValide(abonnementFaux('web.push.apple.com')));
     assert.match(push.choisirCanal(E1, 'app').erreur, /Active d'abord/);
-    assert.strictEqual(push.canal(E1), 'bob', 'Bob par défaut');
+    assert.strictEqual(push.canal(E1), 'bob', 'Floh par défaut');
     const a1 = abonnementFaux(); const a2 = abonnementFaux('updates.push.services.mozilla.com');
     assert.ok(push.abonner(E1, a1, 'Android · application').ok);
     assert.ok(push.abonner(E1, a2, 'Windows · Firefox').ok);
@@ -181,13 +181,13 @@ test('Bob : messages dans l\'application selon le choix, repli sur Discord, bout
     const avant = m.envoisPush.length;
     now = new Date(new Date(mb.acces_jusqu_au).getTime() - 2.5 * 86400000); // 3 derniers jours
     await bob.renouvellements();
-    assert.ok(dms.some(([id, t]) => id === E1 && /Renouvelle/.test(t)), 'Bob d\'abord, même avec le choix « application »');
+    assert.ok(dms.some(([id, t]) => id === E1 && /se termine/.test(t)), 'Floh d\'abord, même avec le choix « application »');
     await bob.notificationsDifferees();
     assert.strictEqual(m.envoisPush.length, avant, 'pas avant 10 minutes');
     now = new Date(now.getTime() + 10 * 60 * 1000 + 1000);
     await bob.notificationsDifferees();
     assert.strictEqual(m.envoisPush.length, avant + 1);
-    assert.match(m.envoisPush.at(-1)[1].corps, /Renouvelle/);
+    assert.match(m.envoisPush.at(-1)[1].corps, /se termine|accès/);
     // Rappel suivant (24 h), mais il renouvelle avant les 10 minutes : rien dans l'application.
     now = new Date(new Date(mb.acces_jusqu_au).getTime() - 12 * 3600000);
     await bob.renouvellements();
@@ -206,7 +206,7 @@ test('Bob : messages dans l\'application selon le choix, repli sur Discord, bout
     m.push.choisirCanal('E2', 'bob');
     await bob.notifier.membre('E2', '**Ta vidéo est prête**');
     assert.strictEqual(m.envoisPush.length, p0 + 2);
-    assert.strictEqual(dms.length, d0 + 1, '« Bob » choisi : Discord aussi');
+    assert.strictEqual(dms.length, d0 + 1, '« Floh » choisi : Discord aussi');
 
     // Plus aucun appareil ne répond : Bob prend le relais.
     m.db.prepare('DELETE FROM abonnements_push WHERE discord_id = ?').run(E1);

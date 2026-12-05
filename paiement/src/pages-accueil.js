@@ -63,7 +63,7 @@ function pageAccueilMembre(config, { espace, session, profil, clePublique, canal
   };
   document.getElementById('notif-bob').onclick = function () {
     OVXApp.poster('/api/notifications/canal', { canal: 'bob' }).then(function () {
-      statut('statut-notif', 'C\\'est noté : Bob t\\'écrit sur Discord. Vérifie qu\\'il peut le faire :', 'ok');
+      statut('statut-notif', 'C\\'est noté : Floh t\\'écrit sur Discord. Vérifie qu\\'il peut le faire :', 'ok');
       document.getElementById('verifier-bob').hidden = false;
     }).catch(function (e) { statut('statut-notif', e.message, 'erreur'); });
   };
@@ -120,10 +120,10 @@ function pageAccueilMembre(config, { espace, session, profil, clePublique, canal
       <div class="choix-notif">
         <button id="notif-app" class="recommande" type="button"><b>L'application Overmaxx<em>Recommandé</em></b>
           <span>Directement sur ton téléphone, même quand Discord est fermé.</span></button>
-        <button id="notif-bob" type="button"><b>Bob, sur Discord</b><span>En message privé.</span></button>
+        <button id="notif-bob" type="button"><b>Floh, sur Discord</b><span>En message privé.</span></button>
       </div>
       <p id="statut-notif" class="statut" aria-live="polite"></p>
-      <button id="verifier-bob" class="bouton secondaire" type="button" data-tuto-bob hidden>Vérifier que Bob peut m'écrire</button>
+      <button id="verifier-bob" class="bouton secondaire" type="button" data-tuto-bob hidden>Vérifier que Floh peut m'écrire</button>
       <button class="bouton" type="button" data-suivant>Suivant</button>
       <p class="doux petit" style="margin:10px 0 0">Tu pourras changer à tout moment dans <b>Notifications</b>.</p>
     </section>

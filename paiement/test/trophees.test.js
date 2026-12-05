@@ -40,7 +40,7 @@ test('trophées « one shot » : vues et abonnés en une vidéo, revenus en un m
     assert.deepStrictEqual(rep.trophees.map((t) => t.cle).sort(), ['abonnes_junior', 'banger_argent', 'banger_bronze']);
     assert.deepStrictEqual(rep.trophees.find((t) => t.cle === 'banger_argent'), { discord_id: E1, message_id: '555000000000000001', cle: 'banger_argent', titre: 'Vues Argent',
       action: '100 000 vues en une vidéo', carte: '/trophees/carte/banger_argent.png' });
-    assert.ok(appels.some(([n]) => n === 'trophees'), 'Bob prévient l\'élève');
+    assert.ok(appels.some(([n]) => n === 'trophees'), 'Floh prévient l\'élève');
     // Deux vidéos à 600 abonnés : pas de cumul (one shot).
     assert.deepStrictEqual((await envoyer(m, { resultats: [resultat(E1, { abonnes: 6000 }), resultat(E1, { abonnes: 6000 })] })).trophees, []);
     // Revenu total du mois : 1 200 $ en novembre → Rookie, Amateur, Pro, GOAT.

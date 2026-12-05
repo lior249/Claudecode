@@ -30,7 +30,7 @@ const FORMULAIRES = {
       {
         id: 'discord', type: 'discord', obligatoire: true,
         question: 'Quel est ton pseudo Discord ?',
-        aide: 'Le petit nom écrit sous ton nom dans ton profil Discord (par exemple awa_27). C\'est là que Bob, notre bot, te répondra.',
+        aide: 'Le petit nom écrit sous ton nom dans ton profil Discord (par exemple awa_27). C\'est là que Floh, notre bot, te répondra.',
         // Tutoriel en images (fichiers dans paiement/public/aide/), affiché avec « Où trouver mon pseudo ? ».
         images: [
           { src: '/static/aide/pseudo-1.jpg', legende: '1. Ouvre l\'application Discord.' },

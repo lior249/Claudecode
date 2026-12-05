@@ -350,3 +350,10 @@ test('trophées : un seul message (un trophée, ou N à la fois) avec la liste',
   assert.strictEqual(L.messageTrophees('<@1>', [t1]), '🏆 <@1> vient de débloquer **un trophée** !\n• **Vues Or** · 1 000 000 de vues en une vidéo');
   assert.match(L.messageTrophees('<@1>', [t1, t2]), /^🏆 <@1> vient de débloquer \*\*2 trophées\*\* à la fois !\n• \*\*Vues Or\*\*[^\n]*\n• \*\*Créateur\*\* · 100 000 abonnés/);
 });
+test('nouveau club : message de réduction (GOAT −50 %, 5K −75 %, 10K offert)', () => {
+  const { messageReduction, CLUBS } = require('../src/logique');
+  const club = (c) => CLUBS.find((x) => x.code === c);
+  assert.match(messageReduction('<@1>', club('goat')), /<@1> entre dans le \*\*GOAT\*\*[\s\S]*−50 %/);
+  assert.match(messageReduction('<@1>', club('5k')), /−75 %/);
+  assert.match(messageReduction('<@1>', club('10k')), /\*\*offert\*\*/);
+});

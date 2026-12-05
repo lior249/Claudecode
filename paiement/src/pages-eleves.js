@@ -191,7 +191,7 @@ function pageEleves(config, { espace, eleves, sansDiscord = [], message, erreur,
         : '<p class="doux" style="margin:0 0 10px">Tout a été validé jusqu\\'ici.</p>';
       if (cible >= 4 && !e.compte) html += '<div class="champs-compte"><div class="champ large"><label for="f-compte">Lien de son compte TikTok (facultatif : il le donne lui-même à l’étape 4)</label><input id="f-compte" name="compte" placeholder="https://www.tiktok.com/@compte"></div></div>';
       if (e.etape <= 1 && !e.niveau) html += '<div class="champs-compte"><div class="champ large"><label for="f-niveau">Son profil type</label><select id="f-niveau" name="niveau"><option value="L2">L2</option><option value="L1">L1</option></select></div></div>';
-      html += '<p class="doux petit" style="margin:0">Bob le prévient : « Étape ' + cible + ' ouverte ».</p>';
+      html += '<p class="doux petit" style="margin:0">Floh le prévient : « Étape ' + cible + ' ouverte ».</p>';
     } else {
       html = '<p style="margin:0">Le remettre à l\\'étape ' + cible + ' (' + esc(titre(cible)) + ') ?</p>';
     }
@@ -310,7 +310,7 @@ function pageEleves(config, { espace, eleves, sansDiscord = [], message, erreur,
   <dialog id="dlg-infos" class="fenetre">
     <h2 style="margin:0 0 10px"><span id="i-nom"></span> : informations à compléter</h2>
     <ul id="i-liste" style="margin:0 0 10px;padding-left:20px;display:grid;gap:4px"></ul>
-    <p class="doux petit" style="margin:0">C'est à l'élève de les compléter. Il reçoit une remarque du coach (et Bob le prévient) : « Il te manque les informations suivantes… »</p>
+    <p class="doux petit" style="margin:0">C'est à l'élève de les compléter. Il reçoit une remarque du coach (et Floh le prévient) : « Il te manque les informations suivantes… »</p>
     <p id="i-erreur" class="erreur-form" style="margin:8px 0 0"></p>
     <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:12px">
       <button id="i-annuler" class="bouton secondaire" type="button" style="margin:0">Fermer</button>

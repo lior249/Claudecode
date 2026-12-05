@@ -863,7 +863,7 @@ function formMessageCoach(base, p, { titre = '', ouvert = false, id = 'remarque'
     ${barreMiseEnForme(`texte-${id}`)}<textarea id="texte-${id}" name="texte" required placeholder="Ton message. Sélectionne un mot puis G, I ou S pour le mettre en forme."></textarea>
     ${zoneImages()}
     <button class="bouton" type="submit" style="margin-top:0">Envoyer à ${echapper(p.pseudo || 'cet élève')}</button>
-    <p class="doux petit" style="margin:0">Il le voit dans ses Remarques du coach, et Bob le prévient.</p></form></details>`;
+    <p class="doux petit" style="margin:0">Il le voit dans ses Remarques du coach, et Floh le prévient.</p></form></details>`;
 }
 // La fiche d'un élève, côté coach : son profil (nom, Discord, temps restant, étape actuelle, niche, compte),
 // sa dernière remarque, ses statistiques ; le détail est sur des pages à part (progression, vidéos, remarques).
@@ -958,7 +958,7 @@ function pageFiche(config, { espace, vueCoach, parcours: p, remarques, toutes, m
         ${barreMiseEnForme('texte-fiche')}<textarea id="texte-fiche" name="texte" required placeholder="Ton message. Sélectionne un mot puis G, I ou S pour le mettre en forme."></textarea>
         ${zoneImages()}
         <button class="bouton" type="submit" style="margin-top:0">Envoyer à ${echapper(p.pseudo || 'cet élève')}</button>
-        <p class="doux petit" style="margin:0">Il le voit dans ses Remarques du coach, et Bob le prévient. Accusés de lecture dans Planifier → Envoyer un message.</p></form></details>
+        <p class="doux petit" style="margin:0">Il le voit dans ses Remarques du coach, et Floh le prévient. Accusés de lecture dans Planifier → Envoyer un message.</p></form></details>
         <script>if (location.hash === '#remarque') document.getElementById('remarque').open = true;</script>` : ''}
       ${blocRealisations(realisations, { vueCoach })}
       <div class="carte" id="remarques">
@@ -1209,8 +1209,8 @@ function pageEnvoi(config, { espace, s, parcours: p, remarques, niveauPropose, m
           <textarea id="texte" name="texte" placeholder="${etape1 ? 'Ce qu\'il peut améliorer.' : 'Ce qui va, ce qui ne va pas, et quoi changer.'}"></textarea></div>
         ${zoneImages()}
         ${etape1 ? '<button class="bouton vert" type="submit" name="decision" value="valider" style="margin-top:0">Valider</button><p class="doux petit" style="margin:0">À l\'étape 1, les exercices ne se refont pas : tu ajoutes tes remarques et tu valides.</p>'
-    : avis ? '<div class="deux-boutons"><button class="bouton secondaire" type="submit" name="decision" value="corriger">À retravailler</button><button class="bouton vert" type="submit" name="decision" value="valider">Prête à publier</button></div><p class="doux petit" style="margin:0">Un avis, sans délai : il publie quand il veut. Bob le prévient.</p>'
-    : '<div class="deux-boutons"><button class="bouton secondaire" type="submit" name="decision" value="corriger">Demander des modifications</button><button class="bouton vert" type="submit" name="decision" value="valider">Valider</button></div><p class="doux petit" style="margin:0">Modifications : il a 24 h pour renvoyer, Bob le prévient. Validé : plus rien ne se modifie.</p>'}
+    : avis ? '<div class="deux-boutons"><button class="bouton secondaire" type="submit" name="decision" value="corriger">À retravailler</button><button class="bouton vert" type="submit" name="decision" value="valider">Prête à publier</button></div><p class="doux petit" style="margin:0">Un avis, sans délai : il publie quand il veut. Floh le prévient.</p>'
+    : '<div class="deux-boutons"><button class="bouton secondaire" type="submit" name="decision" value="corriger">Demander des modifications</button><button class="bouton vert" type="submit" name="decision" value="valider">Valider</button></div><p class="doux petit" style="margin:0">Modifications : il a 24 h pour renvoyer, Floh le prévient. Validé : plus rien ne se modifie.</p>'}
       </form>`;
   return page(`${titre} de ${p.pseudo || ''}`, `
   <a class="retour" href="/admin/a-traiter"><span aria-hidden="true">‹</span> À traiter</a>
@@ -1244,7 +1244,7 @@ function formHeures(p, { titre = 'Choisis tes 3 heures', routine = '' } = {}) {
   const h = (nom, val, label, conseil) => `<div class="champ"><label for="${nom}">${label}</label><input id="${nom}" name="${nom}" type="time" value="${echapper(val || '')}" required><small>${conseil}</small></div>`;
   return `<form method="post" action="/parcours/etape-4/heures" style="display:grid;gap:14px">
     ${titre ? `<h2 style="margin:0">${echapper(titre)}</h2>` : ''}
-    <p class="doux" style="margin:0">Des heures fixes, chaque jour. Bob te les rappelle, à ton heure (<span data-fuseau>GMT</span>).</p>
+    <p class="doux" style="margin:0">Des heures fixes, chaque jour. Floh te les rappelle, à ton heure (<span data-fuseau>GMT</span>).</p>
     ${routine ? `<a href="${echapper(routine)}" target="_blank" rel="noopener" style="display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:14px;border:1px solid #2a2a2a;color:#fff;text-decoration:none;font-weight:700">▶ <span>Améliorer ta routine de travail</span><span style="margin-left:auto;color:var(--doux)">↗</span></a>` : ''}
     ${h('creation', p.heure_creation, 'Création de ta vidéo', 'Le moment où tu es le plus libre et le plus en forme. Il n\'y a pas de bon moment : le meilleur est celui que tu décides d\'y consacrer.')}
     ${h('publication', p.heure_publication, 'Publication', 'Je te conseille 1 h après la création : le montage prend 1 h maximum.')}
@@ -1531,7 +1531,7 @@ function pageResultatVideo(config, { espace, parcours: p, video: v, remarques = 
   ${erreur ? `<p class="erreur-form">${echapper(erreur)}</p>` : ''}
   ${v.res_etat === 'corriger' && remarques[0] ? remarque({ ...remarques[0], type: 'corriger' }) : ''}
   <p style="margin:0 0 12px"><a href="${echapper(v.lien)}" target="_blank" rel="noopener">Voir la vidéo sur TikTok</a></p>
-  ${!v.pret ? '<div class="carte"><p style="margin:0">Les résultats se donnent 24 h après la publication. Bob te le rappellera.</p></div>' : `
+  ${!v.pret ? '<div class="carte"><p style="margin:0">Les résultats se donnent 24 h après la publication. Floh te le rappellera.</p></div>' : `
   <form method="post" action="/parcours/videos/${v.id}" class="carte" style="display:grid;gap:14px">
     ${deja ? `<div><p class="doux petit" style="margin:0 0 8px">Captures déjà envoyées (${deja}) :</p><div class="captures-cr">${v.captures.map((c) => `<figure><a href="/fichiers/images/${echapper(c)}" target="_blank" rel="noopener"><img src="/fichiers/images/${echapper(c)}" alt="Capture des résultats"></a></figure>`).join('')}</div></div>` : ''}
     ${zoneCapture('capture', deja ? 'Ajouter une capture (la vidéo a fait plus de vues)' : 'Capture des résultats de la vidéo', 'Les statistiques de la vidéo sur TikTok.', '')}
@@ -1547,7 +1547,7 @@ function pageResultatVideo(config, { espace, parcours: p, video: v, remarques = 
       <div class="champ"><label for="rpm">RPM de la vidéo ($)</label><input id="rpm" name="rpm" type="text" inputmode="decimal" placeholder="$0.00" value="${echapper(val('res_rpm'))}"></div>
     </div>
     <div class="champ" data-si-maj="non" hidden><label for="rappel">Reviens plus tard : quand veux-tu un rappel ?</label><input id="rappel" type="datetime-local">
-      <input type="hidden" name="rappel_iso" value=""><small>Tu devras quand même faire l'update de cette vidéo : Bob te le rappelle à cette heure.</small></div>
+      <input type="hidden" name="rappel_iso" value=""><small>Tu devras quand même faire l'update de cette vidéo : Floh te le rappelle à cette heure.</small></div>
     <script>(function () { var f = document.currentScript.closest('form');
       function maj() { var non = f.querySelector('[name=maj][value=non]').checked; f.querySelectorAll('[data-si-maj]').forEach(function (e) { e.hidden = e.getAttribute('data-si-maj') !== (non ? 'non' : 'oui'); }); }
       f.querySelectorAll('[name=maj]').forEach(function (r) { r.onchange = maj; });
@@ -1590,7 +1590,7 @@ function pageResultatCoach(config, { espace, video: v, parcours: p, message }) {
 // ---------- Membre : la fiche de sinistre ----------
 function pageSinistre(config, { espace, parcours: p, sinistre: s, joursAbsence, remarques = [], erreur }) {
   const fiche = s && s.etat === 'fiche'
-    ? `<div class="carte"><div class="envoi-tete"><h2>Ta fiche est envoyée</h2>${etatPuce('attente')}</div><p class="doux" style="margin:8px 0 0">Ton coach la lit. Bob te prévient dès qu'il t'a réhabilité.</p></div>`
+    ? `<div class="carte"><div class="envoi-tete"><h2>Ta fiche est envoyée</h2>${etatPuce('attente')}</div><p class="doux" style="margin:8px 0 0">Ton coach la lit. Floh te prévient dès qu'il t'a réhabilité.</p></div>`
     : `<form class="carte" method="post" action="/sinistre" style="display:grid;gap:12px">
       <h2 style="margin:0">Ta fiche de sinistre</h2>
       ${s && s.etat === 'precisions' ? `<p class="erreur-form" style="margin:0">Ton coach te demande des précisions : complète ta fiche.</p>${remarques[0] ? remarque(remarques[0]) : ''}` : ''}

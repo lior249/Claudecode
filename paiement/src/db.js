@@ -500,7 +500,7 @@ function migrerV19(db) {
     ancien      INTEGER NOT NULL DEFAULT 0,       -- 1 : avait déjà accès au site avant la validation (il le garde en attendant)
     donne_par   TEXT,                             -- qui a donné le rôle (journal d'audit du serveur), si connu
     demande_le  TEXT NOT NULL,
-    prevenu_le  TEXT,                             -- question envoyée au coach par Bob
+    prevenu_le  TEXT,                             -- question envoyée au coach par Floh
     decide_le   TEXT,
     PRIMARY KEY (discord_id, programme)
   );
@@ -576,7 +576,7 @@ function migrerV23(db) {
     lien           TEXT,                      -- page du site (/…) ou lien https
     image          TEXT,                      -- image envoyée par le coach (dossier des images du parcours)
     destinataires  INTEGER NOT NULL DEFAULT 0,
-    envoyes        INTEGER,                   -- messages arrivés (application ou Bob)
+    envoyes        INTEGER,                   -- messages arrivés (application ou Floh)
     cree_le        TEXT NOT NULL
   );
   PRAGMA user_version = 23;`);
@@ -834,6 +834,22 @@ function migrerV39(db) {
   db.exec('PRAGMA user_version = 39');
 }
 
+// v40 : codes de réduction des clubs (GOAT −50 %, 5K −75 %, 10K −100 %), un par membre et par palier.
+function migrerV40(db) {
+  if (db.prepare('PRAGMA user_version').get().user_version >= 40) return;
+  db.exec(`
+  CREATE TABLE IF NOT EXISTS codes_reduction (
+    code        TEXT PRIMARY KEY,
+    discord_id  TEXT NOT NULL,
+    palier      TEXT NOT NULL,
+    pourcentage INTEGER NOT NULL,
+    cree_le     TEXT NOT NULL,
+    applique_le TEXT,
+    UNIQUE (discord_id, palier)
+  );
+  PRAGMA user_version = 40;`);
+}
+
 function ouvrirBase(fichier) {
   // Masque l'avertissement « expérimental » de node:sqlite, sans toucher aux autres avertissements.
   const emettre = process.emitWarning;
@@ -882,6 +898,7 @@ function ouvrirBase(fichier) {
   migrerV37(db);
   migrerV38(db);
   migrerV39(db);
+  migrerV40(db);
   return db;
 }
 
@@ -893,4 +910,23 @@ function completerPrixGarantis(db, config) {
   }
 }
 
-module.exports = { ouvrirBase, completerPrixGarantis };
+// Tarifs de décembre 2026 (une seule fois) : tous les accès Elite actifs repartent pour 60 jours
+// à partir d'aujourd'hui, et chaque membre passe au prix mensuel unique (30 €).
+function appliquerNouveauxTarifs(db, config, maintenant = new Date()) {
+  const CLE = 'tarifs_2026_12';
+  if (db.prepare('SELECT 1 FROM reglages WHERE cle = ?').get(CLE)) return false;
+  const iso = maintenant.toISOString();
+  const fin = new Date(maintenant.getTime() + 60 * 86400000).toISOString();
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare("UPDATE membres SET acces_jusqu_au = ?, maj_le = ? WHERE programme = 'elite' AND statut = 'actif'").run(fin, iso);
+    for (const o of Object.values(config.offres)) {
+      db.prepare('UPDATE membres SET prix_renouvellement = ? WHERE programme = ?').run(Number(o.prixRenouvellement).toFixed(2), o.id);
+    }
+    db.prepare('INSERT INTO reglages (cle, valeur, maj_le) VALUES (?, ?, ?)').run(CLE, 'fait', iso);
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  return true;
+}
+
+module.exports = { ouvrirBase, completerPrixGarantis, appliquerNouveauxTarifs };

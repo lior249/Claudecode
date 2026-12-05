@@ -6,7 +6,7 @@ const {
   TextInputBuilder, TextInputStyle, ChannelType, LabelBuilder, FileUploadBuilder, AttachmentBuilder, PermissionFlagsBits, SlashCommandBuilder, MessageFlags,
 } = require('discord.js');
 const { groupes, dollars } = require('./nombres');
-const { NIVEAUX, CLUBS, PALIERS, AIDE_RESULTAT, clubDe, grosWin, carteClassement, carteRecords, classement, messageWin, messageTrophee, messageTrophees, moisDuRevenu, nomMois } = require('./logique');
+const { NIVEAUX, CLUBS, PALIERS, AIDE_RESULTAT, clubDe, rangClub, grosWin, carteClassement, carteRecords, classement, messageWin, messageTrophee, messageTrophees, messageReduction, moisDuRevenu, nomMois } = require('./logique');
 
 const EPHEMERE = MessageFlags.Ephemeral;
 const REACTIONS = ['😱', '🔥', '🚀', '👍'];
@@ -20,7 +20,7 @@ const SALONS = [
   ['resultats', 'salon_resultats', 'Le salon où les membres postent leurs résultats'],
   ['stats', 'salon_stats', 'Le salon du classement Overmaxx 30'],
   ['win_gratuit', 'salon_win_gratuit', 'Le salon win des membres gratuits'],
-  ['win_community', 'salon_win_community', 'Le salon win de la Community'],
+  ['win_community', 'salon_win_community', 'Le salon win de Space'],
   ['win_accompagnement', 'salon_win_accompagnement', "Le salon win de l'accompagnement"],
   ['upgrade', 'salon_upgrade', 'Le salon upgrade (bouton sous les gros wins)'],
   ['notifications', 'salon_notifications', 'Ton salon privé : les résultats à valider et le rappel de 17 h 30'],
@@ -28,7 +28,7 @@ const SALONS = [
 ];
 const ROLES = [
   ['role_accompagnement', 'role_accompagnement', "Le rôle des membres de l'accompagnement (bleu)"],
-  ['role_community', 'role_community', 'Le rôle des membres de la Community payante (rouge)'],
+  ['role_community', 'role_community', 'Le rôle Space (communauté payante)'],
   ['role_goat', 'role_goat', 'Le rôle GOAT (1 000 $)'],
   ['role_5k', 'role_5k', 'Le rôle 5K club (5 000 $)'],
   ['role_10k', 'role_10k', 'Le rôle 10K club (10 000 $)'],
@@ -348,8 +348,22 @@ function demarrerBot({ floh: f, config, journal = console }) {
         }
         if (cible && !membre.roles.cache.has(cible)) await membre.roles.add(cible);
       }
+      if (membre && rangClub(club.apres) > rangClub(club.avant)) await annoncerReduction(membre, club.apres);
     } catch (e) { journal.error('Floh : rôle de club (le rôle de Floh doit être au-dessus des clubs)', e.message); }
     await publierClassement().catch((e) => journal.error('Floh : classement', e.message));
+  }
+
+  // Nouveau club (une seule fois par club et par membre) : mention dans son salon win avec le bouton « Appliquer ma réduction »
+  // vers la page du site, où son code personnel l'attend.
+  async function annoncerReduction(membre, code) {
+    const club = CLUBS.find((x) => x.code === code);
+    const cle = `reduction_annoncee:${membre.id}:${code}`;
+    if (!club || !config.siteUrl || R(cle)) return;
+    const s = await salon(R((NIVEAUX[niveauDuMembre(membre) || 'gratuit'] || NIVEAUX.gratuit).salon));
+    if (!s) return;
+    await s.send({ content: messageReduction(`<@${membre.id}>`, club), components: [rangee(lien(`${config.siteUrl}/reduction`, 'Appliquer ma réduction'))],
+      allowedMentions: { users: [membre.id] } });
+    f.regler(cle, new Date().toISOString());
   }
 
   // Dès que tu valides : un gros win part tout de suite dans le salon win du membre (Elite → accompagnement, Space ou gratuit → l'autre).

@@ -63,7 +63,7 @@ function creerSynchroWhop({ db, whop, config, notifier = {}, maintenant = () => 
             const raison = !m ? 'ne correspond à aucun paiement mobile money'
               : m.whop_membership_id ? 'correspond à un membre qui a déjà son accès Whop' : 'correspond à un accès terminé';
             admin(`Demande d'accès Whop **${o.nom}**${qui} : l'email « ${email || 'aucun'} » ${raison}. `
-              + `Si c'est un membre qui s'est trompé d'email, Bob lui propose de le corriger. Sinon, elle sera refusée dans ${config.whop.refusApresHeures} h.`);
+              + `Si c'est un membre qui s'est trompé d'email, Floh lui propose de le corriger. Sinon, elle sera refusée dans ${config.whop.refusApresHeures} h.`);
           }
           if (now - new Date(d.created_at) > config.whop.refusApresHeures * 3600 * 1000) {
             await whop.refuser(d.id);

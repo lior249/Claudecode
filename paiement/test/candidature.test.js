@@ -92,9 +92,9 @@ test('candidature Elite : connexion Discord → formulaire 1 (nom) → examen �
     assert.ok(d.dms.some(([id, , c]) => id === CID && urls(c).some((u) => u.endsWith(`retour=${encodeURIComponent(cheminPaiement)}`))),
       'bouton personnel : connecte puis ouvre le paiement');
     const suivi = await (await m.get('/coaching/elite/candidature', { cookie })).text();
-    assert.match(suivi, /Payer par mobile money/);
+    assert.match(suivi, /Mobile money/);
     assert.ok(suivi.includes('href="https://whop.com/overmaxx/legroupe-secret-accompagnement-prive/"'), 'carte : offre Whop cachée par défaut');
-    assert.match(await (await m.get(cheminPaiement, { cookie })).text(), /327/);
+    assert.match(await (await m.get(cheminPaiement, { cookie })).text(), /326/);
     assert.strictEqual((await m.get(cheminPaiement, { cookie: cookieSession('AUTRE', 'autre') })).status, 403, 'lien réservé au compte du candidat');
     // Revenir sur /coaching/elite renvoie vers le suivi.
     assert.strictEqual((await m.get('/coaching/elite', { cookie })).headers.get('location'), '/coaching/elite/candidature');
@@ -156,7 +156,7 @@ test('connexion par Bob : /connexion, lien à usage unique, bouton Postuler (rô
     await d.bob.surInteraction(inter({ commandName: 'lier', options: { getString: () => 'zzzzzz' } }));
     assert.match(reponses[0].content, /Code inconnu/);
     await d.bob.surInteraction(inter({ commandName: 'lier', options: { getString: () => code.toLowerCase() } }));
-    assert.match(reponses[1].content, /relié à \*\*Overmaxx Community\*\*/);
+    assert.match(reponses[1].content, /relié à \*\*Overmaxx Space\*\*/);
     assert.strictEqual(m.db.prepare("SELECT discord_id FROM membres WHERE email = 'yao@example.com'").get().discord_id, 'C1');
   } finally { await m.fermer(); }
 });
@@ -226,7 +226,7 @@ test('message de Bob à l\'admin : lien vers la fiche du candidat, décision pri
     const r = await m.poster(`/admin/candidatures/${c.id}/retenir`, { retour: 'fiche' }, { cookie: admin });
     assert.strictEqual(r.headers.get('location'), `/admin/candidatures/${c.id}?fait=retenir`);
     assert.strictEqual(m.candidatures.parId(c.id).statut, 'retenu');
-    assert.match(await (await m.get(r.headers.get('location'), { cookie: admin })).text(), /Bob lui a envoyé le lien de la suite/);
+    assert.match(await (await m.get(r.headers.get('location'), { cookie: admin })).text(), /Floh lui a envoyé le lien de la suite/);
   } finally { await m.fermer(); }
 });
 
@@ -396,9 +396,9 @@ test('candidature validée : paiement par mobile money OU par carte (offre Whop 
 
     const cookie = cookieSession(CID, 'awa');
     const suivi = await (await m.get('/coaching/elite/candidature', { cookie })).text();
-    assert.match(suivi, /Payer par mobile money/);
+    assert.match(suivi, /Mobile money/);
     assert.ok(suivi.includes(`href="${CARTE}"`));
-    assert.match(await (await m.get(new URL(lienMobile).pathname, { cookie })).text(), /Payer plutôt par carte bancaire/);
+    assert.match(await (await m.get(new URL(lienMobile).pathname, { cookie })).text(), /Carte bancaire/);
 
     // Paiement par carte sur Whop : Whop donne le rôle Elite.
     const membre = { id: CID, roles: { cache: { has: (r) => r === ROLES.elite || r === ROLES.attente } } };
@@ -445,7 +445,7 @@ test('connexion par pseudo : Bob envoie « C\'est bien moi, continuer » ; le cl
     assert.strictEqual(clic.headers.get('location'), '/community');
     const cookie = clic.headers.get('set-cookie').split(';')[0];
     assert.match(clic.headers.get('set-cookie'), /Max-Age=2592000/, 'connexion gardée 30 jours');
-    assert.match(await (await m.get('/community', { cookie })).text(), /Payer par mobile money/);
+    assert.match(await (await m.get('/community', { cookie })).text(), /Mobile money/);
 
     // Anti-abus : 3 boutons par demi-heure pour un même compte ; retour vers un autre site refusé.
     await demander('awa_27'); await demander('awa_27');
@@ -466,7 +466,7 @@ test('paiement confirmé en étant connecté : Bob donne le rôle tout de suite 
     const membre = { discord_id: 'P1', programme: 'community', statut: 'actif', acces_jusqu_au: new Date(Date.now() + 30 * 86400000).toISOString() };
     await bob.apresPaiement(membre, { type: 'inscription', ref: 'REF123' });
     assert.ok(roles.has(ROLES.community) && !roles.has(ROLES.attente));
-    assert.match(dms[0][1], /bienvenue dans Overmaxx Community/);
+    assert.match(dms[0][1], /bienvenue dans Overmaxx Space/);
     assert.deepStrictEqual(urls(dms[0][2]), ['http://localhost/acces/REF123']);
     await bob.apresPaiement(membre, { type: 'renouvellement', ref: 'REF124' });
     assert.match(dms[1][1], /Renouvellement confirmé/);
@@ -523,7 +523,7 @@ test('connexion par code (application installée) et appareil reconnu : « Me re
     assert.strictEqual(retour.status, 303);
     assert.strictEqual(retour.headers.get('location'), '/app');
     assert.ok(cookies(retour).ovx_session, 'reconnecté');
-    assert.strictEqual(d.dms.length, avant, 'sans nouveau message de Bob');
+    assert.strictEqual(d.dms.length, avant, 'sans nouveau message de Floh');
 
     // Le jeton de l'appareil ne vaut pas une session ; sans appareil reconnu, « Me reconnecter » renvoie vers la connexion.
     assert.match(await (await m.get('/community', { cookie: `ovx_session=${c1.ovx_appareil}` })).text(), /Recevoir mon code/);
@@ -551,11 +551,11 @@ test('pages de présentation publiques : vidéo puis « Rejoindre » (bloqué ju
     const p = await m.get('/rejoindre/community');
     assert.strictEqual(p.status, 200, 'sans connexion');
     const t = await p.text();
-    assert.match(t, /Overmaxx Community[\s\S]*wistia\.net\/embed\/iframe\/abc123[\s\S]*Génère 1 500 € par mois[\s\S]*Notre formation privée[\s\S]*href="\/community"[^>]*aria-disabled="true"[^>]*>Rejoindre[\s\S]*Regarde la vidéo jusqu'au bout/);
+    assert.match(t, /Overmaxx Space[\s\S]*wistia\.net\/embed\/iframe\/abc123[\s\S]*Génère 1 500 € par mois[\s\S]*Notre formation privée[\s\S]*href="\/community"[^>]*aria-disabled="true"[^>]*>Rejoindre[\s\S]*Regarde la vidéo jusqu'au bout/);
     const e = await (await m.get('/rejoindre/elite')).text();
     assert.match(e, /Overmaxx Elite[\s\S]*3 à 5 lives individuels[\s\S]*href="\/coaching\/elite"[^>]*>Rejoindre/);
     const pay = await (await m.get('/community', { cookie: cs('700000000000000077', 'nouveau') })).text();
-    assert.match(pay, /Payer par mobile money[\s\S]*SasPay[\s\S]*href="https:\/\/whop\.com\/overmaxx\/community\/"[^>]*>Payer par carte/);
+    assert.match(pay, /Mobile money[\s\S]*SasPay[\s\S]*href="https:\/\/whop\.com\/overmaxx\/community\/"[^>]*>[\s\S]*Carte bancaire/);
     m.parcours.assurer('700000000000000078', { pseudo: 'eleve' });
     assert.match(await (await m.get('/community', { cookie: cs('700000000000000078', 'eleve') })).text(), /Tu es déjà membre/);
   } finally { await m.fermer(); }

@@ -1,7 +1,7 @@
 'use strict';
 
 // Pages Elite (candidature), Coaching privé (réservation) et Admin (calendrier).
-const { ICONE, echapper, gabarit, gabaritEspace, formatDate, formatPrix, blocSupport, blocVideo, fenetreTutoBob } = require('./pages');
+const { ICONE, echapper, gabarit, gabaritEspace, formatDate, formatPrix, blocSupport, blocVideo, fenetreTutoBob, STYLE_PAY, blocMoyens } = require('./pages');
 const { FORMULAIRES } = require('./formulaires');
 const { pageFormulaire } = require('./pages-formulaire');
 
@@ -129,7 +129,7 @@ function carteReconnexion(appareil, retour) {
   return `<div class="carte" style="display:flex;align-items:center;gap:14px">
     ${appareil.avatar ? `<img src="${echapper(appareil.avatar)}" alt="" width="52" height="52" style="width:52px;height:52px;border-radius:50%;object-fit:cover;flex:none">`
     : `<span style="width:52px;height:52px;border-radius:50%;background:var(--surface-2,#232428);display:grid;place-items:center;font-weight:700;font-size:20px;flex:none">${initiale}</span>`}
-    <div style="min-width:0"><b style="overflow-wrap:anywhere">${echapper(appareil.pseudo)}</b><br><span class="doux petit">Cet appareil est reconnu : pas besoin d'un nouveau code de Bob.</span></div>
+    <div style="min-width:0"><b style="overflow-wrap:anywhere">${echapper(appareil.pseudo)}</b><br><span class="doux petit">Cet appareil est reconnu : pas besoin d'un nouveau code de Floh.</span></div>
   </div>
   <form method="post" action="/connexion/appareil" style="margin:0"><input type="hidden" name="retour" value="${echapper(retour)}">
     <button class="bouton" type="submit">Me reconnecter</button></form>
@@ -148,7 +148,7 @@ function pageConnexionRequise(config, { retour = '/', message, erreur, pseudo, i
   return gabarit('Connexion', `
   <p class="etiquette">${echapper(message || 'Overmaxx')}</p>
   <h1>${accueil ? 'Se connecter à Overmaxx' : 'Connecte ton compte Discord'}</h1>
-  <p class="doux">Indique ton pseudo Discord. Bob, notre bot, t'envoie un code sur Discord : tape-le ici, et tu es connecté. Aucun mot de passe.</p>
+  <p class="doux">Indique ton pseudo Discord. Floh, notre bot, t'envoie un code sur Discord : tape-le ici, et tu es connecté. Aucun mot de passe.</p>
   <form class="carte" method="post" action="/connexion/pseudo" novalidate>
     <label for="pseudo"><b>Ton pseudo Discord</b></label>
     <input id="pseudo" name="pseudo" value="${echapper(pseudo || '')}" placeholder="ex. awa_27" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="40" required style="margin-top:8px">
@@ -182,8 +182,8 @@ const SCRIPT_CODE = `(function () {
 })();`;
 function pageConnexionEnvoyee(config, { url, retour = '/', demande, erreur }) {
   const formulaire = demande ? `<form class="carte" method="post" action="/connexion/code" style="display:grid;gap:12px">
-    <p style="margin:0">Bob vient de t'envoyer un <b>code à 6 chiffres</b>, en message privé ou dans ton fil <b>Bob</b> du serveur. Tape-le ici :</p>
-    <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="••••••" aria-label="Code de Bob"
+    <p style="margin:0">Floh vient de t'envoyer un <b>code à 6 chiffres</b>, en message privé ou dans ton fil <b>Floh</b> du serveur. Tape-le ici :</p>
+    <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="••••••" aria-label="Code de Floh"
       style="font-size:30px;letter-spacing:.45em;text-align:center;font-weight:700;padding:14px 10px" required>
     <input type="hidden" name="demande" value="${echapper(demande)}"><input type="hidden" name="retour" value="${echapper(retour)}">
     ${erreur ? `<p class="erreur-form" style="margin:0">${echapper(erreur)}</p>` : ''}
@@ -196,7 +196,7 @@ function pageConnexionEnvoyee(config, { url, retour = '/', demande, erreur }) {
   ${formulaire}
   ${demande && url ? `<a class="bouton secondaire" href="${echapper(url)}">Ouvrir Discord</a>` : ''}
   ${demande ? `<p class="doux petit" style="margin:16px 0 0">Ensuite, cet appareil reste reconnu : après une déconnexion, « Me reconnecter » suffit.
-    Tu peux aussi appuyer sur <b>C'est bien moi, continuer</b> dans le message de Bob : le site s'ouvre alors dans ton navigateur.</p>
+    Tu peux aussi appuyer sur <b>C'est bien moi, continuer</b> dans le message de Floh : le site s'ouvre alors dans ton navigateur.</p>
   <a class="bouton secondaire" href="/connexion?retour=${encodeURIComponent(retour)}">Je n'ai rien reçu</a>` : ''}`, demande ? { script: SCRIPT_CODE } : {});
 }
 
@@ -219,8 +219,8 @@ function pageEliteCandidature(config, { session } = {}) {
   const fin = `
     <div class="icone-ronde">${ICONE.ok}</div>
     <h1 class="tf-q">Ton formulaire est en cours de traitement.</h1>
-    <p class="tf-aide">Bob, notre bot, te répondra en <b style="color:#fff">message privé sur Discord sous 24 heures</b>. Tu peux aussi garder cette page ouverte : <b style="color:#fff">elle se met à jour toute seule</b> et t'affichera la suite si ton profil est retenu.</p>
-    <p class="tf-aide" style="margin-bottom:8px">Pas encore sur le serveur Overmaxx ? Rejoins-le maintenant, sinon Bob ne pourra pas t'écrire.</p>
+    <p class="tf-aide">Floh, notre bot, te répondra en <b style="color:#fff">message privé sur Discord sous 24 heures</b>. Tu peux aussi garder cette page ouverte : <b style="color:#fff">elle se met à jour toute seule</b> et t'affichera la suite si ton profil est retenu.</p>
+    <p class="tf-aide" style="margin-bottom:8px">Pas encore sur le serveur Overmaxx ? Rejoins-le maintenant, sinon Floh ne pourra pas t'écrire.</p>
     ${boutonDiscord(config)}`;
   return pageFormulaire(config, { titre: f.titre, mode: 'candidature', questions, intro, fin, videoMaxMo: config.videoMaxMo || 20 });
 }
@@ -236,7 +236,7 @@ function pageConfirmation(config, { session }) {
   const fin = `
     <div class="icone-ronde">${ICONE.ok}</div>
     <h1 class="tf-q">C'est envoyé.</h1>
-    <p class="tf-aide">Ta candidature est en cours d'examen. Bob te donne la réponse finale en message privé sur Discord.</p>`;
+    <p class="tf-aide">Ta candidature est en cours d'examen. Floh te donne la réponse finale en message privé sur Discord.</p>`;
   return pageFormulaire(config, { titre: f.titre, mode: 'confirmation', questions: f.questions, intro, fin, videoMaxMo: config.videoMaxMo || 20 });
 }
 
@@ -258,7 +258,7 @@ function pageCandidature(config, { session, candidature, lienPaiement, paye, mes
 
   if (!session) {
     return gabarit('Candidature', `${titre('Suivre ma candidature')}
-    <div class="carte"><p class="doux" style="margin:0">Toutes les réponses arrivent sur Discord, par message privé de <b style="color:#fff">Bob</b>, notre bot.
+    <div class="carte"><p class="doux" style="margin:0">Toutes les réponses arrivent sur Discord, par message privé de <b style="color:#fff">Floh</b>, notre bot.
       Quand ton profil est retenu, il t'envoie le lien de la suite du formulaire.</p></div>
     <a class="bouton" href="${o.base}">Remplir le formulaire de candidature</a>
     ${config.lienDiscord ? `<a class="bouton secondaire" href="${echapper(config.lienDiscord)}" data-tuto-bob>Rejoindre le Discord</a>${fenetreTutoBob(config)}` : ''}`);
@@ -274,7 +274,7 @@ function pageCandidature(config, { session, candidature, lienPaiement, paye, mes
       <a class="bouton" href="${o.base}">Remplir le formulaire</a>`;
       break;
     case 'examen':
-      corps = `${titre('Candidature en cours de traitement')}${attente('Ton formulaire est bien reçu. Nous l\'examinons : <b>réponse sous 24 heures</b>, par message de Bob sur Discord. <b>Cette page se met à jour toute seule</b> : garde-la ouverte ou reviens plus tard.')}
+      corps = `${titre('Candidature en cours de traitement')}${attente('Ton formulaire est bien reçu. Nous l\'examinons : <b>réponse sous 24 heures</b>, par message de Floh sur Discord. <b>Cette page se met à jour toute seule</b> : garde-la ouverte ou reviens plus tard.')}
       ${config.lienDiscord ? `<a class="bouton secondaire" href="${echapper(config.lienDiscord)}" data-tuto-bob>Rejoindre le Discord</a>${fenetreTutoBob(config)}` : ''}`;
       break;
     case 'retenu':
@@ -307,25 +307,24 @@ function pageCandidature(config, { session, candidature, lienPaiement, paye, mes
       </div>`;
       break;
     case 'video':
-      corps = `${titre('Vidéo reçue')}${attente('Merci ! Ta vidéo est en cours d\'examen. Tu reçois la réponse finale ici et par message de Bob sur Discord.')}`;
+      corps = `${titre('Vidéo reçue')}${attente('Merci ! Ta vidéo est en cours d\'examen. Tu reçois la réponse finale ici et par message de Floh sur Discord.')}`;
       break;
     case 'refuse':
       script = null;
       corps = `${titre('Candidature non retenue')}
       <div class="carte"><p style="margin:0">Merci pour ta candidature. Après examen, ton profil n'a pas été retenu pour l'Elite cette fois-ci.
-        Tu peux continuer à progresser avec la Community.</p></div>
-      <a class="bouton" href="/community">Découvrir la Community</a>`;
+        Tu peux continuer à progresser avec Overmaxx Space.</p></div>
+      <a class="bouton" href="/community">Découvrir Overmaxx Space</a>`;
       break;
     case 'valide':
       script = null;
       corps = `${titre('Bienvenue dans l\'Elite !')}
       <div class="carte">
         <p>Ta candidature est validée.</p>
-        ${paye ? '<p class="ok" style="margin:0">Ton intégration est confirmée. Bob t\'a envoyé la suite sur Discord.</p>'
-          : `<p class="doux" style="margin-bottom:0">Confirme ton intégration en réglant l'accompagnement. Choisis ton moyen de paiement : le prix est le même.</p>
-             <a class="bouton" href="${echapper(lienPaiement)}">Payer par mobile money</a>
-             ${o.lienCarte ? `<a class="bouton" href="${echapper(o.lienCarte)}">Payer par carte bancaire</a>` : ''}`}
-      </div>`;
+        ${paye ? '<p class="ok" style="margin:0">Ton intégration est confirmée. Floh t\'a envoyé la suite sur Discord.</p>'
+          : `<p class="doux" style="margin-bottom:0">Confirme ton intégration en réglant l'accompagnement : <b>${formatPrix(o.prixEntree, config.devise).texte}</b> pour 2 mois. Choisis ton moyen de paiement, le prix est le même.</p>`}
+      </div>
+      ${paye ? '' : `<style>${STYLE_PAY}</style><div class="pay">${blocMoyens({ mobile: lienPaiement, carte: o.lienCarte, prix: formatPrix(o.prixEntree, config.devise).texte })}</div>`}`;
       break;
     default:
       corps = titre('Candidature');
@@ -413,9 +412,9 @@ function pageAdminMembres(config, { membres, cartes = [], progression = {}, tota
   const statutMobile = (m) => {
     if (m.statut !== 'actif') return [3, '<span class="erreur-form">Expiré</span>'];
     if (new Date(m.acces_jusqu_au) > maintenant) return [0, '<span class="ok">Actif</span>'];
-    return m.programme === 'elite' ? [1, '<span class="doux">90 jours terminés</span>'] : [2, '<span style="color:#f1d38a">En attente</span>'];
+    return [2, '<span style="color:#f1d38a">Mois à payer</span>'];
   };
-  const statutCarte = (c) => (c.termine_le ? [3, '<span class="erreur-form">Terminé</span>']
+  const statutCarte = (c) => (c.termine_le ? [3, `<span class="erreur-form">${c.perdu_le ? `Carte arrêtée le ${echapper(formatDate(c.perdu_le))} · Free` : 'Terminé'}</span>`]
     : c.perdu_le ? [2, `<span style="color:#f1d38a">Carte arrêtée le ${echapper(formatDate(c.perdu_le))}</span>`] : [0, '<span class="ok">Actif</span>']);
   const lignes = [
     ...membres.map((m) => {
@@ -458,7 +457,7 @@ function pageAdminPages(config, { espace }) {
   const video = (id, nom) => (id ? '<span class="ok">vidéo réglée</span>' : `<span style="color:#f1d38a">vidéo à ajouter</span> <code>${nom}</code>`);
   const groupes = [
     ['Pages publiques', [
-      ['/', 'Accueil', 'La seule page ouverte à tous : Se connecter à Overmaxx, puis Rejoindre le Discord (avec le réglage qui permet à Bob d\'écrire).', video(config.wistiaAccueil, 'WISTIA_ACCUEIL')],
+      ['/', 'Accueil', 'La seule page ouverte à tous : Se connecter à Overmaxx, puis Rejoindre le Discord (avec le réglage qui permet à Floh d\'écrire).', video(config.wistiaAccueil, 'WISTIA_ACCUEIL')],
       ['/community', 'Community', 'Présentation et prix de la Community.'],
       ['/community/paiement', 'Paiement Community', 'Nom, email, puis paiement mobile money.'],
       ['/community/renouveler', 'Renouvellement Community', 'Sans lien personnel : l\'email est demandé.'],

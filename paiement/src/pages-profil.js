@@ -520,7 +520,7 @@ function pageReglages(config, { espace, prenom, pays, compteTikTok, parcours: aU
         <small>Sur TikTok : ton profil › Partager le profil › Copier le lien. Ton coach le valide ensuite.</small></div>
       <button class="bouton" type="submit" style="margin:0">Envoyer</button>
     </form>`) : ''}
-    <div class="carte"><h2 style="margin:0 0 6px">Notifications et application</h2><p class="doux petit" style="margin:0 0 4px">Bob ou l'application, tes appareils, installer l'application.</p>
+    <div class="carte"><h2 style="margin:0 0 6px">Notifications et application</h2><p class="doux petit" style="margin:0 0 4px">Floh ou l'application, tes appareils, installer l'application.</p>
       <a class="bouton secondaire" href="/notifications">Régler mes notifications</a></div>
     <div class="carte"><h2 style="margin:0 0 6px">Coachings</h2><p class="doux petit" style="margin:0 0 4px">Tes créneaux et ton rappel avant chaque séance.</p>
       <a class="bouton secondaire" href="/coaching">Mes coachings</a></div>
@@ -620,7 +620,7 @@ function pageMessageRecu(config, { espace, m, nom, fait }) {
   return page('Message reçu', `${STYLE_MESSAGES}<a class="retour" href="/admin/a-traiter"><span aria-hidden="true">‹</span> À traiter</a>
   <div class="titre-page"><div><p class="etiquette">Message d'un élève</p><h1><a href="/admin/membres/${encodeURIComponent(m.discord_id)}" style="color:inherit">${echapper(nom)}</a></h1></div>
     <span class="doux petit">${echapper(dateCourte(m.cree_le))} GMT${m.traite_le ? ' · traité' : ''}</span></div>
-  ${fait ? '<p class="message-ok">Réponse envoyée : il la voit dans ses Remarques, et Bob l\'a prévenu.</p>' : ''}
+  ${fait ? '<p class="message-ok">Réponse envoyée : il la voit dans ses Remarques, et Floh l\'a prévenu.</p>' : ''}
   <div class="carte" style="max-width:640px">${m.sujet ? `<p class="etiquette" style="margin:0 0 6px">${echapper(m.sujet)}</p>` : ''}<p style="margin:0;white-space:pre-line">${echapper(m.texte)}</p>
     ${m.images.length ? `<div class="images" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${m.images.map((x) => `<a href="/fichiers/images/${echapper(x)}" target="_blank" rel="noopener"><img src="/fichiers/images/${echapper(x)}" alt="" style="max-height:180px;border-radius:12px"></a>`).join('')}</div>` : ''}
     <p class="doux petit" style="margin:10px 0 0">${p.pseudo ? `@${echapper(p.pseudo)} · ` : ''}étape ${p.etape >= 5 ? 'GOAT' : p.etape || '?'} · <a href="/admin/membres/${encodeURIComponent(m.discord_id)}">Voir sa fiche</a></p></div>
@@ -765,8 +765,8 @@ function carteEnvoi(e) {
 function formulaireMessage({ eleves = [], choisis = [], pour = null, action = '/admin/planifier/message', ouvert = false, test = false, testTexte = null }) {
   const id = pour ? 'msg-texte-fiche' : 'msg-texte';
   const form = `<form class="carte" method="post" action="${action}" style="display:grid;gap:12px;max-width:640px;margin-top:10px">
-      ${pour ? `<input type="hidden" name="ids" value="${echapper(pour.id)}"><p class="doux petit" style="margin:0">À <b>${echapper(pour.nom)}</b> : dans ses Remarques du coach, et Bob le prévient.</p>`
-    : `<p class="doux petit" style="margin:0">Chaque élève le reçoit dans ses Remarques du coach (pastille rouge) et en notification (application ou Bob).</p>${choixDestinataires(eleves, choisis)}`}
+      ${pour ? `<input type="hidden" name="ids" value="${echapper(pour.id)}"><p class="doux petit" style="margin:0">À <b>${echapper(pour.nom)}</b> : dans ses Remarques du coach, et Floh le prévient.</p>`
+    : `<p class="doux petit" style="margin:0">Chaque élève le reçoit dans ses Remarques du coach (pastille rouge) et en notification (application ou Floh).</p>${choixDestinataires(eleves, choisis)}`}
       <div class="champ"><label for="${id}-titre">Titre</label><input id="${id}-titre" name="titre" maxlength="120" required placeholder="ex. Ton accroche peut être plus forte"></div>
       <div class="champ"><label for="${id}">Message</label>${barreMiseEnForme(id)}<textarea id="${id}" name="texte" maxlength="4000" required placeholder="Ce qui va, ce qu'il faut changer… Sélectionne un mot puis G, I ou S pour le mettre en forme."></textarea></div>
       ${zoneImages()}
@@ -774,7 +774,7 @@ function formulaireMessage({ eleves = [], choisis = [], pour = null, action = '/
   return `${STYLE_MESSAGES}<details class="pl-ecrire" ${ouvert ? 'open' : ''}><summary class="bouton" style="max-width:640px">Écrire un message</summary>${form}</details>
     ${test ? `<details class="carte" style="max-width:640px;margin-top:12px"><summary style="cursor:pointer;font-weight:700">Tester une notification</summary>
       <form method="post" action="/admin/notifications/test" style="display:grid;gap:10px;margin-top:10px">
-      <p class="doux petit" style="margin:0">Envoyée à ce seul compte : dans l'application ou par Bob, et rangée dans ses notifications.</p>
+      <p class="doux petit" style="margin:0">Envoyée à ce seul compte : dans l'application ou par Floh, et rangée dans ses notifications.</p>
       ${testTexte ? `<p class="message-ok" style="margin:0">${echapper(testTexte)}</p>` : ''}
       <div style="display:flex;gap:8px"><input name="pseudo" placeholder="Pseudo Discord, ex. @ton_compte_test" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="41" required>
         <button class="bouton secondaire" type="submit" style="margin:0;width:auto;white-space:nowrap">Envoyer un test</button></div></form></details>` : ''}`;
@@ -853,15 +853,15 @@ function pageGestion(config, { espace, nbEleves = 0, evenements = 0, ressources 
       <a class="bouton secondaire" href="/rejoindre/community" target="_blank" style="margin:0;width:auto">Page Community</a><a class="bouton secondaire" href="/rejoindre/elite" target="_blank" style="margin:0;width:auto">Page Elite</a></div></form>
   <form class="carte" method="post" action="/admin/discord/call" style="margin-top:14px;display:grid;gap:10px">
     <div class="envoi-tete"><h2>Lancement des calls</h2><span class="etat" data-etat="${lienCall ? 'valide' : 'attente'}">${lienCall ? 'Prêt' : 'Lien à ajouter'}</span></div>
-    <p class="doux petit" style="margin:0">10 minutes avant chaque coaching, Bob te demande en privé s'il envoie l'invitation ; tu appuies sur Oui, l'élève reçoit ce lien.</p>
+    <p class="doux petit" style="margin:0">10 minutes avant chaque coaching, Floh te demande en privé s'il envoie l'invitation ; tu appuies sur Oui, l'élève reçoit ce lien.</p>
     <div class="champ"><label for="lien-call">Lien du salon vocal des coachings</label><input id="lien-call" name="lien_call" inputmode="url" value="${echapper(lienCall)}" placeholder="https://discord.com/channels/…/…"></div>
     <button class="bouton secondaire" type="submit" style="margin:0">Enregistrer</button></form>
   ${serveurGratuit ? `<div class="carte" style="margin-top:14px"><div class="envoi-tete"><h2>Serveur gratuit (ancien serveur)</h2>
       <span class="etat" data-etat="${serveurGratuit.actif ? 'valide' : 'attente'}">${serveurGratuit.actif ? 'Actif' : 'Pas encore'}</span></div>
     <p class="doux" style="margin:8px 0 0">${serveurGratuit.actif
     ? 'Les candidats et les membres dont l\'accès a expiré y vont ; le serveur des membres est réservé à ceux qui ont payé (Community, Elite).'
-    : 'Invite Bob sur l\'ancien serveur : il le reconnaît tout seul, y crée une invitation, et s\'en sert comme serveur gratuit / d\'attente.'}</p>
-    ${serveurGratuit.invitationBob && !serveurGratuit.actif ? `<a class="bouton" href="${echapper(serveurGratuit.invitationBob)}" target="_blank" rel="noopener">Inviter Bob sur l'ancien serveur</a>` : ''}
+    : 'Invite Floh sur l\'ancien serveur : il le reconnaît tout seul, y crée une invitation, et s\'en sert comme serveur gratuit / d\'attente.'}</p>
+    ${serveurGratuit.invitationBob && !serveurGratuit.actif ? `<a class="bouton" href="${echapper(serveurGratuit.invitationBob)}" target="_blank" rel="noopener">Inviter Floh sur l'ancien serveur</a>` : ''}
     ${serveurGratuit.lien ? `<p class="doux petit" style="margin:8px 0 0">Lien public : ${echapper(serveurGratuit.lien)}</p>` : ''}
     <form method="post" action="/admin/discord/salons" style="display:grid;gap:10px;margin-top:12px">
       <p style="margin:0"><b>Résultats publiés aussi sur le serveur gratuit</b></p>

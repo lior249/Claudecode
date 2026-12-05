@@ -25,7 +25,7 @@ function pageAide(config, { espace, parcours: p, axes = [], videos = [], formati
   if (fait) {
     return page('Demander de l\'aide', `<div class="titre-page"><div><p class="etiquette">Mon accompagnement</p><h1>Demande envoyée</h1></div></div>
     <div class="carte"><p style="margin:0;font-size:17px"><b>Ton coach a reçu ta demande.</b></p>
-      <p class="doux" style="margin:8px 0 0">Il te répond dans tes Remarques, et Bob te prévient dès que c'est fait.</p>
+      <p class="doux" style="margin:8px 0 0">Il te répond dans tes Remarques, et Floh te prévient dès que c'est fait.</p>
       <a class="bouton" href="/remarques">Mes remarques</a><a class="bouton secondaire" href="/profil">Mon profil</a></div>`, espace, 'aide');
   }
   const vusTous = axes.every((a) => a.vu);

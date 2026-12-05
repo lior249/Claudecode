@@ -48,8 +48,8 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
     deja: db.prepare('SELECT 1 FROM envois WHERE cle = ?'),
     marquer: db.prepare('INSERT OR IGNORE INTO envois (cle, envoye_le) VALUES (?, ?)'),
     actifsAvecDiscord: db.prepare("SELECT * FROM membres WHERE statut = 'actif' AND discord_id IS NOT NULL"),
-    // Elite : paiement unique, personne n'est retiré à la fin des 90 jours.
-    finis: db.prepare("SELECT * FROM membres WHERE statut = 'actif' AND programme != 'elite' AND acces_jusqu_au <= ?"),
+    finis: db.prepare("SELECT * FROM membres WHERE statut = 'actif' AND acces_jusqu_au <= ?"),
+    prolongerGratuit: db.prepare("UPDATE membres SET acces_jusqu_au = ?, maj_le = ? WHERE id = ? AND statut = 'actif'"),
     actifsEnCours: db.prepare("SELECT * FROM membres WHERE statut = 'actif' AND discord_id IS NOT NULL AND acces_jusqu_au > ?"),
     expirer: db.prepare("UPDATE membres SET statut = 'expire', maj_le = ? WHERE id = ? AND statut = 'actif'"),
     autresActifs: db.prepare("SELECT * FROM membres WHERE discord_id = ? AND statut = 'actif' AND id != ?"),
@@ -145,7 +145,7 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
       if (connu) { try { fil = await serveur.channels.fetch(connu.envoye_le); } catch { fil = null; } }
       if (!fil) {
         fil = await salon.threads.create({
-          name: `Bob · ${(m.user?.globalName || m.user?.username || 'membre').slice(0, 60)}`,
+          name: `Floh · ${(m.user?.globalName || m.user?.username || 'membre').slice(0, 60)}`,
           type: ChannelType.PrivateThread, invitable: false, autoArchiveDuration: 10080, reason: 'Overmaxx : message privé impossible',
         });
         q.noterAttente.run(cle, fil.id);
@@ -301,7 +301,7 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
     if (nouveau) {
       ecrireReglage('serveur_attente', id);
       await notifier.admin(`🆓 **Serveur gratuit détecté : ${g.name}.** Les candidats et les membres dont l'accès a expiré y vont désormais ; `
-        + `le serveur des membres est réservé à ceux qui ont payé (Community, Elite).${invitation ? '' : '\nJe n\'ai pas pu y créer d\'invitation : donne à mon rôle « Créer une invitation ».'}`);
+        + `le serveur des membres est réservé à ceux qui ont payé (Space, Elite).${invitation ? '' : '\nJe n\'ai pas pu y créer d\'invitation : donne à mon rôle « Créer une invitation ».'}`);
     }
     log(`serveur gratuit : ${g.name}${invitation ? ' (invitation prête)' : ''}`);
     return g;
@@ -321,30 +321,35 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
   }
 
   // ---------- Renouvellements ----------
+  // Space : 30 €/mois. Elite : 497 € pour 2 mois, puis 30 €/mois pour garder le rôle Elite (sans suivi).
+  // Réduction de club appliquée (GOAT −50 %, 5K −75 %) ; 10K (−100 %) : rien à payer, l'accès se prolonge tout seul.
+  const reductionDe = (m) => (commandes && commandes.reductionPour ? commandes.reductionPour(m.discord_id) : 0);
+  const prixMensuel = (m) => {
+    const o = config.offres[m.programme];
+    return Math.round(Number(o.prixRenouvellement) * (100 - reductionDe(m)) / 100);
+  };
   async function renouvellements() {
     const now = maintenant();
     for (const m of q.actifsAvecDiscord.all()) {
       const restant = new Date(m.acces_jusqu_au) - now;
       if (restant <= 0) continue;
       const o = config.offres[m.programme];
-
-      if (m.programme === 'elite') continue; // Elite : paiement unique, rien à renouveler
+      if (reductionDe(m) >= 100) continue; // 10K Club : rien à payer
 
       const palier = [...PALIERS_JOURS].reverse().find((p) => restant <= p * JOUR_MS);
       if (!palier) continue;
       const cle = (p) => `renouv:${m.id}:${m.acces_jusqu_au}:${p}`;
       if (dejaEnvoye(cle(palier))) continue;
-      const prix = formatPrix(m.prix_renouvellement || o.prixRenouvellement, m.devise || config.devise);
+      const prix = formatPrix(prixMensuel(m), m.devise || config.devise);
       const lien = lienRenouvellementPerso(m);
-      let texte = palier === 1
-        ? `**Dernières 24 heures** pour renouveler ton accès à **${o.nom}** (fin le ${formatDate(m.acces_jusqu_au)}).\n`
-          + `Renouvelle maintenant pour **${prix}**.\n\n`
-          + (o.graceJours
-            ? `Sans renouvellement, tu passes **en attente** : plus d'accès à la formation ni aux salons. Tu auras ${o.graceJours} jours pour renouveler à ce prix, puis tu seras retiré du Discord et il faudra repayer le prix d'entrée (**${formatPrix(o.prixEntree, config.devise)}**).`
-            : `Sans renouvellement, ton accès sera coupé et tu seras retiré du Discord. Pour revenir, il faudra repayer le prix d'entrée (**${formatPrix(o.prixEntree, config.devise)}**).`)
-        : `Ton accès à **${o.nom}** se termine dans **${palier} jours** (le ${formatDate(m.acces_jusqu_au)}).\n`
-          + `Renouvelle-le quand tu veux d'ici là pour **${prix}**.`;
-      if (await notifier.paiement(m.discord_id, avecBoutons(texte, [{ label: 'Renouveler mon accès', url: lien }]), { membreId: m.id, accesAvant: m.acces_jusqu_au })) {
+      const garder = m.programme === 'elite'
+        ? `Pour garder ton rôle **Elite** après tes 2 mois d'accompagnement : **${prix}** par mois (sans suivi).`
+        : `Pour garder ton accès **${o.nom}** : **${prix}** par mois.`;
+      const texte = palier === 1
+        ? `**Dernières 24 heures** de ton accès **${o.nom}** (fin le ${formatDate(m.acces_jusqu_au)}).\n${garder}\n\n`
+          + `Sans paiement, tu perds tout de suite tes rôles et avantages payants et tu deviens membre **Free**.`
+        : `Ton accès **${o.nom}** se termine dans **${palier} jours** (le ${formatDate(m.acces_jusqu_au)}).\n${garder}`;
+      if (await notifier.paiement(m.discord_id, avecBoutons(texte, [{ label: 'Payer mon mois', url: lien }]), { membreId: m.id, accesAvant: m.acces_jusqu_au })) {
         for (const p of PALIERS_JOURS) if (p >= palier) marquer(cle(p));
         log(`rappel ${palier} j envoyé au membre ${m.id}`);
       }
@@ -352,47 +357,19 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
   }
 
   // ---------- Expirations ----------
-  // Community : à la fin, 15 jours « en attente » (rôle Attente, plus de rôle Community, accès Whop coupé par le site),
-  // renouvellement encore possible ; ensuite retrait du serveur. Elite : retrait immédiat.
+  // Pas de période d'attente : sans paiement, le membre perd ses rôles payants et reçoit le rôle Free (il n'est pas retiré).
   async function expirations() {
     const now = maintenant();
     for (const m of q.finis.all(now.toISOString())) {
       const o = config.offres[m.programme];
-      const finAttente = new Date(m.acces_jusqu_au).getTime() + (o.graceJours || 0) * JOUR_MS;
-      if (now.getTime() < finAttente) await mettreEnAttente(m, o, finAttente);
-      else await retirer(m, o);
-    }
-  }
-
-  async function mettreEnAttente(m, o, finAttente) {
-    const cle = `attente:${m.id}:${m.acces_jusqu_au}`;
-    const lien = lienRenouvellementPerso(m);
-    const prix = formatPrix(m.prix_renouvellement || o.prixRenouvellement, m.devise || config.devise);
-    if (!dejaEnvoye(cle)) {
-      marquer(cle);
-      log(`membre ${m.id} en attente jusqu'au ${new Date(finAttente).toISOString()}`);
-      if (!m.discord_id) {
-        await notifier.admin(`**${m.nom}** (${m.email}) est en attente (${o.nom}) : aucun compte Discord relié.`);
-        return;
+      if (m.discord_id && reductionDe(m) >= 100) {
+        const jours = o.dureeRenouvellementJours || 30;
+        const fin = new Date(Math.max(now.getTime(), new Date(m.acces_jusqu_au).getTime()) + jours * JOUR_MS).toISOString();
+        q.prolongerGratuit.run(fin, now.toISOString(), m.id);
+        log(`membre ${m.id} prolongé gratuitement (10K Club) jusqu'au ${fin}`);
+        continue;
       }
-      try {
-        await retirerRole(m.discord_id, o.roleDiscord);
-        await donnerRole(m.discord_id, config.discord.roleAttente);
-      } catch (err) { console.error(`[bob] mise en attente du membre ${m.id} :`, err.message); }
-      await notifier.paiement(m.discord_id, avecBoutons(`Ton accès à **${o.nom}** est terminé : tu es maintenant **en attente**. `
-        + `Tu n'as plus accès à la formation ni aux salons.\n`
-        + `Tu as jusqu'au **${formatDate(new Date(finAttente).toISOString())}** pour renouveler au même prix (**${prix}**).\n`
-        + (DEUX_SERVEURS() ? `Après cette date, tu seras retiré du serveur des membres (tu restes le bienvenu sur le serveur gratuit) et il faudra repayer le prix d'entrée.`
-          : `Après cette date, tu seras retiré du Discord et il faudra repayer le prix d'entrée.`), [{ label: 'Renouveler mon accès', url: lien }]), { membreId: m.id, accesAvant: m.acces_jusqu_au });
-      await notifier.admin(`**${m.nom}** (<@${m.discord_id}>) passe **en attente** (${o.nom}) jusqu'au ${formatDate(new Date(finAttente).toISOString())}.`);
-      return;
-    }
-    // Dernier rappel 3 jours avant le retrait.
-    const cleRappel = `attente-rappel:${m.id}:${m.acces_jusqu_au}`;
-    if (m.discord_id && finAttente - maintenant().getTime() <= 3 * JOUR_MS && !dejaEnvoye(cleRappel)) {
-      if (await notifier.paiement(m.discord_id, avecBoutons(`Plus que **3 jours** pour renouveler ton accès à **${o.nom}** (${prix}) avant d'être retiré du Discord.`, [{ label: 'Renouveler mon accès', url: lien }]), { membreId: m.id, accesAvant: m.acces_jusqu_au })) {
-        marquer(cleRappel);
-      }
+      await retirer(m, o);
     }
   }
 
@@ -405,27 +382,22 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
       await notifier.admin(`Accès **${o.nom}** expiré pour ${m.nom} (${m.email}) : aucun compte Discord relié.`);
       return;
     }
-    const retour = m.programme === 'community' ? 'Pour revenir, il faudra repayer l\'entrée.' : 'Pour revenir dans l\'accompagnement, contacte-nous.';
     const autres = q.autresActifs.all(m.discord_id, m.id);
-    // Deux serveurs : il quitte le serveur des membres et reste (ou va) sur le serveur gratuit.
-    const surGratuit = !autres.length && await versServeurAttente(m.discord_id);
-    const gratuit = DEUX_SERVEURS() && !autres.length ? (surGratuit ? ' Tu restes sur le **serveur gratuit** Overmaxx.' : ' Tu peux rester avec nous sur le **serveur gratuit** Overmaxx.') : '';
-    await notifier.membre(m.discord_id, avecBoutons(`Ton accès à **${o.nom}** est terminé, car il n'a pas été renouvelé. ${retour}${gratuit}`,
-      [...(m.programme === 'community' ? [{ label: 'Revenir dans la Community', url: lienPerso(m.discord_id, m.discord_pseudo, '/community') }] : []), ...boutonServeurGratuit(surGratuit)]));
-    const membreDiscord = await membreDuServeur(m.discord_id);
     try {
-      if (membreDiscord && m.discord_id !== config.discord.adminId) {
-        if (autres.length) {
-          if (o.roleDiscord) await retirerRole(m.discord_id, o.roleDiscord);
-          if (config.discord.roleAttente) await retirerRole(m.discord_id, config.discord.roleAttente);
-        } else {
-          await membreDiscord.kick(`Overmaxx : accès ${o.nom} non renouvelé`);
-        }
+      if (m.discord_id !== config.discord.adminId) {
+        if (o.roleDiscord) await retirerRole(m.discord_id, o.roleDiscord);
+        if (config.discord.roleAttente) await retirerRole(m.discord_id, config.discord.roleAttente);
+        if (!autres.length && config.discord.roleFree) await donnerRole(m.discord_id, config.discord.roleFree);
       }
     } catch (err) {
-      console.error(`[bob] retrait du membre ${m.id} impossible :`, err.message);
+      console.error(`[bob] passage en Free du membre ${m.id} impossible :`, err.message);
     }
-    await notifier.admin(`**${m.nom}** (<@${m.discord_id}>) : accès **${o.nom}** expiré, ${autres.length ? 'rôle retiré' : 'retiré du serveur'}.`);
+    const space = config.offres.community;
+    await notifier.membre(m.discord_id, avecBoutons(`Ton accès **${o.nom}** est terminé, car le mois n'a pas été payé. `
+      + `Tu perds tes rôles et avantages payants : tu es maintenant membre **Free**.\n`
+      + `Tu peux revenir quand tu veux avec **${space.nom}** (${formatPrix(space.prixRenouvellement, config.devise)}/mois).`,
+    [{ label: `Rejoindre ${space.nom}`, url: lienPerso(m.discord_id, m.discord_pseudo, space.base) }]));
+    await notifier.admin(`**${m.nom}** (<@${m.discord_id}>) : accès **${o.nom}** non payé, passé en **Free**.`);
   }
 
   // ---------- Rôles ----------
@@ -437,6 +409,7 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
       try {
         await donnerRole(m.discord_id, config.offres[m.programme].roleDiscord);
         await retirerRole(m.discord_id, config.discord.roleAttente);
+        await retirerRole(m.discord_id, config.discord.roleFree);
       } catch (err) { console.warn('[bob] rôle :', err.message); }
     }
   }
@@ -572,14 +545,13 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
     return type === 'attente'
         ? {
           content: '**Tu es en attente.**\n'
-            + 'Pour accéder au reste du serveur, rejoins l\'un des deux programmes : **Overmaxx Community** ou **Overmaxx Elite**.\n'
+            + 'Pour accéder au reste du serveur, rejoins l\'un des deux programmes : **Overmaxx Space** ou **Overmaxx Elite**.\n'
             + (config.discord.attenteNouveauxHeures
               ? `Sans action de ta part, ce rôle te sera retiré d'ici **${config.discord.attenteNouveauxHeures} heures** et tu quitteras le serveur.\n\n` : '\n')
-            + 'Le plus simple : utilise les boutons du **message de bienvenue de Bob** (en privé ou dans ton fil **Bob**) : tu arrives sur le site déjà connecté.\n\n'
-            + '*Membre Community dont l\'accès vient de se terminer ?* Tu as reçu ton lien de renouvellement en message privé : '
-            + `tu as ${config.offres.community.graceJours} jours pour renouveler au même prix.`,
+            + 'Le plus simple : utilise les boutons du **message de bienvenue de Floh** (en privé ou dans ton fil **Floh**) : tu arrives sur le site déjà connecté.\n\n'
+            + '*Ton accès vient de se terminer ?* Tu as reçu en message privé ton lien pour payer ton mois et retrouver tes rôles.',
           components: [new ActionRowBuilder().addComponents(
-            new ButtonBuilder().setLabel('Rejoindre la Community').setStyle(ButtonStyle.Link).setURL(`${config.baseUrl}/community`),
+            new ButtonBuilder().setLabel('Rejoindre Overmaxx Space').setStyle(ButtonStyle.Link).setURL(`${config.baseUrl}/community`),
             new ButtonBuilder().setLabel('Postuler à l\'Elite').setStyle(ButtonStyle.Link).setURL(`${config.baseUrl}${config.offres.elite.base}`),
           )],
         }
@@ -829,7 +801,7 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
       if (r.erreur) return i.editReply(r.erreur);
       return i.editReply(`Salon d'attente : <#${r.salon.id}>. ${r.bloques} salon(s) ou catégorie(s) bloqué(s) pour En Attente, `
         + `${r.herites} salon(s) synchronisé(s) avec leur catégorie.`
-        + (r.echecs.length ? `\nImpossible de modifier : ${r.echecs.join(', ')}. Donne à Bob l'accès à ces salons, puis relance la commande.` : '')
+        + (r.echecs.length ? `\nImpossible de modifier : ${r.echecs.join(', ')}. Donne à Floh l'accès à ces salons, puis relance la commande.` : '')
         + '\nLes nouveaux salons seront bloqués automatiquement.');
     }
 
@@ -870,12 +842,12 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
     new SlashCommandBuilder().setName('lier').setDescription('Relier ton paiement mobile money à ton compte Discord')
       .addStringOption((o) => o.setName('code').setDescription('Le code affiché après ton paiement').setRequired(true).setMinLength(6).setMaxLength(6)),
     new SlashCommandBuilder().setName('configurer-attente').setDescription('Salon d\'attente : seul salon visible pour le rôle En Attente')
-      .addChannelOption((o) => o.setName('salon').setDescription('Salon d\'attente existant (sinon Bob en crée un)').addChannelTypes(ChannelType.GuildText))
+      .addChannelOption((o) => o.setName('salon').setDescription('Salon d\'attente existant (sinon Floh en crée un)').addChannelTypes(ChannelType.GuildText))
       .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
-    new SlashCommandBuilder().setName('publier').setDescription('Publier un bouton de Bob dans ce salon')
+    new SlashCommandBuilder().setName('publier').setDescription('Publier un bouton de Floh dans ce salon')
       .addStringOption((o) => o.setName('bouton').setDescription('Quel bouton').setRequired(true)
         .addChoices(
-          { name: 'Message du salon d\'attente (Community + Postuler)', value: 'attente' },
+          { name: 'Message du salon d\'attente (Space + Postuler)', value: 'attente' },
           { name: 'Postuler (candidature Elite)', value: 'postuler' },
           { name: 'Se connecter au site', value: 'connexion' },
         ))
@@ -886,7 +858,7 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
     new SlashCommandBuilder().setName('prolonger').setDescription('Prolonger gratuitement l\'accès d\'un membre')
       .addUserOption((o) => o.setName('membre').setDescription('Le membre').setRequired(true))
       .addIntegerOption((o) => o.setName('jours').setDescription('Nombre de jours').setRequired(true).setMinValue(1).setMaxValue(365))
-      .addStringOption((o) => o.setName('offre').setDescription('Offre').addChoices({ name: 'Community', value: 'community' }, { name: 'Elite', value: 'elite' }))
+      .addStringOption((o) => o.setName('offre').setDescription('Offre').addChoices({ name: 'Space', value: 'community' }, { name: 'Elite', value: 'elite' }))
       .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
     new SlashCommandBuilder().setName('membre').setDescription('Voir l\'accès mobile money d\'un membre')
       .addUserOption((o) => o.setName('membre').setDescription('Le membre').setRequired(true))
@@ -918,7 +890,7 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
         boutonsPaiementElite(c)));
     } else {
       await notifier.membre(c.discord_id, 'Merci pour ta candidature. Après examen, **ton profil n\'a pas été retenu** pour l\'Elite cette fois-ci. '
-        + 'Tu peux continuer à progresser avec la Community.');
+        + 'Tu peux continuer à progresser avec Overmaxx Space.');
       // Il ne garde pas l'accès au salon d'attente s'il n'a rien d'autre sur le serveur.
       const m = await membreDuServeur(c.discord_id);
       const ids = !m ? [] : typeof m.roles.cache.keys === 'function' ? [...m.roles.cache.keys()] : [...(m.roles.cache.set || [])];
@@ -1028,7 +1000,7 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
   // ---------- Membres payés par carte (Whop) ----------
   // Whop donne le rôle de l'offre à ceux qui paient par carte : Bob les repère (rôle sans paiement mobile money).
   // Pas de rappel avant la fin : la carte se renouvelle seule. Quand Whop retire le rôle (carte refusée, abonnement arrêté),
-  // Bob prévient. Community : 15 jours En Attente, puis retrait du serveur (comme le mobile money). Elite : l'admin est prévenu.
+  // le membre passe Free tout de suite (pas d'attente, pas de retrait du serveur).
   async function suivreCarte() {
     if (!serveur) return;
     let tous;
@@ -1040,45 +1012,36 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
       const payeMobile = (id) => payeMobileOffre(id, o.id);
       // 1. Rôle présent sans paiement mobile money : abonné par carte qui revient, ou question au coach (rôle donné à la main ?).
       for (const m of tous.values()) {
-        if (m.roles.cache.has(o.roleDiscord)) await roleRecu(m, o);
+        if (!m.roles.cache.has(o.roleDiscord)) continue;
+        await roleRecu(m, o);
+        // Abonnement repris : il n'est plus membre Free.
+        if (config.discord.roleFree && m.roles.cache.has(config.discord.roleFree)) {
+          try { await m.roles.remove(config.discord.roleFree, 'Overmaxx : accès payé'); } catch (err) { console.warn('[bob] rôle Free :', err.message); }
+        }
       }
       // 2. Rôle retiré par Whop.
       for (const r of q.cartesActives.all(o.id)) {
         const m = tous.get(r.discord_id);
         if (m && m.roles.cache.has(o.roleDiscord)) continue;
-        if (o.id === 'elite' && estSinistre(r.discord_id)) continue; // rôle retiré par Bob pendant le sinistre
+        if (o.id === 'elite' && estSinistre(r.discord_id)) continue; // rôle retiré par Floh pendant le sinistre
         if (payeMobile(r.discord_id)) { q.carteTerminee.run(iso, r.discord_id, o.id); continue; } // passé au mobile money
         if (r.source === 'main') { q.carteTerminee.run(iso, r.discord_id, o.id); log(`rôle ${o.id} donné à la main retiré : ${r.discord_id}`); continue; } // retiré par le coach
         q.cartePerdue.run(iso, r.discord_id, o.id);
         log(`abonnement ${o.id} par carte arrêté : ${r.discord_id}`);
         if (!m) { q.carteTerminee.run(iso, r.discord_id, o.id); continue; } // parti du serveur
-        if (o.id === 'elite') {
-          await notifier.admin(`**${r.pseudo || r.discord_id}** (<@${r.discord_id}>) a perdu son rôle **${o.nom}**, donné par Whop (paiement par carte). Vérifie sur Whop.`);
-          continue;
-        }
-        try { if (config.discord.roleAttente) await donnerRole(r.discord_id, config.discord.roleAttente); } catch (err) { console.warn('[bob] attente carte :', err.message); }
-        await notifier.membre(r.discord_id, avecBoutons(`**Ton abonnement ${o.nom} par carte s'est arrêté** : le paiement n'est pas passé, ou l'abonnement a été annulé sur Whop.\n`
-          + `Tu es maintenant **en attente** (plus d'accès aux salons). Tu as **${o.graceJours} jours** pour mettre à jour ta carte sur Whop, sinon tu seras retiré du serveur.`,
-        [{ label: 'Ouvrir Whop', url: 'https://whop.com' }]));
-        await notifier.admin(`**${r.pseudo || r.discord_id}** (<@${r.discord_id}>) : abonnement **${o.nom}** par carte arrêté, en attente ${o.graceJours} jours.`);
-      }
-      // 3. Fin de l'attente sans reprise : retrait du serveur (s'il n'a rien d'autre).
-      if (!o.graceJours) continue;
-      for (const r of q.cartesPerdues.all(o.id)) {
-        if (now - new Date(r.perdu_le) < o.graceJours * JOUR_MS) continue;
+        // Pas d'attente : il passe Free tout de suite (sauf s'il a encore un autre accès).
         q.carteTerminee.run(iso, r.discord_id, o.id);
-        const m = tous.get(r.discord_id);
-        if (!m) continue;
-        const autreAcces = Object.values(config.offres).some((x) => x.roleDiscord && m.roles.cache.has(x.roleDiscord))
+        const autreAcces = Object.values(config.offres).some((x) => x.id !== o.id && x.roleDiscord && m.roles.cache.has(x.roleDiscord))
           || q.membresParDiscord.all(r.discord_id).some((x) => x.statut === 'actif');
-        if (autreAcces) { try { await retirerRole(r.discord_id, config.discord.roleAttente); } catch { /* rien */ } continue; }
-        const surGratuit = await versServeurAttente(r.discord_id);
-        if (DEUX_SERVEURS()) {
-          await notifier.membre(r.discord_id, avecBoutons(`Ton abonnement **${o.nom}** n'a pas été repris : tu quittes le serveur des membres.${surGratuit ? ' Tu restes sur le **serveur gratuit** Overmaxx.' : ''}`,
-            [{ label: 'Revenir', url: lienPerso(r.discord_id, r.pseudo, `/${o.id}`) }, ...boutonServeurGratuit(surGratuit)]));
-        }
-        try { await m.kick(`Overmaxx : abonnement ${o.nom} par carte non repris`); } catch (err) { console.warn('[bob] retrait carte :', err.message); }
-        await notifier.admin(`**${r.pseudo || r.discord_id}** (<@${r.discord_id}>) retiré du serveur : abonnement **${o.nom}** par carte non repris après ${o.graceJours} jours.`);
+        try {
+          if (config.discord.roleAttente) await retirerRole(r.discord_id, config.discord.roleAttente);
+          if (!autreAcces && config.discord.roleFree) await donnerRole(r.discord_id, config.discord.roleFree);
+        } catch (err) { console.warn('[bob] passage en Free (carte) :', err.message); }
+        if (o.id === 'elite') coaching.supprimerMembre(r.discord_id);
+        await notifier.membre(r.discord_id, avecBoutons(`**Ton abonnement ${o.nom} par carte s'est arrêté** : le paiement n'est pas passé, ou l'abonnement a été annulé.\n`
+          + `Tu perds tes rôles et avantages payants : tu es maintenant membre **Free**. Tu peux reprendre quand tu veux.`,
+        [{ label: 'Reprendre mon abonnement', url: lienPerso(r.discord_id, r.pseudo, o.id === 'elite' ? `${o.base}/renouveler` : o.base) }]));
+        await notifier.admin(`**${r.pseudo || r.discord_id}** (<@${r.discord_id}>) : abonnement **${o.nom}** par carte arrêté, passé en **Free**.`);
       }
     }
     await prevenirAcces();
@@ -1219,7 +1182,7 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
         const roles = [config.offres.elite.roleDiscord, config.discord.roleGoat, ...Object.values(config.discord.rolesRevenus || {})].filter(Boolean);
         forum = await serveur.channels.create({
           name: FR.NOM_FORUM, type: ChannelType.GuildForum, reason: 'Overmaxx : ressources de la plateforme',
-          topic: 'Niches, méthodes 10K et tutoriels : publiés par Bob depuis la plateforme Overmaxx. Réponds dans chaque post.',
+          topic: 'Niches, méthodes 10K et tutoriels : publiés par Floh depuis la plateforme Overmaxx. Réponds dans chaque post.',
           availableTags: FR.TAGS.map((t) => ({ name: t.name, emoji: { id: null, name: t.emoji } })),
           permissionOverwrites: [
             { id: serveur.roles.everyone.id, deny: [P.ViewChannel] },
@@ -1247,7 +1210,7 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
     const idForum = m ? (m[2] || m[1]) : null;
     if (!idForum) return { erreur: 'Colle le lien du forum : clic droit sur le forum › Copier le lien.' };
     const forum = await client.channels.fetch(idForum).catch(() => null);
-    if (!forum) return { erreur: 'Bob ne voit pas ce forum : invite-le sur ce serveur et donne-lui accès au forum (Voir le salon, Lire l\'historique).' };
+    if (!forum) return { erreur: 'Floh ne voit pas ce forum : invite-le sur ce serveur et donne-lui accès au forum (Voir le salon, Lire l\'historique).' };
     if (forum.type !== ChannelType.GuildForum) return { erreur: 'Ce lien n\'est pas un forum.' };
     const { creerRessources } = require('./ressources');
     const { analyserPost } = require('./import-forum');
@@ -1266,7 +1229,7 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
     }
     const tagsDe = (f) => (f.appliedTags || []).map((t) => ((forum.availableTags || []).find((x) => x.id === t) || {}).name).filter(Boolean);
     if (!contenuLisible) {
-      return { erreur: 'Bob ne peut pas lire le contenu des posts (ni le texte ni les images). Sur discord.com/developers › ton application › Bot, '
+      return { erreur: 'Floh ne peut pas lire le contenu des posts (ni le texte ni les images). Sur discord.com/developers › ton application › Bot, '
         + 'active « Message Content Intent », enregistre, puis relance le site et recommence l\'import.' };
     }
     const res = { importes: 0, misAJour: 0, deja: 0, ignores: 0, erreurs: [] };
@@ -1353,7 +1316,7 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
   }
   async function publierOffres(salonId) {
     const salon = await salonDiscord(salonId);
-    if (!salon || !salon.send) return { erreur: 'Salon introuvable : vérifie le lien, et que Bob voit ce salon (il doit être sur le serveur gratuit).' };
+    if (!salon || !salon.send) return { erreur: 'Salon introuvable : vérifie le lien, et que Floh voit ce salon (il doit être sur le serveur gratuit).' };
     const cle = `message_offres:${salon.id}`;
     const ancien = reglage(cle);
     try {
@@ -1366,7 +1329,7 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
       return { ok: true };
     } catch (err) {
       console.error('[bob] message des offres :', err.message);
-      return { erreur: `Discord a refusé le message : ${err.message}. Vérifie que Bob peut écrire dans ce salon.` };
+      return { erreur: `Discord a refusé le message : ${err.message}. Vérifie que Floh peut écrire dans ce salon.` };
     }
   }
   async function salonDiscord(id) {
@@ -1943,15 +1906,15 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
     const contenu = c && STATUTS_CANDIDATURE_PROTEGES.includes(c.statut)
       ? avecBoutons('**Content de te revoir sur le serveur Overmaxx !**\nTa candidature Elite est toujours en cours : je t\'écris ici dès qu\'il y a du nouveau.',
         [{ label: 'Suivre ma candidature', url: lienMagique(config, { id: m.id, pseudo: c.pseudo }, `${config.offres.elite.base}/candidature`) }])
-      : DEUX_SERVEURS() ? avecBoutons('**Bienvenue !** Je suis Bob, l\'assistant d\'Overmaxx.\n'
-        + 'Ce serveur est réservé aux membres de la Community et de l\'Elite. Sans programme, tu en seras retiré'
+      : DEUX_SERVEURS() ? avecBoutons('**Bienvenue !** Je suis Floh, l\'assistant d\'Overmaxx.\n'
+        + 'Ce serveur est réservé aux membres de Space et de l\'Elite. Sans programme, tu en seras retiré'
         + `${config.discord.attenteNouveauxHeures ? ` dans ${config.discord.attenteNouveauxHeures} h` : ''} : rejoins un programme, ou le serveur gratuit en attendant.`,
-        [{ label: 'Rejoindre la Community', url: lienPerso(m.id, m.user?.username, '/community') },
+        [{ label: 'Rejoindre Overmaxx Space', url: lienPerso(m.id, m.user?.username, '/community') },
           { label: 'Postuler à l\'Elite', url: lienPerso(m.id, m.user?.username, config.offres.elite.base) }, ...boutonServeurGratuit(false)])
-      : avecBoutons('**Bienvenue sur le serveur Overmaxx !**\nJe suis Bob, l\'assistant d\'Overmaxx. '
+      : avecBoutons('**Bienvenue sur le serveur Overmaxx !**\nJe suis Floh, l\'assistant d\'Overmaxx. '
         + 'Pour l\'instant, tu ne vois que le salon d\'attente.\n'
         + 'Pour accéder au reste du serveur, rejoins l\'un des deux programmes :',
-        [{ label: 'Rejoindre la Community', url: lienPerso(m.id, m.user?.username, '/community') },
+        [{ label: 'Rejoindre Overmaxx Space', url: lienPerso(m.id, m.user?.username, '/community') },
           { label: 'Postuler à l\'Elite', url: lienPerso(m.id, m.user?.username, config.offres.elite.base) }]);
     const ok = await notifier.membre(m.id, contenu);
     log(ok ? `message de bienvenue envoyé à ${m.id}` : `message de bienvenue impossible pour ${m.id} (voir l'erreur ci-dessus)`);
@@ -1988,11 +1951,11 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
       if (!depuis || now.getTime() - depuis < delai) continue;
       const surGratuit = await versServeurAttente(m.id);
       await notifier.membre(m.id, DEUX_SERVEURS()
-        ? avecBoutons('Le serveur des membres est réservé à ceux qui ont rejoint un programme (Community ou Elite) : tu en es retiré. '
+        ? avecBoutons('Le serveur des membres est réservé à ceux qui ont rejoint un programme (Space ou Elite) : tu en es retiré. '
           + (surGratuit ? 'Tu restes sur le **serveur gratuit** Overmaxx.' : 'Rejoins le **serveur gratuit** Overmaxx en attendant.'),
-          [...boutonServeurGratuit(surGratuit), { label: 'Rejoindre la Community', url: `${config.baseUrl}/community` }])
+          [...boutonServeurGratuit(surGratuit), { label: 'Rejoindre Overmaxx Space', url: `${config.baseUrl}/community` }])
         : avecBoutons('Tu étais **en attente** sur le serveur Overmaxx sans rejoindre de programme : ton accès est retiré. '
-        + 'Tu peux revenir à tout moment.', [{ label: 'Revenir sur le serveur', url: config.lienDiscord }, { label: 'Rejoindre la Community', url: `${config.baseUrl}/community` }]));
+        + 'Tu peux revenir à tout moment.', [{ label: 'Revenir sur le serveur', url: config.lienDiscord }, { label: 'Rejoindre Overmaxx Space', url: `${config.baseUrl}/community` }]));
       try {
         await m.kick('Overmaxx : en attente depuis plus de 24 h sans programme');
         log(`retiré après 24 h en attente : ${m.id}`);
@@ -2139,7 +2102,7 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
                 if (moi && r.salon.permissionsFor && !r.salon.permissionsFor(moi)?.has(DROITS_FIL)) {
                   await notifier.admin('Quand un membre a fermé ses messages privés, je lui écris dans un **fil privé**. '
                     + 'Pour ça, donne à mon rôle **Créer des fils privés** et **Envoyer des messages dans les fils** '
-                    + '(Paramètres du serveur > Rôles > Bob), puis relance le site.');
+                    + '(Paramètres du serveur > Rôles > Floh), puis relance le site.');
                 }
               } catch (err) { console.warn('[bob] droits des fils privés :', err.message); }
               const nouveau = !dejaEnvoye(`config:bilan:${r.salon.id}`);
@@ -2182,7 +2145,7 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
             if (!dejaEnvoye('config:forum-ressources')) {
               marquer('config:forum-ressources');
               await notifier.admin('Je n\'ai pas pu créer le **forum des ressources**. Le serveur doit être en mode **Communauté** (les forums en ont besoin), et mon rôle doit avoir **Gérer les salons** '
-                + '(Paramètres du serveur > Rôles > Bob). Ensuite, relance le site.').catch(() => {});
+                + '(Paramètres du serveur > Rôles > Floh). Ensuite, relance le site.').catch(() => {});
             }
           }
         }
@@ -2200,7 +2163,7 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
           else if (!dejaEnvoye('config:journal-audit')) {
             marquer('config:journal-audit');
             await notifier.admin(`Pour savoir si un rôle vient de **Whop** (paiement par carte) ou de **toi** (donné à la main), donne à mon rôle `
-              + `la permission **Voir les logs du serveur** sur le serveur **${serveur.name || 'des membres'}** (Paramètres du serveur > Rôles > Bob). Je ne te le redemanderai pas.`);
+              + `la permission **Voir les logs du serveur** sur le serveur **${serveur.name || 'des membres'}** (Paramètres du serveur > Rôles > Floh). Je ne te le redemanderai pas.`);
           }
         } catch (err) { console.warn('[bob] droit du journal d\'audit :', err.message); }
         cycle();
@@ -2253,7 +2216,7 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
     // Après la connexion Discord d'un membre payé.
     async bienvenue(membre) {
       const o = config.offres[membre.programme];
-      await notifier.membre(membre.discord_id, `Bienvenue dans **${o.nom}** ! Je suis **Bob**, le bot d'Overmaxx.\n`
+      await notifier.membre(membre.discord_id, `Bienvenue dans **${o.nom}** ! Je suis **Floh**, le bot d'Overmaxx.\n`
         + `Ton accès est valable jusqu'au **${formatDate(membre.acces_jusqu_au)}**. Je te préviendrai avant la fin pour le renouveler.`);
     },
 

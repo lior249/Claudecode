@@ -18,7 +18,7 @@ test('composer : le résumé pour le coach, et les champs obligatoires', () => {
   assert.strictEqual(c.sujet, 'Demande d\'aide · Vues');
   assert.match(c.texte, /Problème : Mes vidéos ne font pas assez de vues\nCe qui bloque, selon lui : Le hook\nVidéo : https:\/\/www\.tiktok\.com\/@a\/video\/1\nLeçons regardées : Hook ✓ · Engagement ✗ · Watchtime ✗\nVidéos relues : Hook \(prête à publier\) · Engagement — · Watchtime —\n\nJe plafonne à 300 vues\./);
   // Un problème technique : pas de résumé des 3 points.
-  assert.doesNotMatch(composer({ categorie: 'technique', texte: 'Bob ne m\'envoie plus rien.' }, axes).texte, /Leçons/);
+  assert.doesNotMatch(composer({ categorie: 'technique', texte: 'Floh ne m\'envoie plus rien.' }, axes).texte, /Leçons/);
 });
 
 test('/aide : assistant, envoi au coach, À traiter, réponse', async () => {
@@ -43,7 +43,7 @@ test('/aide : assistant, envoi au coach, À traiter, réponse', async () => {
     const msg = m.db.prepare('SELECT * FROM messages_coach WHERE discord_id = ?').get(E1);
     assert.strictEqual(msg.sujet, 'Demande d\'aide · Vues');
     assert.match(msg.texte, /Ce qui bloque, selon lui : Le watchtime/);
-    assert.ok(appels.some(([n]) => n === 'messageAuCoach'), 'Bob prévient le coach');
+    assert.ok(appels.some(([n]) => n === 'messageAuCoach'), 'Floh prévient le coach');
     // Le coach : dans À traiter, puis la page du message.
     assert.match(await (await m.get('/admin/a-traiter', coach)).text(), /Demande d.{1,6}aide · Vues/);
     assert.match(await (await m.get(`/admin/messages-recus/${msg.id}`, coach)).text(), /Leçons regardées : Hook ✗/);

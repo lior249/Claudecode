@@ -465,7 +465,7 @@ function pageCreneau(config, { espace, date, heure, jourNom, membre, id, libres 
       ${membre.fiche ? `<a class="bouton" href="${echapper(membre.fiche)}" style="width:auto;margin:0;padding-left:20px;padding-right:20px">Voir sa fiche</a>
       <a class="bouton secondaire" href="${echapper(membre.fiche)}#remarque" style="width:auto;margin:0;padding-left:20px;padding-right:20px">✉️ Message</a>` : ''}</div></div>
   <form class="carte" method="post" action="/admin/creneau/call" style="max-width:640px;display:grid;gap:8px"><input type="hidden" name="date" value="${echapper(date)}"><input type="hidden" name="heure" value="${echapper(heure)}">
-    <p style="margin:0"><b>Lancer le call</b></p><p class="doux petit" style="margin:0">Bob envoie à l'élève l'invitation avec le lien du call (une seule fois), et te le confirme en privé.</p>
+    <p style="margin:0"><b>Lancer le call</b></p><p class="doux petit" style="margin:0">Floh envoie à l'élève l'invitation avec le lien du call (une seule fois), et te le confirme en privé.</p>
     <button class="bouton vert" type="submit" style="margin:0">📞 Envoyer l'invitation de call</button></form>
   <form class="carte" method="post" action="/admin/creneau/demande" style="display:grid;gap:12px;max-width:640px">
     <input type="hidden" name="date" value="${echapper(date)}"><input type="hidden" name="heure" value="${echapper(heure)}"><input type="hidden" name="id" value="${echapper(id)}">
@@ -647,7 +647,7 @@ function pageDisponibilites(config, { espace, coaching, lundi, absences, seances
   <div class="titre-page"><div><p class="etiquette">Coaching</p><h1>Mes disponibilités</h1></div>
     <span class="doux petit">Semaine du ${echapper(lundi.slice(8, 10))}/${echapper(lundi.slice(5, 7))}${envoye ? ' · envoyées' : ''}</span></div>
   <div class="carte"><p style="margin:0">Tout est coché (en vert) par défaut. <b>Décoche tes absences</b> : un créneau, ou un jour entier en touchant son nom.
-    Les membres qui ont une séance à une heure où tu es absent sont prévenus par Bob ; la séance ne compte pas dans leur minimum,
+    Les membres qui ont une séance à une heure où tu es absent sont prévenus par Floh ; la séance ne compte pas dans leur minimum,
     et ils reçoivent un coaching en réserve.</p></div>
   <form method="post" action="/admin/disponibilites">
     <input type="hidden" name="semaine" value="${echapper(lundi)}">
@@ -669,7 +669,7 @@ function pageImprevu(config, { espace, date, seances, nomDe = (id) => id, erreur
   ${erreur ? `<p class="erreur-form">${echapper(erreur)}</p>` : ''}
   ${aVenir.length ? `<form class="carte" method="post" action="/admin/imprevu" style="display:grid;gap:12px">
     <input type="hidden" name="date" value="${echapper(date)}">
-    <p style="margin:0">Choisis les séances que tu ne peux pas assurer. Bob envoie ton message en privé à chaque membre concerné ;
+    <p style="margin:0">Choisis les séances que tu ne peux pas assurer. Floh envoie ton message en privé à chaque membre concerné ;
       chacun reçoit un coaching en réserve et voit sa séance en rouge, avec <b>Reprogrammer</b> ou <b>Garder en réserve</b>.</p>
     <div style="display:grid;gap:8px">${aVenir.map((s) => `<label style="display:flex;gap:10px;align-items:center;margin:0;font-weight:600">
       <input type="checkbox" name="heure" value="${echapper(s.heure)}" checked style="width:20px;height:20px;margin:0">

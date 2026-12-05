@@ -417,7 +417,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     const m = /discord(?:app)?\.com\/channels\/\d+\/(\d{15,22})/.exec(t) || /^(\d{15,22})$/.exec(t);
     if (!m) return res.redirect(303, `/admin/gestion?erreur=${encodeURIComponent('Colle le lien Discord du salon (https://discord.com/channels/…/…).')}`);
     commandes.db.prepare('INSERT INTO reglages (cle, valeur, maj_le) VALUES (?, ?, ?) ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, maj_le = excluded.maj_le').run('salon_offres', m[1], new Date().toISOString());
-    if (!bob || !bob.publierOffres) return res.redirect(303, `/admin/gestion?erreur=${encodeURIComponent('Bob est indisponible : réessaie dans un instant.')}`);
+    if (!bob || !bob.publierOffres) return res.redirect(303, `/admin/gestion?erreur=${encodeURIComponent('Floh est indisponible : réessaie dans un instant.')}`);
     const r = await bob.publierOffres(m[1]);
     if (r.erreur) return res.redirect(303, `/admin/gestion?erreur=${encodeURIComponent(r.erreur)}`);
     return res.redirect(303, `/admin/gestion?fait=${r.misAJour ? 'offres-maj' : 'offres'}`);
@@ -539,7 +539,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     const relation = moi && !moi.retire_le && session.id !== m.id && parcours.get(m.id) ? {
       suit: communaute.suit(session.id, m.id), concurrent: Boolean(concurrence), concurrenceId: concurrence && concurrence.id,
       peutDefier: communaute.peutConcourir(session.id) && communaute.peutConcourir(m.id),
-      message: { suivi: 'Tu le suis : tu recevras ses nouveaux résultats.', retire: 'Tu ne le suis plus.', defi: 'Invitation envoyée : Bob le prévient.' }[req.query.fait],
+      message: { suivi: 'Tu le suis : tu recevras ses nouveaux résultats.', retire: 'Tu ne le suis plus.', defi: 'Invitation envoyée : Floh le prévient.' }[req.query.fait],
       erreur: req.query.erreur ? String(req.query.erreur).slice(0, 200) : null } : null;
     // Les chiffres viennent des résultats validés sur Discord.
     const stats = { ...(suivi.stats(m.id) || {}), revenusTotal: m.dollars, vues: m.vues, abonnes: m.abonnes };
@@ -623,7 +623,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
       const nonLues = notifsAdmin.nonLues();
       return res.send(N.pageNotificationsAdmin(config, { espace, onglet, notifications, nonLues, archives,
         rappels: notifsAdmin.rappels(), modeles: notifsAdmin.MODELES, JOURS: notifsAdmin.JOURS, pagesRappel: notifsAdmin.PAGES_RAPPEL,
-        message: { ajoute: 'Rappel ajouté : Bob te l\'enverra à l\'heure choisie.', supprime: 'Rappel supprimé.' }[req.query.fait],
+        message: { ajoute: 'Rappel ajouté : Floh te l\'enverra à l\'heure choisie.', supprime: 'Rappel supprimé.' }[req.query.fait],
         erreur: req.query.erreur ? String(req.query.erreur).slice(0, 200) : null }));
     }
     if (onglet === 'notifications' && session.id !== config.discord.adminId) {
@@ -731,10 +731,12 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
       return refus(`Cet email a déjà un accès actif. <a href="${P.echapper(lienRenouvellement(config, offre.id, valeurs.email))}">Renouvelle ton abonnement ici</a>.`, 409);
     }
     if (type === 'renouvellement' && !commandes.peutRenouveler(offre.id, valeurs.email)) {
-      const lien = offre.id === 'community' ? `<a href="${offre.base}/paiement">repayer l'entrée</a>` : 'nous contacter';
       return refus(membre
-        ? `Ton accès est terminé : le renouvellement n'est plus possible. Pour revenir, il faut ${lien}.`
+        ? `Ton accès est terminé : tu es maintenant membre Free. Pour revenir, <a href="${community.base}/paiement">rejoins ${P.echapper(community.nom)}</a>.`
         : `Aucun abonnement actif pour cet email. Utilise l'email de ton inscription.`, 404);
+    }
+    if (Number(commandes.montantPour(offre.id, type, valeurs.email, session && session.id)) <= 0) {
+      return refus('Ta réduction 10K Club couvre tout le mois : tu n\'as rien à payer, ton accès se prolonge tout seul.', 409);
     }
     try {
       const { urlPaiement } = await commandes.demarrer({
@@ -747,6 +749,21 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     }
   }
 
+  // Paiement mensuel par carte : lien Whop de l'offre, ou lien réduit (−50 %, −75 %) si le membre a appliqué son code.
+  function lienCarteMensuel(offre, pct) {
+    const r = config.reductions || {};
+    // Avec une réduction, jamais le lien plein tarif : sans lien réduit réglé, la carte n'est pas proposée.
+    if (pct >= 100) return '';
+    if (pct >= 75) return r.lienCarte75 || '';
+    if (pct >= 50) return r.lienCarte50 || '';
+    return offre.id === 'elite' ? (offre.lienCarteMensuel || '') : (offre.lienCarte || '');
+  }
+  const pageMensuelle = (offre, session, o = {}) => {
+    const pct = commandes.reductionPour(session && session.id);
+    return P.pageFormulaire(config, { offre, type: 'renouvellement', lienCarte: lienCarteMensuel(offre, pct), reduction: pct,
+      action: `${offre.base}/renouveler`, ...o });
+  };
+
   function formulaireRenouvellement(offre) {
     return (req, res) => {
       const session = connecte(req, res, undefined, `Renouveler ${offre.nom}`);
@@ -754,8 +771,12 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
       const email = lireJetonMembre(req.query.m, config.secretApp);
       const m = email ? commandes.membre(offre.id, email) : abonnementDe(session, offre);
       const valeurs = m ? { nom: m.nom, email: m.email, telephone: m.telephone, m: req.query.m } : {};
-      const montant = m ? commandes.montantPour(offre.id, 'renouvellement', m.email) : undefined;
-      res.send(P.pageFormulaire(config, { offre, type: 'renouvellement', valeurs, emailVerrouille: Boolean(m), montant }));
+      const montant = commandes.montantPour(offre.id, 'renouvellement', m ? m.email : '', session.id);
+      if (Number(montant) <= 0) {
+        return res.send(P.pageMessage(config, 'Rien à payer', 'Ta réduction 10K Club couvre tout le mois : ton accès se prolonge tout seul.',
+          { lien: espaceDe_(session) || '/', texteLien: 'Mon espace' }));
+      }
+      res.send(pageMensuelle(offre, session, { valeurs, emailVerrouille: Boolean(m), montant }));
     };
   }
 
@@ -777,17 +798,24 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     if (ici && !ici.endsWith('/candidature')) {
       return res.send(P.pageMessage(config, 'Tu es déjà membre', 'Ton accès Overmaxx est déjà actif : pas besoin de payer à nouveau.', { lien: ici, texteLien: 'Mon espace' }));
     }
-    res.send(P.pageAccueil(config, community));
+    const pct = commandes.reductionPour(session.id);
+    res.send(P.pageAccueil(config, community, { reduction: pct, montant: commandes.montantPour('community', 'inscription', '', session.id), lienCarte: lienCarteMensuel(community, pct) }));
   });
+  const pageSpace = (session, o = {}) => {
+    const pct = commandes.reductionPour(session && session.id);
+    return P.pageFormulaire(config, { offre: community, type: 'inscription', retour: '/community', reduction: pct,
+      montant: commandes.montantPour('community', 'inscription', '', session && session.id), lienCarte: lienCarteMensuel(community, pct), ...o });
+  };
   app.get('/community/paiement', (req, res) => {
-    if (connecte(req, res, '/community/paiement', community.nom)) res.send(P.pageFormulaire(config, { offre: community, type: 'inscription', retour: '/community' }));
+    const session = connecte(req, res, '/community/paiement', community.nom);
+    if (session) res.send(pageSpace(session));
   });
   app.post('/community/paiement', formulaire, (req, res) => {
     const session = connecte(req, res, '/community/paiement', community.nom);
     if (!session) return undefined;
     return lancerPaiement(req, res, {
       offre: community, type: 'inscription', session,
-      page: (o) => P.pageFormulaire(config, { offre: community, type: 'inscription', retour: '/community', ...o }),
+      page: (o) => pageSpace(session, o),
     });
   });
   app.get('/community/renouveler', formulaireRenouvellement(community));
@@ -796,7 +824,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     if (!session) return undefined;
     return lancerPaiement(req, res, {
       offre: community, type: 'renouvellement', session,
-      page: (o) => P.pageFormulaire(config, { offre: community, type: 'renouvellement', ...o }),
+      page: (o) => pageMensuelle(community, session, o),
     });
   });
   // Anciennes adresses
@@ -840,9 +868,40 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
       page: (o) => P.pageFormulaire(config, { offre: elite, type: 'inscription', action: `${elite.base}/paiement/${req.params.token}`, lienCarte: elite.lienCarte, ...o }),
     });
   });
-  // Elite : paiement unique de 500 €, il n'y a rien à renouveler.
-  app.all('/coaching/elite/renouveler', (req, res) => res.send(P.pageMessage(config, 'Rien à renouveler',
-    'L\'accompagnement Elite est un paiement unique : il n\'y a pas d\'abonnement à renouveler.', { lien: '/coaching', texteLien: 'Mes coachings' })));
+  // Elite : 497 € pour 2 mois, puis 30 €/mois pour garder le rôle Elite (sans suivi).
+  app.get('/coaching/elite/renouveler', formulaireRenouvellement(elite));
+  app.post('/coaching/elite/renouveler', formulaire, (req, res) => {
+    const session = connecte(req, res, `${elite.base}/renouveler`, `Renouveler ${elite.nom}`);
+    if (!session) return undefined;
+    return lancerPaiement(req, res, { offre: elite, type: 'renouvellement', session, page: (o) => pageMensuelle(elite, session, o) });
+  });
+
+  // ---- Réductions de club ----
+  // GOAT −50 %, 5K Club −75 %, 10K Club −100 % sur chaque mois. Le membre reçoit un code personnel (Floh le mentionne
+  // dans le salon des wins avec ce lien) ; il l'applique ici une fois, la réduction vaut ensuite pour tous ses mois.
+  const PALIERS = [['10k', '10K Club'], ['5k', '5K Club'], ['goat', 'GOAT']];
+  function etatReduction(session) {
+    let club = null;
+    try { const c = (resultatsDiscord.classement().find((x) => x.id === session.id) || {}).club; club = c ? c.code : null; } catch { club = null; }
+    const palier = PALIERS.find(([c]) => c === club);
+    const code = palier ? commandes.codeReduction(session.id, palier[0]) : null;
+    const abonnements = commandes.membresParDiscord(session.id).filter((x) => x.statut === 'actif');
+    return { club: palier ? { code: palier[0], nom: palier[1], pourcentage: code.pourcentage } : null, code,
+      pourcentage: commandes.reductionPour(session.id), abonnements };
+  }
+  app.get('/reduction', (req, res) => {
+    const session = connecte(req, res, '/reduction', 'Ta réduction de club');
+    if (!session) return;
+    res.send(P.pageReduction(config, { ...etatReduction(session), prix: (o) => commandes.montantPour(o.id, 'renouvellement', '', session.id) }));
+  });
+  app.post('/reduction', formulaire, (req, res) => {
+    const session = connecte(req, res, '/reduction', 'Ta réduction de club');
+    if (!session) return;
+    const r = commandes.appliquerCode((req.body && req.body.code) || '', session.id);
+    const etat = etatReduction(session);
+    res.status(r.ok ? 200 : 400).send(P.pageReduction(config, { ...etat, prix: (o) => commandes.montantPour(o.id, 'renouvellement', '', session.id),
+      erreur: r.ok ? null : r.raison, applique: r.ok }));
+  });
 
   // ---- Suivi du paiement ----
   app.get('/confirmation/:ref', async (req, res) => {
@@ -1017,12 +1076,12 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
       if (!id) {
         return page({ introuvable: true, erreur: 'Ce pseudo n\'est pas sur le serveur Overmaxx. Vérifie l\'orthographe (le petit nom sous ton nom, dans ton profil Discord), ou rejoins d\'abord le serveur.' }, 404);
       }
-      if (depasse(demandesConnexion.compte, id, 3, 30 * 60 * 1000)) return page({ erreur: 'Bob t\'a déjà envoyé plusieurs codes : regarde sur Discord, ou réessaie dans une demi-heure.' }, 429);
+      if (depasse(demandesConnexion.compte, id, 3, 30 * 60 * 1000)) return page({ erreur: 'Floh t\'a déjà envoyé plusieurs codes : regarde sur Discord, ou réessaie dans une demi-heure.' }, 429);
       const { demande, code } = nouveauCode(id, retour);
       const r = await bob.envoyerConnexion(id, retour, pseudo, { code, base: baseDe(req) });
       if (!r.ok) {
         codesConnexion.delete(demande);
-        return page({ erreur: 'Bob n\'arrive pas à t\'écrire sur Discord. Vérifie que tu es bien sur le serveur Overmaxx, puis réessaie.' }, 502);
+        return page({ erreur: 'Floh n\'arrive pas à t\'écrire sur Discord. Vérifie que tu es bien sur le serveur Overmaxx, puis réessaie.' }, 502);
       }
       codesConnexion.get(demande).pseudo = r.pseudo || pseudo;
       return res.send(E.pageConnexionEnvoyee(config, { url: r.url, retour, demande }));
@@ -1049,9 +1108,9 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     if (!bon) {
       if (d.utilise) return page('Ce code a déjà servi. Demande un nouveau code.', 410, false);
       d.essais += 1;
-      if (depasse(erreursCompte, d.id, 10, 24 * 3600 * 1000)) { codesConnexion.delete(demande); return page('Trop d\'erreurs aujourd\'hui pour ce compte. Utilise le bouton « C\'est bien moi, continuer » du message de Bob.', 429, false); }
+      if (depasse(erreursCompte, d.id, 10, 24 * 3600 * 1000)) { codesConnexion.delete(demande); return page('Trop d\'erreurs aujourd\'hui pour ce compte. Utilise le bouton « C\'est bien moi, continuer » du message de Floh.', 429, false); }
       if (d.essais >= 3) { codesConnexion.delete(demande); return page('Trop d\'essais avec ce code. Demande un nouveau code.', 429, false); }
-      return page('Ce n\'est pas le bon code. Regarde le dernier message de Bob.');
+      return page('Ce n\'est pas le bon code. Regarde le dernier message de Floh.');
     }
     d.utilise = d.utilise || t; // gardé 2 minutes : un double envoi du même bon code ne montre pas d'erreur
     ouvrirSession(res, { id: d.id, pseudo: d.pseudo }, config);
@@ -1171,7 +1230,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     try {
       const d = await droitsCoaching(session);
       if (!d.ok) return res.send(C.pageCoaching(config, { session, interdit: d.interdit, versParcours: d.parcours, espace: espaceDe(session) }));
-      const messages = { maintenance: 'Séance réservée. Bob te la rappellera.', 1: 'Tes créneaux fixes sont enregistrés. Bob t\'a envoyé le récapitulatif.', semaine: 'Ta semaine est réservée. Bob t\'a envoyé le récapitulatif.',
+      const messages = { maintenance: 'Séance réservée. Floh te la rappellera.', 1: 'Tes créneaux fixes sont enregistrés. Floh t\'a envoyé le récapitulatif.', semaine: 'Ta semaine est réservée. Floh t\'a envoyé le récapitulatif.',
         report: 'Séance reportée. Ton coach est prévenu.', reserve: 'Coaching en réserve réservé. Ton coach est prévenu.',
         reprogramme: 'Séance reprogrammée. Ton coach est prévenu.', garde: 'Gardé en réserve : utilise-le quand tu veux.' };
       const message = messages[req.query.ok] || (req.query.annule ? 'Séance annulée. Ton coach est prévenu.' : null)
@@ -1357,7 +1416,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     const existante = candidatures.parDiscord(discordId);
     if (existante && existante.statut !== 'formulaire') {
       return res.status(409).json({ erreur: existante.statut === 'refuse'
-        ? 'Une candidature avec ce compte Discord a déjà été examinée.' : 'Tu as déjà une candidature en cours. Bob te répond sur Discord.' });
+        ? 'Une candidature avec ce compte Discord a déjà été examinée.' : 'Tu as déjà une candidature en cours. Floh te répond sur Discord.' });
     }
     candidatures.demarrer(discordId, pseudo);
     const reponses = v.reponses.map(({ label, valeur }) => ({ label, valeur }));
@@ -1648,7 +1707,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     if (n === 4) { res.send(pageEtape4(x, commun, MESSAGES_ETAPE4[req.query.ok] ? { texte: MESSAGES_ETAPE4[req.query.ok] } : null)); return; }
     if (n === 1) { res.send(V.pageEtape1(config, { ...commun, soumissions: parcours.soumissions(x.session.id, 1), remarquesDe, formation: formationDe(x.session.id) })); return; }
     if (n === 2) {
-      const message = req.query.ok ? { texte: 'Ton coaching d\'entrée est réservé. Bob te le rappellera.' } : null;
+      const message = req.query.ok ? { texte: 'Ton coaching d\'entrée est réservé. Floh te le rappellera.' } : null;
       res.send(V.pageEtape2(config, { ...commun, entree: coaching.seancePonctuelle(x.session.id, 'entree'), libres: coaching.creneauxLibres(3), message }));
       return;
     }
@@ -1751,12 +1810,12 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
   const MESSAGES_ETAPE4 = {
     monetisation: 'Envoyé : ton coach vérifie ta capture et te répond.',
     preuve: 'Envoyée : ton coach la regarde.',
-    rappel: 'C\'est noté : Bob te rappellera de revenir faire l\'update de ta vidéo à l\'heure choisie.',
+    rappel: 'C\'est noté : Floh te rappellera de revenir faire l\'update de ta vidéo à l\'heure choisie.',
     compte: 'Ta soumission est en cours d\'examen : tu recevras une notification quand ton coach aura approuvé ton compte. En attendant, choisis tes 3 heures.',
-    heures: 'Tes heures sont enregistrées. Bob te les rappellera chaque jour.',
+    heures: 'Tes heures sont enregistrées. Floh te les rappellera chaque jour.',
     publication: 'Vidéo déclarée. Dans 24 h, tu donneras ses résultats.',
-    'compte-rendu': 'Update du compte envoyé. Ton coach le regarde, Bob te prévient de sa décision.',
-    resultat: 'Résultats envoyés. Ton coach les regarde, Bob te prévient de sa décision.',
+    'compte-rendu': 'Update du compte envoyé. Ton coach le regarde, Floh te prévient de sa décision.',
+    resultat: 'Résultats envoyés. Ton coach les regarde, Floh te prévient de sa décision.',
   };
   function pageEtape4(x, commun, message) {
     const id = x.session.id;
@@ -2310,8 +2369,8 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     res.send(PF.pageGestion(config, { espace: espaceDe(lireSession(req, config.secretApp)), serveurGratuit,
       lienCall: (commandes.db.prepare("SELECT valeur FROM reglages WHERE cle = 'lien_call'").get() || {}).valeur || config.discord.salonCoaching || '',
       salonOffres: (commandes.db.prepare("SELECT valeur FROM reglages WHERE cle = 'salon_offres'").get() || {}).valeur || '',
-      message: { salons: 'Salons du serveur gratuit enregistrés : Bob y publie les prochains résultats.', call: 'Lien du call enregistré.',
-        offres: 'Message des offres publié par Bob.', 'offres-maj': 'Message des offres mis à jour par Bob.' }[req.query.fait] || null, erreur: req.query.erreur ? String(req.query.erreur).slice(0, 200) : null, nbEleves: parcours.tous().length, evenements: evenementsEnCours().length,
+      message: { salons: 'Salons du serveur gratuit enregistrés : Floh y publie les prochains résultats.', call: 'Lien du call enregistré.',
+        offres: 'Message des offres publié par Floh.', 'offres-maj': 'Message des offres mis à jour par Floh.' }[req.query.fait] || null, erreur: req.query.erreur ? String(req.query.erreur).slice(0, 200) : null, nbEleves: parcours.tous().length, evenements: evenementsEnCours().length,
       ressources: commandes.db.prepare("SELECT COUNT(*) n FROM ressources WHERE etat = 'public'").get().n, aValider: ressources.enAttente().length , exercices: { total: exercices.tous().length, prets: exercices.tous().filter((e) => e.prompt).length, actif: exercices.actif() } }));
   });
   // Profil du coach.
@@ -2399,13 +2458,13 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     const pseudo = String(req.body.pseudo || '').trim().replace(/^@/, '').slice(0, 40);
     const retour = (t, ok) => res.redirect(303, `/admin/planifier?onglet=message&${ok ? 'test' : 'erreur'}=${encodeURIComponent(t)}`);
     if (!pseudo) return retour('Écris le pseudo Discord du compte de test.');
-    if (!bob || !bob.idDepuisPseudo || !bob.notifier) return retour('Bob est indisponible : réessaie dans un instant.');
+    if (!bob || !bob.idDepuisPseudo || !bob.notifier) return retour('Floh est indisponible : réessaie dans un instant.');
     try {
       const id = await bob.idDepuisPseudo(pseudo);
       if (!id) return retour(`@${pseudo} n'est pas sur le serveur Overmaxx.`);
       const ok = await bob.notifier.membre(id, { content: '🔔 **Notification test d\'Overmaxx**\nSi tu lis ce message, les notifications marchent. Ouvre ton profil : la cloche affiche une pastille rouge.',
         components: bob.boutonsLien ? bob.boutonsLien([{ label: 'Ouvrir mon profil', url: bob.lienPerso(id, pseudo, '/profil') }]) : undefined });
-      return retour(ok ? `Notification test envoyée à @${pseudo}.` : `Notification rangée pour @${pseudo}, mais ni l'application ni Bob n'ont pu la lui envoyer.`, ok);
+      return retour(ok ? `Notification test envoyée à @${pseudo}.` : `Notification rangée pour @${pseudo}, mais ni l'application ni Floh n'ont pu la lui envoyer.`, ok);
     } catch (err) {
       console.error('[notif test]', err.message);
       return retour('Envoi impossible : réessaie.');
@@ -2607,7 +2666,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
       enVogue: communaute.enVogue(id).map((v) => ({ ...v, membre: membreVu(v.parcours.discord_id) })),
       proches: communaute.proches(id).map((v) => ({ ...v, membre: membreVu(v.parcours.discord_id) })),
       peutConcourir: communaute.peutConcourir(id), fil: communaute.fil(id).map((n) => ({ ...n, membre: membreVu(n.auteur) })), places: suivis.length + communaute.invitationsEnvoyees(id).filter((c) => !communaute.suit(id, c.vers)).length,
-      message: { suivi: 'Tu le suis : tu recevras ses nouveaux résultats.', retire: 'Tu ne le suis plus.', defi: 'Invitation envoyée : Bob le prévient.', accepte: 'Concurrence lancée !', refuse: 'Invitation refusée.', abandon: 'Concurrence arrêtée.' }[req.query.fait],
+      message: { suivi: 'Tu le suis : tu recevras ses nouveaux résultats.', retire: 'Tu ne le suis plus.', defi: 'Invitation envoyée : Floh le prévient.', accepte: 'Concurrence lancée !', refuse: 'Invitation refusée.', abandon: 'Concurrence arrêtée.' }[req.query.fait],
       erreur: req.query.erreur ? String(req.query.erreur).slice(0, 200) : null }));
   });
   // Après l'action : retour à la page d'où elle vient (Communauté, ou le profil d'un membre du classement).
@@ -2674,7 +2733,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     const revenus = mois ? Math.round(suivi.gains(x.p.discord_id).filter((g) => g.jour.slice(0, 7) === mois).reduce((t, g) => t + g.gain, 0) * 100) / 100 : 0;
     res.send(pageMois(config, { espace: x.espace, mois, libelle: mois ? updatesMois.moisLisible(mois) : '', etat: mois ? updatesMois.etat(x.p.discord_id, mois) : null,
       revenusCalcules: revenus > 0 ? revenus : null,
-      message: { passe: 'C\'est noté : pas d\'update ce mois-ci.', revenus: 'Update envoyée : Bob la publie dans #testimonials.', 'revenus-non': 'C\'est noté. Partage maintenant ton plus gros résultat du mois.', resultat: 'Résultat publié dans #testimonials. Bravo !' }[req.query.fait] || null,
+      message: { passe: 'C\'est noté : pas d\'update ce mois-ci.', revenus: 'Update envoyée : Floh la publie dans #testimonials.', 'revenus-non': 'C\'est noté. Partage maintenant ton plus gros résultat du mois.', resultat: 'Résultat publié dans #testimonials. Bravo !' }[req.query.fait] || null,
       erreur: req.query.erreur ? String(req.query.erreur).slice(0, 200) : null }));
   });
   const nomPublic = (p) => (qProfils.get.get(p.discord_id) || {}).prenom || p.pseudo || 'Membre';
@@ -2931,7 +2990,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
   });
   app.post('/admin/ressources/import', formulaire, async (req, res) => {
     if (!estAdmin(req, res, '/admin/ressources/import')) return;
-    if (!bob || !bob.parcours || !bob.parcours.importerForum) return res.redirect(303, `/admin/ressources/import?erreur=${encodeURIComponent('Bob est indisponible : réessaie dans un instant.')}`);
+    if (!bob || !bob.parcours || !bob.parcours.importerForum) return res.redirect(303, `/admin/ressources/import?erreur=${encodeURIComponent('Floh est indisponible : réessaie dans un instant.')}`);
     const lien = String(req.body.lien || '').trim();
     if (!/channels\/\d+\/\d+|^\d{15,25}$/.test(lien)) return res.redirect(303, `/admin/ressources/import?erreur=${encodeURIComponent('Colle le lien du forum : clic droit sur le forum › Copier le lien.')}`);
     // Long (images à copier) : Bob travaille en arrière-plan et t'envoie le bilan.
@@ -3156,11 +3215,11 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     if (!estAdmin(req, res, `/admin/membres/${encodeURIComponent(req.params.id)}`)) return;
     const p = ficheDe(req, res);
     if (!p) return;
-    const message = { monetisation: 'Décision enregistrée : l\'élève est prévenu.', preuve: 'Preuve validée.', 'niche-refusee': 'Niche refusée : l\'élève est prévenu et en proposera une autre.', positionnement: 'Niche validée : verrouillée pour l\'élève, Bob l\'a prévenu.', 'compte-valide': 'Compte TikTok validé : verrouillé pour l\'élève.',
+    const message = { monetisation: 'Décision enregistrée : l\'élève est prévenu.', preuve: 'Preuve validée.', 'niche-refusee': 'Niche refusée : l\'élève est prévenu et en proposera une autre.', positionnement: 'Niche validée : verrouillée pour l\'élève, Floh l\'a prévenu.', 'compte-valide': 'Compte TikTok validé : verrouillé pour l\'élève.',
       changement: 'Changement de compte autorisé : l\'élève peut envoyer un nouveau lien une fois.', refus: 'Changement refusé : il garde son compte.',
-      remarque: 'Message envoyé : il le voit dans ses Remarques, et Bob l\'a prévenu.', compte: 'Fiche enregistrée.', etape3: 'Étape 3 ouverte. Bob a prévenu le membre.', etape: 'Étape changée.',
-      recompense: 'Rôle confirmé. Bob le donne et prévient le membre.', precisions: 'Précisions demandées. Bob a prévenu le membre.', rehabiliter: 'Membre réhabilité : Bob lui rend le rôle Elite.',
-      declarer: 'Sinistre déclaré. Bob l\'a prévenu.', retirer: 'Sinistres retirés : jours d\'absence rendus sur ses 90 jours.' }[req.query.fait] || req.query.erreur || null;
+      remarque: 'Message envoyé : il le voit dans ses Remarques, et Floh l\'a prévenu.', compte: 'Fiche enregistrée.', etape3: 'Étape 3 ouverte. Floh a prévenu le membre.', etape: 'Étape changée.',
+      recompense: 'Rôle confirmé. Floh le donne et prévient le membre.', precisions: 'Précisions demandées. Floh a prévenu le membre.', rehabiliter: 'Membre réhabilité : Floh lui rend le rôle Elite.',
+      declarer: 'Sinistre déclaré. Floh l\'a prévenu.', retirer: 'Sinistres retirés : jours d\'absence rendus sur ses 90 jours.' }[req.query.fait] || req.query.erreur || null;
     res.send(V.pageFiche(config, { espace: espaceDe(lireSession(req, config.secretApp)), vueCoach: true, parcours: p, remarques: parcours.remarques(p.discord_id), choix: choixStrategie(),
       toutes: Boolean(req.query.toutes), message, nom: (qProfils.get.get(p.discord_id) || {}).prenom || p.nom || null, ...donneesFiche(p.discord_id) }));
   });
@@ -3361,7 +3420,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
         message: MESSAGES_GC[req.query.fait] ? { texte: MESSAGES_GC[req.query.fait] } : req.query.erreur ? { erreur: true, texte: String(req.query.erreur).slice(0, 200) } : null }));
     }
     const fait = req.query.fait === 'ajoute' ? 'Élève ajouté à l\'étape 1 : glisse-le à son étape.' : req.query.fait === 'infos' ? 'Infos enregistrées.'
-      : /^[1-4]$/.test(String(req.query.fait || '')) ? `Élève placé à l'étape ${req.query.fait}. Bob l'a prévenu.` : null;
+      : /^[1-4]$/.test(String(req.query.fait || '')) ? `Élève placé à l'étape ${req.query.fait}. Floh l'a prévenu.` : null;
     res.send(K.pageEleves(config, { espace: espaceDe(lireSession(req, config.secretApp)), eleves: donneesEleves(), vue: req.query.vue === 'liste' ? 'liste' : 'kanban', choix: choixStrategie(),
       sansDiscord: db.prepare("SELECT nom, email FROM membres WHERE programme = 'elite' AND statut = 'actif' AND discord_id IS NULL ORDER BY nom").all(),
       message: fait, erreur: req.query.erreur ? String(req.query.erreur).slice(0, 200) : null }));
@@ -3408,7 +3467,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     const retour = (erreur) => res.redirect(303, `/admin/eleves?erreur=${encodeURIComponent(erreur)}`);
     const pseudo = String(req.body.pseudo || '').trim().replace(/^@/, '').slice(0, 40);
     if (pseudo.length < 2) { retour('Écris son pseudo Discord.'); return; }
-    if (!bob || !bob.idDepuisPseudo) { retour('Bob est indisponible : réessaie dans un instant.'); return; }
+    if (!bob || !bob.idDepuisPseudo) { retour('Floh est indisponible : réessaie dans un instant.'); return; }
     try {
       const id = await bob.idDepuisPseudo(pseudo);
       if (!id) { retour(`« ${pseudo} » n'est pas sur le serveur Overmaxx.`); return; }
@@ -3428,8 +3487,8 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     const session = lireSession(req, config.secretApp);
     if (!session) return res.send(E.pageConnexionRequise(config, { retour: '/admin', message: 'Espace admin', lienDiscord: lienDiscord({ but: 'connexion', retour: '/admin' }) }));
     if (session.id !== config.discord.adminId) return res.status(403).send(P.pageMessage(config, 'Accès refusé', 'Cet espace est réservé à l\'admin.'));
-    const fait = { dispo: `Disponibilités enregistrées. ${Number(req.query.n) || 0} séance(s) annulée(s) : Bob a prévenu les membres.`,
-      imprevu: `Imprévu signalé. ${Number(req.query.n) || 0} membre(s) prévenu(s) par Bob.` }[req.query.fait] || null;
+    const fait = { dispo: `Disponibilités enregistrées. ${Number(req.query.n) || 0} séance(s) annulée(s) : Floh a prévenu les membres.`,
+      imprevu: `Imprévu signalé. ${Number(req.query.n) || 0} membre(s) prévenu(s) par Floh.` }[req.query.fait] || null;
     // Par défaut : la vue « Aujourd'hui » (une colonne). « Semaine » : la grille de la semaine.
     const vue = req.query.vue === 'semaine' || (req.query.semaine && req.query.vue !== 'jour') ? 'semaine' : 'jour';
     const jour = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date || '')) ? String(req.query.date) : coaching.dateISO(new Date());
@@ -3449,7 +3508,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     const c = creneauReserve(String(req.body.date || ''), String(req.body.heure || ''));
     const retour = `/admin/creneau?date=${encodeURIComponent(String(req.body.date || ''))}&heure=${encodeURIComponent(String(req.body.heure || ''))}`;
     if (!c) return res.redirect(303, retour);
-    if (!bob || !bob.envoyerInvitationCall) return res.redirect(303, `${retour}&erreur=${encodeURIComponent('Bob est indisponible : réessaie.')}`);
+    if (!bob || !bob.envoyerInvitationCall) return res.redirect(303, `${retour}&erreur=${encodeURIComponent('Floh est indisponible : réessaie.')}`);
     try { await bob.envoyerInvitationCall(c.o.discordId, c.date, c.heure); } catch (err) { console.error('[call]', err.message); }
     return res.redirect(303, `${retour}&fait=call`);
   });
@@ -3460,7 +3519,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     const membre = { ...infoMembre(c.o.discordId), type: C.NOMS_TYPES[c.o.type] || c.o.type,
       etat: c.o.touchee ? (c.o.touchee.type === 'imprevu' ? 'Annulée (imprévu)' : 'Annulée (tu es absent)') : 'Prévue' };
     res.send(C.pageCreneau(config, { espace: espaceDe(lireSession(req, config.secretApp)), ...c, id: c.o.discordId, membre, libres: coaching.creneauxLibres(14),
-      message: req.query.fait === 'call' ? 'Invitation de call envoyée à l\'élève (Bob te l\'a confirmé en privé).' : req.query.fait ? 'Demande envoyée : l\'élève la voit dans ses Remarques, et Bob l\'a prévenu.' : null, erreur: req.query.erreur ? String(req.query.erreur).slice(0, 200) : null }));
+      message: req.query.fait === 'call' ? 'Invitation de call envoyée à l\'élève (Floh te l\'a confirmé en privé).' : req.query.fait ? 'Demande envoyée : l\'élève la voit dans ses Remarques, et Floh l\'a prévenu.' : null, erreur: req.query.erreur ? String(req.query.erreur).slice(0, 200) : null }));
   });
   // Valider en avance (fait en avance, annulé car non nécessaire…) : l'élève approuve, le créneau se libère.
   app.post('/admin/creneau/avance', formulaire, (req, res) => {
@@ -3528,7 +3587,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     if (!estAdmin(req, res, `/admin/candidatures/${encodeURIComponent(req.params.id)}`)) return;
     const c = candidatures && (candidatures.liste().find((x) => x.id === Number(req.params.id)));
     if (!c) { res.status(404).send(P.pageMessage(config, 'Introuvable', 'Cette candidature n\'existe pas.', { lien: '/admin/candidatures', texteLien: 'Toutes les candidatures' })); return; }
-    const MESSAGES = { retenir: 'Retenu : Bob lui a envoyé le lien de la suite.', refuser: 'Refusé : Bob l\'a prévenu.', valider: 'Validé : Bob lui a envoyé son lien de paiement.' };
+    const MESSAGES = { retenir: 'Retenu : Floh lui a envoyé le lien de la suite.', refuser: 'Refusé : Floh l\'a prévenu.', valider: 'Validé : Floh lui a envoyé son lien de paiement.' };
     res.send(E.pageAdminCandidature(config, { candidature: c, espace: espaceDe(lireSession(req, config.secretApp)), message: MESSAGES[req.query.fait] }));
   });
 

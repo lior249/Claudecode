@@ -10,7 +10,7 @@ const CATEGORIES = {
   abonnes: { titre: 'Je ne gagne pas assez d\'abonnés', court: 'Abonnés', perf: true },
   compte: { titre: 'Mon compte est bloqué (shadowban, 0 vue)', court: 'Compte bloqué' },
   revenus: { titre: 'Monétisation ou revenus', court: 'Revenus' },
-  technique: { titre: 'Un problème avec l\'application ou Bob', court: 'Technique' },
+  technique: { titre: 'Un problème avec l\'application ou Floh', court: 'Technique' },
   autre: { titre: 'Autre chose', court: 'Autre' },
 };
 const AXES = { hook: 'Le hook', engagement: 'L\'engagement', watchtime: 'Le watchtime', inconnu: 'Il ne sait pas' };

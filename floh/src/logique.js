@@ -17,7 +17,7 @@ const MAX_CLASSEMENT = 30;
 // Les niveaux d'appartenance (rôle du membre), et leur couleur.
 const NIVEAUX = {
   accompagnement: { nom: 'Accompagnement', ansi: 34, couleur: 0x4f9cf5, salon: 'salon_win_accompagnement' },
-  community: { nom: 'Community', ansi: 31, couleur: 0xf0524f, salon: 'salon_win_community' },
+  community: { nom: 'Space', ansi: 31, couleur: 0xf0524f, salon: 'salon_win_community' },
   gratuit: { nom: 'Gratuit', ansi: 30, couleur: 0x9aa0a6, salon: 'salon_win_gratuit' },
 };
 
@@ -90,7 +90,7 @@ function carteClassement(membres, maintenant = Date.now(), lienComplet = null) {
     const corps = s.lignes.length ? [ENTETE, ...s.lignes.map(ligne)].join('\n') : '—';
     return `**${s.emoji} ${s.nom}**\n\`\`\`ansi\n${corps}\n\`\`\``;
   });
-  const legende = `🔵 Accompagnement · 🔴 Community · ⚪ Gratuit\nTotal $ : la somme des revenus du mois validés (postés du 28 au 5) · Vues et Abos : record en une seule vidéo`;
+  const legende = `🔵 Accompagnement · 🔴 Space · ⚪ Gratuit\nTotal $ : la somme des revenus du mois validés (postés du 28 au 5) · Vues et Abos : record en une seule vidéo`;
   return {
     title: '🏆 OVERMAXX 30 🏆',
     color: 0xf0b232,
@@ -178,7 +178,7 @@ const PHRASES = {
     "Voilà ce qu'une bonne formation et une bonne communauté permettent de faire.",
     'La formation et la communauté Overmaxx, appliquées sérieusement, ça donne ça.',
     'La bonne méthode, entouré des bonnes personnes : voilà le résultat.',
-    "C'est ce que la Community permet : une méthode claire et des gens qui avancent avec toi.",
+    "C'est ce que Space permet : une méthode claire et des gens qui avancent avec toi.",
     'Une bonne formation et une communauté qui pousse : des résultats comme celui-ci.',
   ],
   accompagnement: [
@@ -227,4 +227,13 @@ function messageTrophees(mention, liste) {
   return [tete, ...liste.map((t) => `• **${t.titre}** · ${t.action}`)].join('\n');
 }
 
-module.exports = { PALIERS, CLUBS, NIVEAUX, MAX_CLASSEMENT, ACCROCHES, PHRASES, AIDE_RESULTAT, clubDe, rangClub, grosWin, casDuWin, chiffresDuWin, nomCourt, classement, carteClassement, carteRecords, messageWin, messageTrophee, messageTrophees, moisDuRevenu, nomMois };
+// Nouveau club : la réduction à vie sur chaque mois (GOAT −50 %, 5K −75 %, 10K −100 %), à appliquer sur le site.
+const REDUCTIONS = { goat: 50, '5k': 75, '10k': 100 };
+function messageReduction(mention, club) {
+  const pct = REDUCTIONS[club.code];
+  return [`${club.emoji || '🏅'} ${mention} entre dans le **${club.nom}** !`,
+    pct >= 100 ? 'Ta récompense : ton abonnement est **offert**, chaque mois. Applique ton code sur le site pour l\'activer.'
+      : `Ta récompense : **−${pct} %** sur chaque mois, à vie. Applique ton code personnel sur le site.`].join('\n');
+}
+
+module.exports = { REDUCTIONS, messageReduction, PALIERS, CLUBS, NIVEAUX, MAX_CLASSEMENT, ACCROCHES, PHRASES, AIDE_RESULTAT, clubDe, rangClub, grosWin, casDuWin, chiffresDuWin, nomCourt, classement, carteClassement, carteRecords, messageWin, messageTrophee, messageTrophees, moisDuRevenu, nomMois };

@@ -103,7 +103,7 @@ function pageNotifications(config, { espace, clePublique, canal, appareils = [],
   document.querySelectorAll('input[name=canal]').forEach(function (r) {
     r.onchange = function () {
       if (r.value === 'bob') {
-        OVXApp.poster('/api/notifications/canal', { canal: 'bob' }).then(function () { statut('C\\'est noté : Bob t\\'écrit sur Discord.', 'ok'); }).catch(function (e) { statut(e.message, 'erreur'); });
+        OVXApp.poster('/api/notifications/canal', { canal: 'bob' }).then(function () { statut('C\\'est noté : Floh t\\'écrit sur Discord.', 'ok'); }).catch(function (e) { statut(e.message, 'erreur'); });
         return;
       }
       statut('Activation des notifications…');
@@ -179,14 +179,14 @@ function pageNotifications(config, { espace, clePublique, canal, appareils = [],
       </div>
       <div class="carte">
         <h2>Où recevoir mes notifications ?</h2>
-        <label class="option"><input type="radio" name="canal" value="bob"${canal === 'bob' ? ' checked' : ''}><div><b>Bob, sur Discord</b>
-          <span>En message privé (ou dans ton fil Bob).</span></div></label>
+        <label class="option"><input type="radio" name="canal" value="bob"${canal === 'bob' ? ' checked' : ''}><div><b>Floh, sur Discord</b>
+          <span>En message privé (ou dans ton fil Floh).</span></div></label>
         <label class="option"><input type="radio" name="canal" value="app"${canal === 'app' ? ' checked' : ''}><div><b>L'application Overmaxx</b>
-          <span>Sur ton téléphone, même quand Discord est fermé. Si aucun de tes appareils ne répond, Bob prend le relais.</span></div></label>
+          <span>Sur ton téléphone, même quand Discord est fermé. Si aucun de tes appareils ne répond, Floh prend le relais.</span></div></label>
         <p id="statut" class="statut" aria-live="polite"></p>
         <button id="tester" class="bouton secondaire" type="button">Envoyer une notification de test</button>
-        <p class="doux petit" style="margin:10px 0 0"><b>Rappels de paiement</b> : toujours par Bob, puis dans l'application 10 minutes plus tard si tu n'as pas encore payé.</p>
-        <p class="doux petit" style="margin:6px 0 0">Bob ne t'écrit pas ? <a href="#" data-tuto-bob>Vérifie ce réglage dans Discord</a>.</p>
+        <p class="doux petit" style="margin:10px 0 0"><b>Rappels de paiement</b> : toujours par Floh, puis dans l'application 10 minutes plus tard si tu n'as pas encore payé.</p>
+        <p class="doux petit" style="margin:6px 0 0">Floh ne t'écrit pas ? <a href="#" data-tuto-bob>Vérifie ce réglage dans Discord</a>.</p>
       </div>
       <div class="carte" id="diagnostic">
         <h2>Je ne reçois rien : diagnostic</h2>
@@ -268,7 +268,7 @@ function pageNotificationsAdmin(config, { espace, onglet, notifications = [], no
         <option value="">Selon le texte du rappel</option>${pagesRappel.map(([v, l]) => `<option value="${echapper(v)}">${echapper(l)}</option>`).join('')}</select></div>
       ${erreur ? `<p class="erreur-form" style="margin:0">${echapper(erreur)}</p>` : ''}
       <button class="bouton" type="submit" style="margin:0">Ajouter le rappel</button>
-      <p class="doux petit" style="margin:0">Bob te l'envoie à l'heure choisie, dans l'application ou sur Discord selon ton réglage.</p>
+      <p class="doux petit" style="margin:0">Floh te l'envoie à l'heure choisie, dans l'application ou sur Discord selon ton réglage.</p>
     </form>
     <h2 style="font-size:16px;margin:22px 0 10px">Mes rappels (${rappels.length})</h2>
     <div class="nf-liste">${rappels.map((r) => `<div class="rp${r.actif ? '' : ' pause'}"><div class="corps"><b>${echapper(r.texte)}</b><small>${echapper(quandRappel(r, JOURS))}${r.actif ? '' : ' · en pause'}</small></div>

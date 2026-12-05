@@ -41,24 +41,23 @@ test('Community : accueil → connexion Discord → formulaire → SasPay → st
     assert.strictEqual((await m.get('/connexion?retour=%2Fapp')).headers.get('location'), '/app', 'déjà connecté');
     const sansProgramme = await (await m.get('/')).text();
     assert.match(sansProgramme, /Bienvenue, visiteur/);
-    assert.match(sansProgramme, /Rejoindre la Community[\s\S]*Postuler à l'Elite/);
+    assert.match(sansProgramme, /Rejoindre Overmaxx Space[\s\S]*Postuler à l'Elite/);
     assert.strictEqual((await m.get('/app')).headers.get('location'), '/', 'pas encore de programme : la page d\'accueil');
     assert.ok(accueil.includes('href="https://discord.gg/test"'));
     assert.match(accueil, /video-vide/, 'emplacement vidéo réservé tant que WISTIA_ACCUEIL est vide');
     // Toutes les pages sauf l'accueil demandent le compte Discord.
-    assert.match(await (await m.get('/coaching/elite/renouveler')).text(), /paiement unique/, 'Elite : rien à renouveler');
-    for (const chemin of ['/community', '/community/paiement', '/community/renouveler', '/coaching/elite']) {
+    for (const chemin of ['/community', '/community/paiement', '/community/renouveler', '/coaching/elite', '/coaching/elite/renouveler', '/reduction']) {
       assert.match(await (await m.get(chemin, { cookie: '' })).text(), /Connecte ton compte Discord/, chemin);
     }
     assert.match(await (await m.poster('/community/paiement', { nom: 'X', email: 'x@example.com' }, { cookie: '' })).text(), /Connecte ton compte Discord/);
     assert.strictEqual(m.saspay.derniere(), undefined, 'aucun paiement sans connexion');
-    assert.match(await (await m.get('/community')).text(), /Payer par mobile money/);
+    assert.match(await (await m.get('/community')).text(), /Mobile money/);
     assert.strictEqual((await m.get('/paiement')).headers.get('location'), '/community/paiement');
 
     const res = await m.poster('/community/paiement', { nom: 'Awa Sossou', email: 'Awa@Example.com' });
     assert.strictEqual(res.status, 303);
     const s = m.saspay.derniere();
-    assert.strictEqual(s.amount, '19025.00');
+    assert.strictEqual(s.amount, '19679.00', 'Space : 30 €/mois');
     assert.deepStrictEqual({ ...s.metadata, ref: undefined }, { ref: undefined, type: 'inscription', programme: 'community' });
 
     assert.match(await (await m.get(`/confirmation/${ref(s)}`)).text(), /Vérification du paiement/);
@@ -76,13 +75,13 @@ test('Community : accueil → connexion Discord → formulaire → SasPay → st
     const membre = m.db.prepare('SELECT * FROM membres').get();
     assert.strictEqual(membre.discord_id, VISITEUR, 'membre relié au compte Discord qui a payé');
     await new Promise((r) => setImmediate(r));
-    assert.strictEqual(paiements.length, 1, 'Bob prévenu une seule fois (rôle donné tout de suite)');
+    assert.strictEqual(paiements.length, 1, 'Floh prévenu une seule fois (rôle donné tout de suite)');
     assert.strictEqual(paiements[0][0].discord_id, VISITEUR);
     assert.strictEqual(paiements[0][1].type, 'inscription');
     await m.etat(ref(s));
     assert.strictEqual(paiements.length, 1);
     assert.strictEqual(membre.programme, 'community');
-    assert.strictEqual(membre.prix_renouvellement, '3280.00');
+    assert.strictEqual(membre.prix_renouvellement, '19679.00');
     const jours = (new Date(membre.acces_jusqu_au) - Date.now()) / 86400000;
     assert.ok(jours > 29.9 && jours <= 30);
 
@@ -98,36 +97,52 @@ test('Community : accueil → connexion Discord → formulaire → SasPay → st
   } finally { await m.fermer(); }
 });
 
-test('prix garanti : un membre inscrit à 5 € renouvelle à 5 € même si le tarif augmente', async () => {
+test('prix mensuel unique et réductions de club : GOAT −50 %, 5K −75 %, 10K −100 % (rien à payer)', async () => {
   const m = await monter();
   try {
     await m.poster('/community/paiement', { nom: 'Awa', email: 'awa@example.com' });
     m.saspay.payer(m.saspay.derniere().id);
     await m.etat(ref(m.saspay.derniere()));
-    m.config.offres.community.prixRenouvellement = '4590'; // hausse : 7 €
     const avant = new Date(m.db.prepare('SELECT acces_jusqu_au a FROM membres').get().a);
 
-    const page = await (await m.get(`/community/renouveler?m=${jetonMembre('awa@example.com', m.config.secretApp)}`)).text();
-    assert.match(page, /3 ?280|3 280/);
+    const page = await (await m.get('/community/renouveler')).text();
+    assert.match(page, /19\s?679/);
+    assert.match(page, /Mobile money[\s\S]*Carte bancaire/, 'les deux moyens de paiement');
     const res = await m.poster('/community/renouveler', { nom: 'Awa', email: 'pirate@example.com', m: jetonMembre('awa@example.com', m.config.secretApp) });
     assert.strictEqual(res.status, 303);
     const s = m.saspay.derniere();
-    assert.strictEqual(s.amount, '3280.00');
+    assert.strictEqual(s.amount, '19679.00');
     assert.strictEqual(s.customer_email, 'awa@example.com');
     m.saspay.payer(s.id);
     assert.strictEqual((await m.etat(ref(s))).redirection, `/renouvele/${ref(s)}`);
     const apres = new Date(m.db.prepare('SELECT acces_jusqu_au a FROM membres').get().a);
     assert.strictEqual(apres - avant, 30 * 86400000);
 
-    // Un nouveau membre paie le nouveau tarif garanti.
-    await m.poster('/community/paiement', { nom: 'Koffi', email: 'koffi@example.com' }, { cookie: cookieSession('K1', 'koffi') });
-    m.saspay.payer(m.saspay.derniere().id);
-    await m.etat(ref(m.saspay.derniere()));
-    assert.strictEqual(m.db.prepare("SELECT prix_renouvellement p FROM membres WHERE email = 'koffi@example.com'").get().p, '4590.00');
+    // Page réduction : pas encore de club.
+    assert.match(await (await m.get('/reduction')).text(), /Pas encore de club/);
+    // GOAT : code personnel, refusé pour un autre compte, puis appliqué.
+    const goat = m.commandes.codeReduction(VISITEUR, 'goat');
+    assert.match(goat.code, /^GOAT-[A-Z2-9]{6}$/);
+    assert.strictEqual(m.commandes.codeReduction(VISITEUR, 'goat').code, goat.code, 'un seul code par palier');
+    assert.strictEqual(m.commandes.appliquerCode(goat.code, 'autre').ok, false);
+    const r = await m.poster('/reduction', { code: goat.code });
+    assert.strictEqual(r.status, 200);
+    assert.match(await r.text(), /Réduction appliquée/);
+    await m.poster('/community/renouveler', { nom: 'Awa', email: 'awa@example.com' });
+    assert.strictEqual(m.saspay.derniere().amount, '9840.00', 'GOAT : −50 %');
+    // 5K : −75 % au total.
+    m.commandes.appliquerCode(m.commandes.codeReduction(VISITEUR, '5k').code, VISITEUR);
+    assert.match(await (await m.get('/community/renouveler')).text(), /4\s?920[\s\S]*−75 %/);
+    await m.poster('/community/renouveler', { nom: 'Awa', email: 'awa@example.com' });
+    assert.strictEqual(m.saspay.derniere().amount, '4920.00', '5K : −75 %');
+    // 10K : rien à payer.
+    m.commandes.appliquerCode(m.commandes.codeReduction(VISITEUR, '10k').code, VISITEUR);
+    assert.match(await (await m.get('/community/renouveler')).text(), /Rien à payer/);
+    assert.strictEqual((await m.poster('/community/renouveler', { nom: 'Awa', email: 'awa@example.com' })).status, 409);
   } finally { await m.fermer(); }
 });
 
-test('après expiration : renouvellement refusé, il faut repayer l\'entrée', async () => {
+test('après expiration : membre Free, renouvellement refusé, il peut reprendre Space', async () => {
   const m = await monter();
   try {
     await m.poster('/community/paiement', { nom: 'Awa', email: 'awa@example.com' });
@@ -136,11 +151,10 @@ test('après expiration : renouvellement refusé, il faut repayer l\'entrée', a
     m.db.prepare("UPDATE membres SET acces_jusqu_au = '2020-01-01T00:00:00.000Z', statut = 'expire'").run();
     const res = await m.poster('/community/renouveler', { nom: 'Awa', email: 'awa@example.com' });
     assert.strictEqual(res.status, 404);
-    assert.match(await res.text(), /repayer l'entrée/);
-    // Il peut se réinscrire au prix d'entrée : accès réactivé, Whop remis à zéro.
+    assert.match(await res.text(), /membre Free/);
     m.db.prepare("UPDATE membres SET whop_membership_id = 'mem_old'").run();
     assert.strictEqual((await m.poster('/community/paiement', { nom: 'Awa', email: 'awa@example.com' })).status, 303);
-    assert.strictEqual(m.saspay.derniere().amount, '19025.00');
+    assert.strictEqual(m.saspay.derniere().amount, '19679.00');
     m.saspay.payer(m.saspay.derniere().id);
     await m.etat(ref(m.saspay.derniere()));
     const mb = m.db.prepare('SELECT * FROM membres').get();
@@ -149,29 +163,43 @@ test('après expiration : renouvellement refusé, il faut repayer l\'entrée', a
   } finally { await m.fermer(); }
 });
 
-test('Elite : page de candidature sans prix, paiement uniquement par lien personnel à usage unique', async () => {
+test('Elite : 497 € pour 2 mois par lien personnel, puis 30 €/mois pour garder le rôle', async () => {
   const m = await monter({ config: configTest({ TALLY_FORM_ID: 'abc123', WISTIA_VSL_ELITE: 'vsl1234567' }) });
   try {
     const cand = await (await m.get('/coaching/elite')).text();
     assert.match(cand, /Quel est ton nom \?/, 'formulaire maison directement sur la page');
     assert.doesNotMatch(cand, /Quel est ton pseudo Discord \?/, 'connecté : le pseudo est déjà connu');
     assert.match(cand, /vsl1234567/);
-    assert.doesNotMatch(cand, /327|FCFA/);
+    assert.doesNotMatch(cand, /326|FCFA/);
     assert.strictEqual((await m.get('/coaching/elite/paiement/inventeAAAAAAAAAAAAAAAAAA')).status, 404);
 
     const { lien } = m.commandes.creerInvitation('Koffi');
     const chemin = new URL(lien).pathname;
-    assert.match(await (await m.get(chemin)).text(), /327/);
+    const pagePaiement = await (await m.get(chemin)).text();
+    assert.match(pagePaiement, /326/);
+    assert.match(pagePaiement, /Mobile money[\s\S]*Carte bancaire/);
     assert.strictEqual((await m.poster(chemin, { nom: 'Koffi', email: 'koffi@example.com' })).status, 303);
     const s = m.saspay.derniere();
-    assert.strictEqual(s.amount, '327980.00');
+    assert.strictEqual(s.amount, '326011.00');
     m.saspay.payer(s.id);
     await m.etat(ref(s));
     const mb = m.db.prepare("SELECT * FROM membres WHERE programme = 'elite'").get();
     assert.strictEqual(mb.email, 'koffi@example.com');
-    assert.ok((new Date(mb.acces_jusqu_au) - Date.now()) / 86400000 > 89.9);
+    const jours = (new Date(mb.acces_jusqu_au) - Date.now()) / 86400000;
+    assert.ok(jours > 59.9 && jours <= 60, '2 mois');
     assert.match(await (await m.get(`/acces/${ref(s)}`)).text(), /plan_eli/);
     assert.strictEqual((await m.get(chemin)).status, 410, 'lien déjà utilisé');
+
+    // Garder le rôle Elite : 30 €/mois.
+    const renouv = await (await m.get('/coaching/elite/renouveler')).text();
+    assert.match(renouv, /Garder mon rôle Elite[\s\S]*19\s?679/);
+    assert.strictEqual((await m.poster('/coaching/elite/renouveler', { nom: 'Koffi', email: 'koffi@example.com' })).status, 303);
+    const s2 = m.saspay.derniere();
+    assert.strictEqual(s2.amount, '19679.00');
+    m.saspay.payer(s2.id);
+    await m.etat(ref(s2));
+    const fin = new Date(m.db.prepare("SELECT acces_jusqu_au a FROM membres WHERE programme = 'elite'").get().a);
+    assert.strictEqual(fin - new Date(mb.acces_jusqu_au), 30 * 86400000);
   } finally { await m.fermer(); }
 });
 
@@ -246,4 +274,25 @@ test('client SasPay : retrouve la session par transaction (pages)', async () => 
   const sp = creerClientSaspay({ apiUrl: 'https://s/api/v1', cleApi: 'k', pagesRecherche: 5 }, fakeFetch);
   assert.strictEqual((await sp.trouverSessionParTransaction('tx-b')).id, 'b');
   assert.strictEqual(await sp.trouverSessionParTransaction('tx-z'), null);
+});
+
+test('nouveaux tarifs (une seule fois) : accès Elite actifs remis à 60 jours, prix mensuel unique pour tous', async () => {
+  const { appliquerNouveauxTarifs } = require('../src/db');
+  const m = await monter();
+  try {
+    const ins = m.db.prepare(`INSERT INTO membres (programme, email, nom, prix_renouvellement, acces_jusqu_au, statut, cree_le, maj_le)
+      VALUES (?, ?, 'X', '39360.00', ?, ?, '2026-01-01', '2026-01-01')`);
+    ins.run('elite', 'a@example.com', '2027-03-01T00:00:00.000Z', 'actif');
+    ins.run('elite', 'b@example.com', '2026-01-01T00:00:00.000Z', 'expire');
+    ins.run('community', 'c@example.com', '2026-12-20T00:00:00.000Z', 'actif');
+    m.db.prepare("DELETE FROM reglages WHERE cle = 'tarifs_2026_12'").run();
+    const now = new Date('2026-12-05T12:00:00.000Z');
+    assert.strictEqual(appliquerNouveauxTarifs(m.db, m.config, now), true);
+    assert.strictEqual(appliquerNouveauxTarifs(m.db, m.config, now), false, 'une seule fois');
+    const de = (e) => m.db.prepare('SELECT * FROM membres WHERE email = ?').get(e);
+    assert.strictEqual(de('a@example.com').acces_jusqu_au, '2027-02-03T12:00:00.000Z');
+    assert.strictEqual(de('b@example.com').acces_jusqu_au, '2026-01-01T00:00:00.000Z', 'expiré : pas touché');
+    assert.strictEqual(de('c@example.com').acces_jusqu_au, '2026-12-20T00:00:00.000Z', 'Space : pas touché');
+    assert.strictEqual(de('a@example.com').prix_renouvellement, '19679.00');
+  } finally { await m.fermer(); }
 });

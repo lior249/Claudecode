@@ -12,6 +12,10 @@ const MONTANT = /^\d+(\.\d{1,2})?$/;
 const ID_DISCORD = /^\d{15,22}$/;
 
 function chargerConfig({ strict = true } = {}) {
+  // Les seuls tarifs (en FCFA ; 1 € = 655,957 FCFA) : 497 € l'accompagnement, 30 € par mois l'abonnement.
+  // Les anciens réglages PRIX_COMMUNITY_*, PRIX_ELITE_* et DUREE_* ne sont plus lus.
+  const PRIX_ACCOMPAGNEMENT = lire('PRIX_ACCOMPAGNEMENT', '326011');
+  const PRIX_MENSUEL = lire('PRIX_ABONNEMENT_MENSUEL', '19679');
   const config = {
     port: Number(lire('PORT', '3000')),
     // Ressources (niches, méthodes, tutoriels) : cachées pour l'instant, gardées dans la base (RESSOURCES=1 pour les rallumer).
@@ -48,26 +52,30 @@ function chargerConfig({ strict = true } = {}) {
     offres: {
       community: {
         id: 'community',
-        nom: lire('NOM_COMMUNITY', 'Overmaxx Community'),
-        prixEntree: lire('PRIX_COMMUNITY_ENTREE', lire('PRIX_INSCRIPTION')),
-        prixRenouvellement: lire('PRIX_COMMUNITY_RENOUVELLEMENT', lire('PRIX_MENSUEL')),
-        dureeJours: Number(lire('DUREE_COMMUNITY_JOURS', lire('DUREE_ACCES_JOURS', '30'))),
+        // Overmaxx Space : la formation et la communauté, sans suivi. 30 € par mois, le même prix pour tous.
+        nom: lire('NOM_SPACE', 'Overmaxx Space'),
+        prixEntree: PRIX_MENSUEL,
+        prixRenouvellement: PRIX_MENSUEL,
+        dureeJours: 30,
+        dureeRenouvellementJours: 30,
         whopPlanId: lire('WHOP_COMMUNITY_PLAN_ID', lire('WHOP_PLAN_ID')),
-        roleDiscord: lire('DISCORD_ROLE_COMMUNITY'),
+        roleDiscord: lire('DISCORD_ROLE_COMMUNITY', '1578544077367025828'), // rôle Space
         wistiaGuide: lire('WISTIA_GUIDE_COMMUNITY', lire('WISTIA_MEDIA_ID', '')),
         wistiaVsl: lire('WISTIA_VSL_COMMUNITY', ''), // vidéo de présentation (page « Rejoins Overmaxx Community »)
         lienCarte: lire('LIEN_CARTE_COMMUNITY', ''), // paiement par carte : le produit Whop de la Community
-        graceJours: Number(lire('ATTENTE_COMMUNITY_JOURS', '15')), // jours en « Attente » avant le retrait du serveur
+        graceJours: 0, // à la fin sans paiement : membre Free tout de suite
         base: '/community',
       },
       elite: {
         id: 'elite',
+        // L'accompagnement : 497 € une fois pour 2 mois, puis 30 € par mois pour garder le rôle Elite (sans suivi).
         nom: lire('NOM_ELITE', 'Overmaxx Elite'),
-        prixEntree: lire('PRIX_ELITE_ENTREE', '327980'),
-        prixRenouvellement: lire('PRIX_ELITE_RENOUVELLEMENT', '39360'),
-        dureeJours: Number(lire('DUREE_ELITE_JOURS', '90')),
+        prixEntree: PRIX_ACCOMPAGNEMENT,
+        prixRenouvellement: PRIX_MENSUEL,
+        dureeJours: 60,
+        dureeRenouvellementJours: 30,
         whopPlanId: lire('WHOP_ELITE_PLAN_ID'),
-        roleDiscord: lire('DISCORD_ROLE_ELITE'),
+        roleDiscord: lire('DISCORD_ROLE_ELITE', '1539957105560260738'),
         wistiaGuide: lire('WISTIA_GUIDE_ELITE', ''),
         wistiaVsl: lire('WISTIA_VSL_ELITE', ''),
         // Tutos vidéo des étapes du parcours (emplacement réservé tant qu'ils sont vides).
@@ -81,7 +89,9 @@ function chargerConfig({ strict = true } = {}) {
         // La formation sur Whop (lien https de Whop : s'ouvre dans l'application Whop si elle est installée).
         lienFormation: lire('LIEN_FORMATION_WHOP', lire('LIEN_CARTE_ELITE', 'https://whop.com/overmaxx/legroupe-secret-accompagnement-prive/')),
         tallyFormId: lire('TALLY_FORM_ID', ''),
-        graceJours: 0, // Elite : retrait immédiat à la fin
+        graceJours: 0, // à la fin sans paiement : membre Free tout de suite
+        // Carte : l'abonnement mensuel Elite sur Whop (après les 2 mois). Vide = mobile money seulement.
+        lienCarteMensuel: lire('LIEN_CARTE_ELITE_MENSUEL', ''),
         base: '/coaching/elite',
       },
     },
@@ -101,6 +111,14 @@ function chargerConfig({ strict = true } = {}) {
       refusApresHeures: Number(lire('WHOP_REFUS_APRES_HEURES', '48')),
     },
 
+    // Réductions sur l'abonnement mensuel, selon le club (codes personnels appliqués sur le site) :
+    // GOAT 50 %, 5K Club 75 % au total, 10K Club 100 % (plus rien à payer). Par carte : l'offre Whop réduite, si elle existe.
+    reductions: {
+      paliers: { goat: 50, '5k': 75, '10k': 100 },
+      lienCarte50: lire('LIEN_CARTE_MENSUEL_50', ''),
+      lienCarte75: lire('LIEN_CARTE_MENSUEL_75', ''),
+    },
+
     discord: {
       jetonBot: lire('DISCORD_BOT_TOKEN'),
       // Bob joue avec le jeton de Floh (Bob a été retiré du serveur) : il n'enregistre aucune commande
@@ -110,12 +128,14 @@ function chargerConfig({ strict = true } = {}) {
       clientSecret: lire('DISCORD_CLIENT_SECRET'),
       serveurId: lire('DISCORD_GUILD_ID'),
       // Rôles de l'accompagnement Elite (docs/ACCOMPAGNEMENT-ELITE.md) : identifiants du serveur Overmaxx par défaut.
-      roleGoat: lire('DISCORD_ROLE_GOAT', '1574770119178195024'),
+      roleGoat: lire('DISCORD_ROLE_GOAT', '1578577448721973320'),
+      // Membre gratuit : donné à la place des rôles payants quand un accès n'est pas renouvelé.
+      roleFree: lire('DISCORD_ROLE_FREE', '1539957600328618075'),
       roleSinistre: lire('DISCORD_ROLE_SINISTRE', '1573304134138855585'),
       rolesRevenus: {
         1500: lire('DISCORD_ROLE_1500', '1573303409455407274'),
-        5000: lire('DISCORD_ROLE_5000', '1573303677106520227'),
-        10000: lire('DISCORD_ROLE_10000', '1573303848003571733'),
+        5000: lire('DISCORD_ROLE_5000', '1578574320026779709'),
+        10000: lire('DISCORD_ROLE_10000', '1578576681336045568'),
       },
       // Salon #sinistrés existant (identifiant). Vide : Bob le crée tout seul au démarrage.
       salonSinistres: lire('DISCORD_SALON_SINISTRES_ID', ''),
@@ -183,8 +203,8 @@ function chargerConfig({ strict = true } = {}) {
 
   const manquantes = [];
   for (const o of Object.values(config.offres)) {
-    if (!MONTANT.test(o.prixEntree || '')) manquantes.push(`prix d'entrée ${o.id} (PRIX_${o.id.toUpperCase()}_ENTREE)`);
-    if (!MONTANT.test(o.prixRenouvellement || '')) manquantes.push(`prix de renouvellement ${o.id} (PRIX_${o.id.toUpperCase()}_RENOUVELLEMENT)`);
+    if (!MONTANT.test(o.prixEntree || '')) manquantes.push(`prix d'entrée ${o.id} (${o.id === 'elite' ? 'PRIX_ACCOMPAGNEMENT' : 'PRIX_ABONNEMENT_MENSUEL'})`);
+    if (!MONTANT.test(o.prixRenouvellement || '')) manquantes.push(`prix mensuel ${o.id} (PRIX_ABONNEMENT_MENSUEL)`);
     if (!(o.dureeJours > 0)) manquantes.push(`durée ${o.id}`);
   }
   if (!config.offres.community.whopPlanId) manquantes.push('WHOP_COMMUNITY_PLAN_ID');

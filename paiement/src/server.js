@@ -1,7 +1,7 @@
 'use strict';
 
 const { chargerConfig } = require('./config');
-const { ouvrirBase, completerPrixGarantis } = require('./db');
+const { ouvrirBase, completerPrixGarantis, appliquerNouveauxTarifs } = require('./db');
 const { creerClientSaspay } = require('./saspay');
 const { creerClientWhop } = require('./whop');
 const { creerEnvoyeurEmail } = require('./email');
@@ -21,6 +21,7 @@ const { creerApp } = require('./app');
 const config = chargerConfig();
 const db = ouvrirBase(config.fichierBase);
 completerPrixGarantis(db, config);
+if (appliquerNouveauxTarifs(db, config)) console.log('[tarifs] accès Elite actifs remis à 60 jours, prix mensuel unique appliqué');
 
 const saspay = creerClientSaspay(config.saspay);
 const whop = creerClientWhop(config.whop);

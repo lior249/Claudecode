@@ -23,11 +23,11 @@ function pageMois(config, { espace, mois, libelle, etat, revenusCalcules = null,
     return page('Updates du mois', `<div class="titre-page"><div><p class="etiquette">Mon accompagnement</p><h1>Updates du mois</h1></div><span class="doux petit">${echapper(libelle)}</span></div>
       ${message ? `<p class="message-ok">${echapper(message)}</p>` : ''}
       <div class="carte"><div class="envoi-tete"><h2>Pas d'update ce mois-ci</h2><span class="etat" data-etat="valide">${ICONE.ok}C'est noté</span></div>
-      <p style="margin:8px 0 0">Rien n'est publié et Bob ne te le rappelle plus ce mois-ci.</p>
+      <p style="margin:8px 0 0">Rien n'est publié et Floh ne te le rappelle plus ce mois-ci.</p>
       <p class="doux" style="margin:6px 0 0">Concentre-toi sur tes vidéos : le mois prochain, tu auras peut-être ton premier résultat à partager.</p></div>`, espace, 'parcours');
   }
   const passer = `<form method="post" action="/parcours/mois/passer" style="margin:0"
-      onsubmit="return confirm('Pas d\\'update ce mois-ci ? Rien ne sera publié et Bob ne te le rappellera plus jusqu\\'au mois prochain.')">
+      onsubmit="return confirm('Pas d\\'update ce mois-ci ? Rien ne sera publié et Floh ne te le rappellera plus jusqu\\'au mois prochain.')">
       <button class="bouton secondaire" type="submit" style="margin:0">Je n'ai pas encore de résultat : pas d'update ce mois-ci</button>
       <p class="doux petit" style="margin:6px 0 0">Tu viens de rejoindre l'accompagnement, ou tu n'as rien à partager ce mois-ci ? Pas de souci.</p></form>`;
   const carteRevenus = r ? `<div class="carte mois-fait"><div class="envoi-tete"><h2>Update du mois</h2><span class="etat" data-etat="valide">${ICONE.ok}Envoyée</span></div>
@@ -64,7 +64,7 @@ function pageMois(config, { espace, mois, libelle, etat, revenusCalcules = null,
       <button class="bouton" type="submit" style="margin:0">Publier mon résultat</button></form>`;
   return page('Updates du mois', `${STYLE_MOIS}<div class="titre-page"><div><p class="etiquette">Mon accompagnement</p><h1>Updates du mois</h1></div><span class="doux petit">${echapper(libelle)}</span></div>
   ${message ? `<p class="message-ok">${echapper(message)}</p>` : ''}${erreur ? `<p class="erreur-form">${echapper(erreur)}</p>` : ''}
-  <p class="doux" style="margin:0 0 12px">Du 28 au 5 : partage ce que tu as généré et ton plus gros résultat. Bob les publie dans #testimonials.</p>
+  <p class="doux" style="margin:0 0 12px">Du 28 au 5 : partage ce que tu as généré et ton plus gros résultat. Floh les publie dans #testimonials.</p>
   ${carteRevenus}${carteResultat}
   ${g ? '' : `<div class="carte">${passer}</div>`}`, espace, 'parcours', null, SCRIPT_ETAPES);
 }

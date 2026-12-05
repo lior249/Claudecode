@@ -201,20 +201,20 @@ function pageImport(config, { espace, invite, lance, erreur }) {
   return page('Importer un forum', `${STYLE}
   <a class="retour" href="/ressources"><span aria-hidden="true">‹</span> Ressources</a>
   <div class="titre-page"><div><p class="etiquette">Ressources</p><h1>Importer un ancien forum</h1></div></div>
-  ${lance ? '<p class="message-ok">Import lancé : Bob lit le forum, copie les images, puis poste chaque ressource dans le nouveau forum. Il t\'envoie le bilan quand c\'est fini.</p>' : ''}
+  ${lance ? '<p class="message-ok">Import lancé : Floh lit le forum, copie les images, puis poste chaque ressource dans le nouveau forum. Il t\'envoie le bilan quand c\'est fini.</p>' : ''}
   ${erreur ? `<p class="erreur-form">${echapper(erreur)}</p>` : ''}
   <div class="carte" style="max-width:720px;display:grid;gap:8px;border-color:#ff8a00">
-    <h2 style="margin:0">0. Une seule fois : autoriser Bob à lire le contenu des posts</h2>
+    <h2 style="margin:0">0. Une seule fois : autoriser Floh à lire le contenu des posts</h2>
     <p class="doux" style="margin:0">Sans ça, Discord ne lui donne que les titres : ni le texte, ni les images.</p>
-    <ol style="margin:0;padding-left:20px;display:grid;gap:4px"><li>Ouvre <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">discord.com/developers/applications</a> et choisis l'application de Bob.</li>
+    <ol style="margin:0;padding-left:20px;display:grid;gap:4px"><li>Ouvre <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">discord.com/developers/applications</a> et choisis l'application de Floh.</li>
       <li>Menu <b>Bot</b> › active <b>Message Content Intent</b> › <b>Save Changes</b>.</li>
       <li>Relance le site (la commande de mise en ligne), puis importe.</li></ol></div>
   <div class="carte" style="max-width:720px;display:grid;gap:10px">
-    <h2 style="margin:0">1. Invite Bob sur l'ancien serveur</h2>
+    <h2 style="margin:0">1. Invite Floh sur l'ancien serveur</h2>
     <p class="doux" style="margin:0">Il lui faut seulement « Voir les salons » et « Lire l'historique des messages ».</p>
-    ${invite ? `<a class="bouton" href="${echapper(invite)}" target="_blank" rel="noopener" style="margin:0">Inviter Bob</a>
-      <p class="doux petit" style="margin:0;overflow-wrap:anywhere">${echapper(invite)}</p>` : '<p class="erreur-form" style="margin:0">L\'identifiant de Bob (DISCORD_CLIENT_ID) n\'est pas réglé.</p>'}
-    <p class="doux petit" style="margin:0">Si le forum est privé, donne aussi à Bob l'accès à ce forum (Paramètres du salon › Permissions).</p></div>
+    ${invite ? `<a class="bouton" href="${echapper(invite)}" target="_blank" rel="noopener" style="margin:0">Inviter Floh</a>
+      <p class="doux petit" style="margin:0;overflow-wrap:anywhere">${echapper(invite)}</p>` : '<p class="erreur-form" style="margin:0">L\'identifiant de Floh (DISCORD_CLIENT_ID) n\'est pas réglé.</p>'}
+    <p class="doux petit" style="margin:0">Si le forum est privé, donne aussi à Floh l'accès à ce forum (Paramètres du salon › Permissions).</p></div>
   <form class="carte" method="post" action="/admin/ressources/import" style="max-width:720px;display:grid;gap:10px">
     <h2 style="margin:0">2. Colle le lien du forum</h2>
     <p class="doux" style="margin:0">Sur Discord : clic droit (ou appui long) sur le forum › <b>Copier le lien</b>.</p>

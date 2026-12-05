@@ -207,7 +207,7 @@ async function monterBob(m, iso) {
   return { d, bob, coaching, avancer: (ms) => { now = new Date(now.getTime() + ms); }, aller: (x) => { now = new Date(x); } };
 }
 
-test('Bob : rappels à 10, 5, 3 jours et 24 h, sans doublon, puis retrait du serveur', async () => {
+test('Floh : rappels à 10, 5, 3 jours et 24 h, sans doublon, puis membre Free tout de suite (pas d\'attente, pas de retrait)', async () => {
   const m = await monter();
   try {
     const mb = await inscrire(m, 'awa@example.com', { discordId: 'U1' });
@@ -223,36 +223,45 @@ test('Bob : rappels à 10, 5, 3 jours et 24 h, sans doublon, puis retrait du ser
     assert.match(b.d.dms[0][1], /10 jours/);
     assert.match(urls(b.d.dms[0][2])[0], /\/connexion\/bob\?t=.*retour=%2Fcommunity%2Frenouveler$/, 'bouton personnel : connecte puis renouvelle');
     assert.doesNotMatch(b.d.dms[0][1], /https?:/, 'aucun lien brut dans le texte');
-    assert.match(b.d.dms[0][1], /3\s?280 FCFA/);
+    assert.match(b.d.dms[0][1], /19\s?679 FCFA/);
     b.aller(fin - 5 * JOUR + 1000); await b.bob.renouvellements();
     b.aller(fin - 3 * JOUR + 1000); await b.bob.renouvellements();
     b.aller(fin - 2 * 3600 * 1000); await b.bob.renouvellements(); await b.bob.renouvellements();
     assert.strictEqual(b.d.dms.length, 4);
     assert.match(b.d.dms[3][1], /Dernières 24 heures/);
-    assert.match(b.d.dms[3][1], /repayer le prix d'entrée/);
+    assert.match(b.d.dms[3][1], /membre \*\*Free\*\*/);
 
-    assert.match(b.d.dms[3][1], /en attente/);
-
-    // Fin : 15 jours en attente (rôle Attente, plus de rôle Community), pas encore retiré.
+    // Fin sans paiement : rôle Space retiré, rôle Free donné, pas de retrait du serveur.
     b.aller(fin + 1000);
     await b.bob.expirations(); await b.bob.expirations();
     assert.deepStrictEqual(b.d.kicks, []);
     const roles = b.d.membres.get('U1').roles.cache.set;
-    assert.ok(roles.has(ROLES.attente) && !roles.has(ROLES.community));
-    assert.strictEqual(b.d.dms.filter(([id, t]) => id === 'U1' && /maintenant \*\*en attente\*\*/.test(t)).length, 1);
-    assert.ok(m.commandes.peutRenouveler('community', 'awa@example.com'), 'renouvellement encore possible pendant l\'attente');
-
-    b.aller(fin + 12.5 * JOUR); await b.bob.expirations(); await b.bob.expirations();
-    assert.strictEqual(b.d.dms.filter(([id, t]) => id === 'U1' && /Plus que \*\*3 jours\*\*/.test(t)).length, 1);
-
-    // Au bout de 15 jours : retiré du serveur.
-    b.aller(fin + 15 * JOUR + 1000);
-    await b.bob.expirations();
-    assert.deepStrictEqual(b.d.kicks, ['U1']);
+    assert.ok(roles.has(ROLES.free) && !roles.has(ROLES.community) && !roles.has(ROLES.attente));
     assert.strictEqual(m.db.prepare('SELECT statut FROM membres').get().statut, 'expire');
-    assert.ok(b.d.dms.some(([id, t]) => id === 'U1' && /repayer l'entrée/.test(t)));
-    assert.ok(b.d.dms.some(([id, t]) => id === ADMIN && /retiré du serveur/.test(t)));
+    assert.strictEqual(b.d.dms.filter(([id, t]) => id === 'U1' && /maintenant membre \*\*Free\*\*/.test(t)).length, 1);
+    assert.ok(b.d.dms.some(([id, t]) => id === ADMIN && /passé en \*\*Free\*\*/.test(t)));
     assert.ok(!m.commandes.peutRenouveler('community', 'awa@example.com'));
+  } finally { await m.fermer(); }
+});
+
+test('réductions de club dans les rappels : GOAT −50 % ; 10K Club : aucun rappel, accès prolongé tout seul', async () => {
+  const m = await monter();
+  try {
+    const g = await inscrire(m, 'goat@example.com', { discordId: 'G1' });
+    const d = await inscrire(m, 'dix@example.com', { discordId: 'D1' });
+    m.commandes.appliquerCode(m.commandes.codeReduction('G1', 'goat').code, 'G1');
+    m.commandes.appliquerCode(m.commandes.codeReduction('D1', '10k').code, 'D1');
+    const fin = new Date(g.acces_jusqu_au).getTime();
+    const b = await monterBob(m, new Date(fin - 2 * JOUR));
+    b.d.ajouter('G1', [ROLES.community]); b.d.ajouter('D1', [ROLES.community]);
+    await b.bob.renouvellements();
+    assert.strictEqual(b.d.dms.filter(([id]) => id === 'D1').length, 0, '10K : rien à payer, aucun rappel');
+    assert.match(b.d.dms.find(([id]) => id === 'G1')[1], /9\s?840 FCFA/);
+    b.aller(fin + 1000); await b.bob.expirations();
+    const dix = m.db.prepare('SELECT * FROM membres WHERE id = ?').get(d.id);
+    assert.strictEqual(dix.statut, 'actif');
+    assert.ok(new Date(dix.acces_jusqu_au) - new Date(d.acces_jusqu_au) >= 30 * JOUR - 1000, '10K : prolongé de 30 jours');
+    assert.strictEqual(m.db.prepare('SELECT statut FROM membres WHERE id = ?').get(g.id).statut, 'expire');
   } finally { await m.fermer(); }
 });
 
@@ -269,27 +278,22 @@ test('Bob : un membre arrivé à 4 jours de la fin ne reçoit que le rappel util
   } finally { await m.fermer(); }
 });
 
-test('Elite en paiement unique : aucun rappel, aucune alerte, personne retiré à la fin des 90 jours, accès Whop jamais coupé', async () => {
+test('Elite : rappels pour garder le rôle (30 €/mois, sans suivi) ; sans paiement après les 2 mois : membre Free', async () => {
   const m = await monter();
   try {
     const e = await inscrire(m, 'elite@example.com', { programme: 'elite', discordId: 'E1' });
-    const g = await inscrire(m, 'goat@example.com', { programme: 'elite', discordId: 'G1' });
-    m.db.prepare("UPDATE membres SET whop_membership_id = 'mem_e' WHERE id = ?").run(e.id);
     const fin = new Date(e.acces_jusqu_au).getTime();
     const b = await monterBob(m, new Date(fin - 9 * JOUR));
     b.d.ajouter('E1', [ROLES.elite]);
-    b.d.ajouter('G1', [ROLES.elite, ROLES.goat]);
     await b.bob.renouvellements();
-    b.aller(fin - 12 * 3600 * 1000); await b.bob.renouvellements();
-    assert.strictEqual(b.d.dms.length, 0, 'ni rappel de paiement, ni alerte de classement');
-    b.aller(fin + 30 * JOUR); await b.bob.expirations();
-    assert.strictEqual(b.d.kicks.length, 0, 'personne retiré à la fin des 90 jours');
-    assert.ok(b.d.membres.get('E1').roles.cache.set.has(ROLES.elite), 'rôle Elite gardé');
-    assert.strictEqual(m.db.prepare('SELECT statut FROM membres WHERE id = ?').get(e.id).statut, 'actif');
-    const synchro = creerSynchroWhop({ db: m.db, whop: m.whop, config: m.config, maintenant: () => new Date(fin + 30 * JOUR) });
-    await synchro.executer();
-    assert.ok(!m.whop.appels.some((a) => a[0] === 'annuler'), 'accès Whop Elite jamais coupé');
-    assert.ok(g);
+    assert.strictEqual(b.d.dms.length, 1);
+    assert.match(b.d.dms[0][1], /garder ton rôle \*\*Elite\*\*[\s\S]*19\s?679 FCFA[\s\S]*par mois/);
+    assert.match(urls(b.d.dms[0][2])[0], /retour=%2Fcoaching%2Felite%2Frenouveler$/);
+    b.aller(fin + 1000); await b.bob.expirations();
+    assert.strictEqual(b.d.kicks.length, 0, 'jamais retiré du serveur');
+    const roles = b.d.membres.get('E1').roles.cache.set;
+    assert.ok(!roles.has(ROLES.elite) && roles.has(ROLES.free), 'rôle Elite retiré, rôle Free donné');
+    assert.strictEqual(m.db.prepare('SELECT statut FROM membres WHERE id = ?').get(e.id).statut, 'expire');
   } finally { await m.fermer(); }
 });
 
@@ -331,38 +335,6 @@ test('membre payé sur Whop (rôle Elite, sans fiche mobile money) : réserve, r
     await b.bob.libererCreneaux();
     assert.strictEqual(b.coaching.reserveurs().length, 0);
     assert.ok(b.d.dms.some(([id, t]) => id === ADMIN && /whopien/.test(t) && /GOAT/.test(t)));
-  } finally { await m.fermer(); }
-});
-
-test('renouvellement pendant l\'attente : rôle Community rendu, Attente retiré, accès Whop à redemander', async () => {
-  const m = await monter();
-  try {
-    const mb = await inscrire(m, 'awa@example.com', { discordId: 'U1' });
-    m.db.prepare("UPDATE membres SET whop_membership_id = 'mem_1', whop_entry_id = 'e1' WHERE id = ?").run(mb.id);
-    const fin = new Date(mb.acces_jusqu_au).getTime();
-    const b = await monterBob(m, new Date(fin + 2 * JOUR));
-    b.d.ajouter('U1', [ROLES.community]);
-    await b.bob.expirations();
-    m.db.prepare("UPDATE membres SET whop_annule_le = ? WHERE id = ?").run(new Date().toISOString(), mb.id); // coupé par la synchro Whop
-
-    // Le membre renouvelle (vraie horloge du site = maintenant ; son accès est fini depuis 2 jours dans ce scénario).
-    m.db.prepare('UPDATE membres SET acces_jusqu_au = ? WHERE id = ?').run(new Date(Date.now() - 2 * JOUR).toISOString(), mb.id);
-    const jeton = require('../src/liens').jetonMembre('awa@example.com', m.config.secretApp);
-    assert.strictEqual((await m.poster('/community/renouveler', { nom: 'Awa', email: 'awa@example.com', m: jeton })).status, 303);
-    assert.strictEqual(m.saspay.derniere().amount, '3280.00', 'toujours au prix garanti');
-    m.saspay.payer(m.saspay.derniere().id);
-    const e = await m.etat(ref(m.saspay.derniere()));
-    const page = await (await m.get(e.redirection)).text();
-    assert.match(page, /Retrouve l(&#39;|')accès à la formation/);
-    assert.match(page, /data-copier="awa@example\.com"/, 'email à copier en un clic');
-    const apres = m.db.prepare('SELECT * FROM membres WHERE id = ?').get(mb.id);
-    assert.strictEqual(apres.whop_membership_id, null);
-    assert.ok((new Date(apres.acces_jusqu_au) - Date.now()) / JOUR > 29.9, '30 jours à partir d\'aujourd\'hui');
-
-    b.aller(new Date());
-    await b.bob.synchroRoles();
-    const roles = b.d.membres.get('U1').roles.cache.set;
-    assert.ok(roles.has(ROLES.community) && !roles.has(ROLES.attente));
   } finally { await m.fermer(); }
 });
 
@@ -599,7 +571,7 @@ test('accès Whop : page après paiement en une étape (email + Copier) ; correc
   } finally { await m.fermer(); }
 });
 
-test('membres payés par carte : rôle donné par le bot de Whop, prévenus quand Whop le retire, Community 15 jours En Attente puis retrait', async () => {
+test('membres payés par carte : rôle donné par le bot de Whop ; quand Whop le retire, membre Free tout de suite (Space et Elite)', async () => {
   const m = await monter();
   try {
     await inscrire(m, 'mobile@example.com', { discordId: 'U1' });
@@ -631,23 +603,25 @@ test('membres payés par carte : rôle donné par le bot de Whop, prévenus quan
     membres.get('C2').roles.cache.set.delete(ROLES.community);
     membres.get('E9').roles.cache.set.delete(ROLES.elite);
     await bob.suivreCarte(); await bob.suivreCarte();
-    assert.ok(membres.get('C1').roles.cache.set.has(ROLES.attente), 'Community : En Attente');
+    for (const id of ['C1', 'E9']) {
+      const r = membres.get(id).roles.cache.set;
+      assert.ok(r.has(ROLES.free) && !r.has(ROLES.attente), `${id} : membre Free, pas d'attente`);
+    }
     const versC1 = dms.filter(([id]) => id === 'C1');
     assert.strictEqual(versC1.length, 1);
-    assert.match(versC1[0][1], /par carte s'est arrêté[\s\S]*15 jours/);
-    assert.ok(dms.some(([id, t]) => id === ADMIN && /E9/.test(t) && /Elite/.test(t)), 'Elite : l\'admin est prévenu');
-    assert.ok(!dms.some(([id]) => id === 'E9'));
+    assert.match(versC1[0][1], /par carte s'est arrêté[\s\S]*membre \*\*Free\*\*/);
+    assert.ok(dms.some(([id, t]) => id === ADMIN && /E9/.test(t) && /Elite/.test(t) && /Free/.test(t)), 'l\'admin est prévenu');
+    assert.strictEqual(dms.filter(([id]) => id === 'E9').length, 1, 'Elite : prévenu aussi');
+    assert.deepStrictEqual(kicks, [], 'personne retiré du serveur');
 
-    // C2 reprend son abonnement : le rôle revient.
+    // C2 reprend son abonnement : le rôle revient, Free retiré.
     membres.get('C2').roles.cache.set.add(ROLES.community);
     await bob.suivreCarte();
     assert.strictEqual(cartes().find((c) => c.discord_id === 'C2').perdu_le, null);
-
-    // 16 jours plus tard : C1 retiré du serveur.
+    assert.ok(!membres.get('C2').roles.cache.set.has(ROLES.free));
     now = new Date('2026-12-17T10:00:00Z');
     await bob.suivreCarte();
-    assert.deepStrictEqual(kicks, ['C1']);
-    assert.ok(cartes().find((c) => c.discord_id === 'C1').termine_le);
+    assert.deepStrictEqual(kicks, []);
 
     const page = await (await m.get('/admin/membres', { cookie: cookieSession(ADMIN, 'admin') })).text();
     assert.match(page, /pseudo_C2/);
@@ -780,7 +754,7 @@ test('rôle donné à la main : Bob demande au coach Oui ou Non ; Oui ouvre le s
     ajouter('M2', [ROLES.community]);
     await bob.suivreCarte();
     assert.strictEqual(versAdmin().length, 2);
-    assert.match(versAdmin()[1][1], /pseudo_M2[\s\S]*Overmaxx Community[\s\S]*Si c'est un paiement par carte sur Whop, réponds Oui/);
+    assert.match(versAdmin()[1][1], /pseudo_M2[\s\S]*Overmaxx Space[\s\S]*Si c'est un paiement par carte sur Whop, réponds Oui/);
     const admin = { cookie: cookieSession(ADMIN, 'coach') };
     let page = await (await m.get('/admin/a-traiter', admin)).text();
     assert.match(page, /pseudo_M2[\s\S]*Rôle donné à la main[\s\S]*data-cat="acces">Accès au site/);
@@ -830,32 +804,6 @@ test('rôle donné à la main : Bob demande au coach Oui ou Non ; Oui ouvre le s
     assert.match(urls(versAdmin()[3][2])[0], /retour=%2Fadmin%2Fa-traiter%23acces$/);
     page = await (await m.get('/admin/a-traiter', admin)).text();
     assert.strictEqual((page.match(/action="\/admin\/acces\/community\/N\d"/g) || []).length, 6);
-  } finally { await m.fermer(); }
-});
-
-test('Deux serveurs : à la fin de l\'attente, retiré du serveur membres, gardé sur le serveur gratuit (rôle d\'attente)', async () => {
-  const m = await monter();
-  try {
-    m.config.discord.serveurAttenteId = 'ANCIEN';
-    m.config.discord.roleAttenteAncien = 'ROLE_ANCIEN';
-    m.config.lienDiscord = 'https://discord.gg/gratuit';
-    const mb = await inscrire(m, 'awa@example.com', { discordId: 'U1' });
-    const fin = new Date(mb.acces_jusqu_au).getTime();
-    const b = await monterBob(m, new Date(fin + 1000));
-    b.d.ajouter('U1', [ROLES.community]);
-    // L'ancien serveur : U1 y est déjà.
-    const ancien = new Set();
-    b.d.client.guilds = { fetch: async (id) => { assert.strictEqual(id, 'ANCIEN'); return { members: { fetch: async (x) => {
-      if (x !== 'U1') throw new Error('absent');
-      return { roles: { cache: { has: (r) => ancien.has(r) }, add: async (r) => ancien.add(r) } };
-    } } }; } };
-    await b.bob.expirations();
-    assert.match(b.d.dms.find(([id]) => id === 'U1')[1], /retiré du serveur des membres \(tu restes le bienvenu sur le serveur gratuit\)/);
-    b.aller(fin + 15 * JOUR + 1000);
-    await b.bob.expirations();
-    assert.deepStrictEqual(b.d.kicks, ['U1']);
-    assert.ok(ancien.has('ROLE_ANCIEN'), 'rôle d\'attente donné sur l\'ancien serveur');
-    assert.ok(b.d.dms.some(([id, t]) => id === 'U1' && /Tu restes sur le \*\*serveur gratuit\*\*/.test(t)));
   } finally { await m.fermer(); }
 });
 

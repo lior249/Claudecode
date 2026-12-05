@@ -38,6 +38,11 @@ function creerCommandes({ db, saspay, whop, config, envoyerEmail, surPaiement, m
     invitation: db.prepare('SELECT * FROM invitations_elite WHERE token = ?'),
     insererInvitation: db.prepare('INSERT INTO invitations_elite (token, note, cree_le) VALUES (?, ?, ?)'),
     utiliserInvitation: db.prepare('UPDATE invitations_elite SET utilisee_le = ?, ref_commande = ? WHERE token = ? AND utilisee_le IS NULL'),
+    codeParPalier: db.prepare('SELECT * FROM codes_reduction WHERE discord_id = ? AND palier = ?'),
+    codeReduction: db.prepare('SELECT * FROM codes_reduction WHERE code = ?'),
+    insererCode: db.prepare('INSERT INTO codes_reduction (code, discord_id, palier, pourcentage, cree_le) VALUES (?, ?, ?, ?, ?)'),
+    appliquerCode: db.prepare('UPDATE codes_reduction SET applique_le = ? WHERE code = ? AND applique_le IS NULL'),
+    meilleureReduction: db.prepare('SELECT MAX(pourcentage) AS p FROM codes_reduction WHERE discord_id = ? AND applique_le IS NOT NULL'),
   };
 
   const offre = (programme) => {
@@ -76,7 +81,8 @@ function creerCommandes({ db, saspay, whop, config, envoyerEmail, surPaiement, m
         }
         if (cmd.invitation_token) q.utiliserInvitation.run(iso, cmd.ref, cmd.invitation_token);
       } else if (membre) {
-        q.prolongerMembre.run(finDans(o.dureeJours, membre.acces_jusqu_au), membre.whop_membership_id ? o.dureeJours : 0, iso, membre.id);
+        const jours = o.dureeRenouvellementJours || o.dureeJours;
+        q.prolongerMembre.run(finDans(jours, membre.acces_jusqu_au), membre.whop_membership_id ? jours : 0, iso, membre.id);
         q.rouvrirWhop.run(iso, membre.id);
       }
       // Payé en étant connecté avec Discord : le membre est relié à ce compte (plus besoin de /lier).
@@ -110,15 +116,44 @@ function creerCommandes({ db, saspay, whop, config, envoyerEmail, surPaiement, m
     membreParId(id) { return q.membreParId.get(id) || null; },
     membresParDiscord(discordId) { return q.membresParDiscord.all(discordId); },
 
-    // Montant à payer : prix d'entrée actuel, ou prix de renouvellement garanti du membre.
-    montantPour(programme, type, email) {
+    // Montant à payer. Accompagnement : 497 € une fois. Chaque mois (Space, ou Elite après les 2 mois) :
+    // prix mensuel, moins la réduction de club du membre (GOAT −50 %, 5K −75 %, 10K −100 %).
+    montantPour(programme, type, email, discordId) {
       const o = offre(programme);
-      if (type === 'inscription') return Number(o.prixEntree).toFixed(2);
+      const mensuel = type !== 'inscription' || programme === 'community';
+      if (!mensuel) return Number(o.prixEntree).toFixed(2);
       const m = this.membre(programme, email);
-      return Number((m && m.prix_renouvellement) || o.prixRenouvellement).toFixed(2);
+      const pct = this.reductionPour((m && m.discord_id) || discordId);
+      return Math.max(0, Math.round(Number(o.prixRenouvellement) * (100 - pct) / 100)).toFixed(2);
     },
 
-    // Renouvellement possible avant la fin de l'accès, ou pendant la période d'attente (Community : 15 jours).
+    // ----- Réductions de club : un code personnel par membre et par palier -----
+    reductionPour(discordId) {
+      if (!discordId) return 0;
+      return Number((q.meilleureReduction.get(String(discordId)) || {}).p || 0);
+    },
+    codeReduction(discordId, palier) {
+      const pct = (config.reductions && config.reductions.paliers || {})[palier];
+      if (!discordId || !pct) return null;
+      const existant = q.codeParPalier.get(String(discordId), palier);
+      if (existant) return existant;
+      const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      for (let essai = 0; essai < 5; essai++) {
+        const code = `${palier.toUpperCase()}-${Array.from(crypto.randomBytes(6), (o) => ALPHA[o % ALPHA.length]).join('')}`;
+        try { q.insererCode.run(code, String(discordId), palier, pct, maintenant().toISOString()); return q.codeReduction.get(code); }
+        catch { /* code déjà pris : on réessaie */ }
+      }
+      throw new Error('Code de réduction impossible à créer');
+    },
+    // Le code n'est valable que pour le compte Discord à qui il a été donné.
+    appliquerCode(code, discordId) {
+      const c = q.codeReduction.get(String(code || '').trim().toUpperCase());
+      if (!c || c.discord_id !== String(discordId)) return { ok: false, raison: 'Ce code ne correspond pas à ton compte.' };
+      q.appliquerCode.run(maintenant().toISOString(), c.code);
+      return { ok: true, code: q.codeReduction.get(c.code), pourcentage: this.reductionPour(discordId) };
+    },
+
+    // Renouvellement possible tant que l'accès est actif (sans paiement à la fin : membre Free tout de suite).
     peutRenouveler(programme, email) {
       const m = this.membre(programme, email);
       const limite = m && new Date(m.acces_jusqu_au).getTime() + (offre(programme).graceJours || 0) * JOUR_MS;
@@ -138,7 +173,8 @@ function creerCommandes({ db, saspay, whop, config, envoyerEmail, surPaiement, m
     async demarrer({ programme = 'community', type, email, nom, telephone, invitationToken, discordId, discordPseudo }) {
       const o = offre(programme);
       const ref = crypto.randomBytes(16).toString('base64url');
-      const montant = this.montantPour(programme, type, email);
+      const montant = this.montantPour(programme, type, email, discordId);
+      if (Number(montant) <= 0) throw new Error('Rien à payer : ta réduction couvre tout le mois.');
       q.insererCommande.run(ref, programme, type, email, nom, telephone || null, montant, config.devise,
         invitationToken || null, maintenant().toISOString(), discordId || null, discordPseudo || null);
 

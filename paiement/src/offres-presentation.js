@@ -1,11 +1,11 @@
 'use strict';
 
-// Les deux offres, telles qu'elles sont présentées : le message de Bob (serveur gratuit) et les pages de présentation.
+// Les deux offres, telles qu'elles sont présentées : le message de Floh (serveur gratuit) et les pages de présentation.
 const OBJECTIF = 'Génère 1 500 € par mois avec TikTok en 45 jours.';
 const OFFRES = {
   community: {
-    titre: 'Communauté privée',
-    nomProduit: 'Overmaxx Community',
+    titre: 'Communauté privée · 30 €/mois',
+    nomProduit: 'Overmaxx Space',
     emoji: '🔒',
     phrase: 'Tout ce qu\'il faut pour lancer ton compte et générer tes premiers revenus.',
     avantages: [
@@ -19,7 +19,7 @@ const OFFRES = {
     suite: '/community', // après la vidéo : connexion Discord puis paiement
   },
   elite: {
-    titre: 'Accompagnement one-on-one',
+    titre: 'Accompagnement one-on-one · 497 € pour 2 mois',
     nomProduit: 'Overmaxx Elite',
     emoji: '👑',
     phrase: 'Fais-toi guider étape par étape pour atteindre la monétisation en moins de 2 semaines et générer 2 000 € par mois.',
