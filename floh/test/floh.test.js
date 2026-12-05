@@ -132,7 +132,7 @@ test('heure locale', () => {
   assert.deepEqual(heureLocale(t, 'Europe/Paris'), { jour: '2026-12-05', minutes: 20 * 60 + 50 });
 });
 
-test('parcours complet : poster, compléter, valider le soir, actualiser', () => {
+test('parcours complet : poster, compléter, valider, publier, mention de 18 h', () => {
   let t = Date.UTC(2026, 11, 5, 10, 0);
   const f = creerFloh({ maintenant: () => t });
   const r = f.nouveauResultat({ messageId: 'm1', salonId: 's', auteurId: 'u1', pseudo: 'Germa', description: 'Ma vidéo : 1,2M vues et 40$' });
@@ -163,7 +163,7 @@ test('parcours complet : poster, compléter, valider le soir, actualiser', () =>
   t = Date.UTC(2026, 11, 5, 17, 30);
   assert.equal(f.doitRappeler(), true);
   assert.equal(f.doitRappeler(), false);
-  assert.deepEqual(f.enAttente(), { aDecider: 3, approuves: 0, refuses: 0 });
+  assert.deepEqual(f.enAttente(), { aDecider: 3, wins: 0 });
   assert.deepEqual(f.aDecider().map((x) => x.id), [r.id, r2.id, r3.id]);
 
   // Validé : le classement et le club sont à jour tout de suite.
@@ -176,39 +176,41 @@ test('parcours complet : poster, compléter, valider le soir, actualiser', () =>
   assert.match(f.decider(r4.id, 'approuve').erreur, /pas prêt/);
   // Le membre ne peut plus modifier un résultat vérifié.
   assert.match(f.completer(r.id, 'u1', { vues: '1', abonnes: '1', dollars: '1' }).erreur, /déjà été vérifié/);
-  // Tu corriges un chiffre avant d'actualiser.
+  // Tu corriges un chiffre après coup.
   assert.equal(f.corriger(r.id, { vues: '1,3M', abonnes: '800', dollars: '1100' }).resultat.dollars, 1100);
   assert.equal(f.membre('u1').total_dollars, 1100);
   // Annuler retire le résultat du classement (et du club) ; revalider le remet.
   assert.deepEqual(f.decider(r.id, 'complet').club, { id: 'u1', avant: 'goat', apres: null });
   assert.equal(f.membre('u1').total_dollars, 0);
   assert.deepEqual(f.decider(r.id, 'approuve').club, { id: 'u1', avant: null, apres: 'goat' });
-  assert.deepEqual(f.enAttente(), { aDecider: 0, approuves: 2, refuses: 1 });
+  assert.deepEqual(f.enAttente(), { aDecider: 0, wins: 0 });
 
-  // Tu peux annuler une décision avant la mise à jour.
+  // Tu peux annuler une décision à tout moment.
   assert.equal(f.decider(r2.id, 'complet').resultat.statut, 'complet');
   assert.equal(f.decider(r2.id, 'approuve').resultat.statut, 'approuve');
 
-  // 18 h : la mise à jour du jour, une seule fois.
-  t = Date.UTC(2026, 11, 5, 17, 59);
-  assert.equal(f.doitActualiser(), false);
-  t = Date.UTC(2026, 11, 5, 18, 0);
-  assert.equal(f.doitActualiser(), true);
-  assert.equal(f.doitActualiser(), false);
-
-  const a = f.actualiser({ niveauDe: (id) => (id === 'u1' ? 'accompagnement' : 'community'), pseudoDe: (id) => (id === 'u1' ? 'Germa' : null) });
-  assert.equal(a.approuves, 2);
-  assert.equal(a.refuses, 1);
-  assert.deepEqual(a.wins.map((w) => [w.resultat.pseudo, w.champ, w.valeur, w.niveau]), [['Germa', 'dollars', 1100, 'accompagnement']]);
-  assert.equal(f.membre('u1').total_dollars, 1100);
-  assert.equal(f.membre('u1').niveau, 'accompagnement');
+  // Le gros win de Germa est publié dès la validation (Floh note le message et le salon).
+  f.noterWin(r.id, 'w1', 'elite');
+  assert.deepEqual(f.enAttente(), { aDecider: 0, wins: 1 });
+  assert.deepEqual(f.salonsAAnnoncer(), ['elite']);
   assert.equal(f.membre('u1').record_vues, 1300000);
   assert.deepEqual(f.membresClasses().map((x) => x.pseudo).sort(), ['Germa', 'Zero']);
-  // Le lendemain à 18 h, sans rien de nouveau approuvé : pas de mise à jour.
+
+  // 18 h : une seule mention par salon win, une fois par jour.
+  t = Date.UTC(2026, 11, 5, 17, 59);
+  assert.equal(f.doitAnnoncer(), false);
+  t = Date.UTC(2026, 11, 5, 18, 0);
+  assert.equal(f.doitAnnoncer(), true);
+  f.marquerAnnonces();
+  assert.equal(f.doitAnnoncer(), false);
+  assert.deepEqual(f.salonsAAnnoncer(), []);
+  // Le lendemain à 18 h, sans nouveau gros win : pas de mention.
   t = Date.UTC(2026, 11, 6, 18, 0);
-  assert.equal(f.doitActualiser(), false);
+  assert.equal(f.doitAnnoncer(), false);
   assert.equal(f.doitRappeler(), false);
-  assert.match(f.decider(r.id, 'refuse').erreur, /déjà été publié/);
+  // Annuler la validation retire le gros win.
+  f.noterWin(r.id, null, null);
+  assert.equal(f.resultat(r.id).win_id, null);
 
   // Un 2e résultat le lendemain : le total s'additionne, le record reste le plus haut.
   const r5 = f.nouveauResultat({ messageId: 'm5', salonId: 's', auteurId: 'u1', pseudo: 'Germa', description: 'encore' });
@@ -216,8 +218,6 @@ test('parcours complet : poster, compléter, valider le soir, actualiser', () =>
   assert.deepEqual(f.decider(r5.id, 'approuve').club, { id: 'u1', avant: 'goat', apres: '5k' });
   assert.equal(f.membre('u1').total_dollars, 5100);
   assert.equal(f.membre('u1').record_vues, 1300000);
-  const b = f.actualiser({ niveauDe: () => 'accompagnement' });
-  assert.deepEqual(b.wins.map((w) => w.champ), ['dollars']);
 
   // Le résultat oublié : un rappel au bout de 24 h, une seule fois.
   // Les résultats du salon de test ne comptent jamais.
@@ -229,13 +229,13 @@ test('parcours complet : poster, compléter, valider le soir, actualiser', () =>
   assert.deepEqual(f.aRelancer(), []);
   // Message supprimé : le résultat ne compte plus ; déjà classé : il reste.
   assert.equal(f.supprimerMessage('m4').statut, 'supprime');
-  // Un résultat validé mais pas encore publié, supprimé par le membre : il sort du classement.
+  // Un résultat validé, supprimé par le membre : il reste dans le classement.
   const r6 = f.nouveauResultat({ messageId: 'm6', salonId: 's', auteurId: 'u2', pseudo: 'Zero', description: 'x' });
   f.completer(r6.id, 'u2', { vues: '1000', abonnes: '0', dollars: '300' });
   f.decider(r6.id, 'approuve');
   assert.equal(f.membre('u2').total_dollars, 300);
-  assert.deepEqual(f.supprimerMessage('m6').club, { id: 'u2', avant: null, apres: null });
-  assert.equal(f.membre('u2').total_dollars, 0);
+  assert.equal(f.supprimerMessage('m6'), null);
+  assert.equal(f.membre('u2').total_dollars, 300);
   assert.equal(f.supprimerMessage('m1'), null);
 });
 
@@ -267,12 +267,11 @@ test('commandes et réponses Discord', () => {
   assert.deepEqual(ids(reponseResultat({ ...base, statut: 'approuve' })), []);
   // Tes boutons de coach, sur la carte du salon de notifications.
   const { carteNotif } = require('../src/bot');
-  const r = { ...base, pseudo: 'Germa', description: 'Ma vidéo', salon_id: 's', message_id: 'm', applique: 0 };
-  const n = carteNotif({ ...r, statut: 'complet' }, { guildId: 'g', heureMaj: '18 h' });
+  const r = { ...base, pseudo: 'Germa', description: 'Ma vidéo', salon_id: 's', message_id: 'm' };
+  const n = carteNotif({ ...r, statut: 'complet' }, { guildId: 'g' });
   assert.deepEqual(ids(n), [['floh:ok:7', 'floh:modif:7', 'floh:corr:7', 'floh:non:7', 'https://discord.com/channels/g/s/m']]);
   assert.match(n.embeds[0].description, /Gros win/);
-  const ok = carteNotif({ ...r, statut: 'approuve' }, { guildId: 'g', heureMaj: '18 h' });
-  assert.match(ok.embeds[0].title, /Validé · dans le classement · gros win publié à 18 h/);
+  const ok = carteNotif({ ...r, statut: 'approuve', win_id: 'w' }, { guildId: 'g' });
+  assert.match(ok.embeds[0].title, /Validé · dans le classement · gros win publié/);
   assert.deepEqual(ids(ok), [['floh:annuler:7', 'https://discord.com/channels/g/s/m']]);
-  assert.deepEqual(ids(carteNotif({ ...r, statut: 'approuve', applique: 1 }, { guildId: 'g', heureMaj: '18 h' })), [['https://discord.com/channels/g/s/m']]);
 });

@@ -1,6 +1,6 @@
 'use strict';
-// Floh sur Discord : écoute les résultats, fiches à remplir, notifications au coach, mise à jour du jour,
-// classement, gros wins, clubs, et un salon de test.
+// Floh sur Discord : écoute les résultats, fiches à remplir, notifications au coach, gros wins publiés dès
+// la validation, mention de 18 h, classement, clubs, ⭐ sur les anciens posts, et un salon de test.
 const {
   Client, GatewayIntentBits, Partials, Events, ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder,
   TextInputBuilder, TextInputStyle, ChannelType, LabelBuilder, FileUploadBuilder, AttachmentBuilder, PermissionFlagsBits, SlashCommandBuilder, MessageFlags,
@@ -41,7 +41,7 @@ function commandes() {
   for (const [nom, , desc] of ROLES) configurer.addRoleOption((o) => o.setName(nom).setDescription(desc));
   return [
     configurer,
-    new SlashCommandBuilder().setName('valider').setDescription('Voir les résultats à valider et publier les gros wins maintenant')
+    new SlashCommandBuilder().setName('valider').setDescription('Voir les résultats à valider')
       .setDefaultMemberPermissions(PermissionFlagsBits.Administrator).setDMPermission(false),
     new SlashCommandBuilder().setName('classement').setDescription('Republier le classement Overmaxx 30 (sans rien ajouter)')
       .setDefaultMemberPermissions(PermissionFlagsBits.Administrator).setDMPermission(false),
@@ -85,17 +85,17 @@ function reponseResultat(r) {
 }
 
 // La carte d'un résultat dans ton salon de notifications, avec tes boutons de coach.
-function carteNotif(r, { guildId, images = [], heureMaj }) {
+function carteNotif(r, { guildId, images = [] }) {
   const win = grosWin(r);
   const etat = {
     complet: ['⏳ À valider', 0xf0b232],
-    approuve: [r.applique ? '✅ Validé · gros win publié' : `✅ Validé · dans le classement${win ? ` · gros win publié à ${heureMaj}` : ''}`, 0x2f9e5b],
+    approuve: [`✅ Validé · dans le classement${r.win_id ? ' · gros win publié' : ''}`, 0x2f9e5b],
     refuse: ['❌ Refusé', 0x5c5f66],
     supprime: ['🗑️ Post supprimé par le membre', 0x5c5f66],
   }[r.statut] || ['⏳ En cours', 0xf0b232];
   const boutons = r.statut === 'complet'
     ? [bouton(`floh:ok:${r.id}`, 'Valider', ButtonStyle.Success), bouton(`floh:modif:${r.id}`, 'Demander une modification', ButtonStyle.Primary), bouton(`floh:corr:${r.id}`, 'Corriger'), bouton(`floh:non:${r.id}`, 'Refuser', ButtonStyle.Danger)]
-    : (['approuve', 'refuse'].includes(r.statut) && !r.applique ? [bouton(`floh:annuler:${r.id}`, 'Annuler ma décision')] : []);
+    : (['approuve', 'refuse'].includes(r.statut) ? [bouton(`floh:annuler:${r.id}`, 'Annuler ma décision')] : []);
   return {
     embeds: galerie({
       color: etat[1],
@@ -178,7 +178,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
     if (voulu) await m.react(voulu).catch(() => {});
   }
 
-  const carte = async (r) => carteNotif(r, { guildId: config.guildId, images: await imagesDe(r, { duPostSeulement: true }), heureMaj });
+  const carte = async (r) => carteNotif(r, { guildId: config.guildId, images: await imagesDe(r, { duPostSeulement: true }) });
   async function majNotif(r, pieces) {
     const m = r.notif_id ? await message(R('salon_notifications'), r.notif_id) : null;
     if (m) await m.edit({ content: m.content, ...(await carte(r)), ...(pieces?.length ? { attachments: [], files: pieces } : {}) }).catch(() => {});
@@ -213,7 +213,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
         description: r.description.slice(0, 2000) || '—',
       }, images, lienPost(config.guildId, r)),
       components: [rangee(upgrade && lien(`https://discord.com/channels/${config.guildId}/${upgrade}`, offre.bouton), lien(lienPost(config.guildId, r), 'Voir le post'))],
-      // Pas d'@everyone sur chaque win : un seul, à la fin de la mise à jour.
+      // Pas d'@everyone sur chaque win : un seul par salon, à 18 h.
       allowedMentions: test ? { parse: [] } : { users: [r.auteur_id] },
     });
     for (const e of REACTIONS) await m.react(e).catch(() => {});
@@ -258,45 +258,37 @@ function demarrerBot({ floh: f, config, journal = console }) {
     await publierClassement().catch((e) => journal.error('Floh : classement', e.message));
   }
 
-  async function actualiser() {
+  // Dès que tu valides : un gros win part tout de suite dans le salon win du membre (Elite → accompagnement, Space ou gratuit → l'autre).
+  async function publierGrosWin(r) {
+    if (r.test || r.statut !== 'approuve' || r.win_id || !grosWin(r)) return null;
     const g = await serveur();
-    const enCours = f.db.prepare("SELECT DISTINCT auteur_id FROM resultats WHERE statut = 'approuve' AND applique = 0").all().map((x) => x.auteur_id);
-    const membres = new Map();
-    for (const id of enCours) membres.set(id, await g.members.fetch(id).catch(() => null));
-    const res = f.actualiser({ niveauDe: (id) => niveauDuMembre(membres.get(id)), pseudoDe: (id) => membres.get(id)?.displayName || null });
-    const soucis = [];
-
-    for (const r of res.decides) await majNotif(r);
-
-    const salonsWins = new Set();
-    for (const w of res.wins) {
-      const s = await salon(R((NIVEAUX[w.niveau] || NIVEAUX.gratuit).salon));
-      if (!s) { soucis.push(`gros win de ${w.resultat.pseudo} non publié : salon win non réglé`); continue; }
-      try { await publierWin(s, w.resultat, w.niveau); salonsWins.add(s); } catch (e) { soucis.push(`gros win de ${w.resultat.pseudo} : ${e.message}`); }
-    }
-    // Une fois tous les wins envoyés : un seul @everyone par salon win.
-    for (const s of salonsWins) {
-      await s.send({ content: '🔥 Les résultats viennent d\'être mis à jour ! Venez voir ceux qui ont fait les meilleures stats du serveur ces dernières 24 h 👆 @everyone', allowedMentions: { parse: ['everyone'] } })
-        .catch((e) => soucis.push(`annonce dans #${s.name} : ${e.message}`));
-    }
-
-    const erreur = await publierClassement();
-    if (erreur) soucis.push(erreur);
-    return { res, soucis };
+    const membre = await g.members.fetch(r.auteur_id).catch(() => null);
+    const niveau = niveauDuMembre(membre) || 'gratuit';
+    if (membre) f.majNiveau(r.auteur_id, niveau, membre.displayName);
+    const s = await salon(R((NIVEAUX[niveau] || NIVEAUX.gratuit).salon));
+    if (!s) return `gros win de ${r.pseudo} non publié : salon win non réglé (/configurer).`;
+    try {
+      const m = await publierWin(s, r, niveau);
+      f.noterWin(r.id, m.id, s.id);
+      return null;
+    } catch (e) { return `gros win de ${r.pseudo} : ${e.message}`; }
+  }
+  // Validation annulée : le gros win publié est retiré du salon win.
+  async function retirerGrosWin(r) {
+    if (!r.win_id) return;
+    await (await message(r.win_salon, r.win_id))?.delete().catch(() => {});
+    f.noterWin(r.id, null, null);
   }
 
-  const resume = ({ res, soucis }) => ({
-    embeds: [{
-      color: 0x2f9e5b,
-      title: '🏆 Mise à jour du jour',
-      description: [
-        `**${res.approuves}** résultat(s) validé(s), **${res.refuses}** refusé(s) depuis la dernière mise à jour.`,
-        `**${res.wins.length}** gros win(s) publié(s).`,
-        soucis.length ? `\n⚠️ ${soucis.join('\n⚠️ ')}` : null,
-      ].filter(Boolean).join('\n'),
-    }],
-    allowedMentions: { parse: [] },
-  });
+  // 18 h : un seul @everyone par salon win qui a reçu des gros wins depuis la dernière mention.
+  async function annoncer() {
+    for (const id of f.salonsAAnnoncer()) {
+      const s = await salon(id);
+      await s?.send({ content: '🔥 Les résultats viennent d\'être mis à jour ! Venez voir ceux qui ont fait les meilleures stats du serveur ces dernières 24 h 👆 @everyone', allowedMentions: { parse: ['everyone'] } })
+        .catch((e) => journal.error('Floh : mention de 18 h', e.message));
+    }
+    f.marquerAnnonces();
+  }
 
   // ---------- La minute : rappel, mise à jour du jour, relances ----------
   async function tic() {
@@ -308,11 +300,11 @@ function demarrerBot({ floh: f, config, journal = console }) {
         const liste = f.aDecider();
         const lignes = liste.slice(0, 25).map((r) => `• **${r.pseudo}** 👉 ${lienCarte(r)}`);
         await notifier({
-          content: [`${mentionAdmin().content || ''} ⏰ **${liste.length}** résultat(s) à valider avant la mise à jour de ${heureMaj} :`.trim(), ...lignes, liste.length > 25 ? `… et ${liste.length - 25} autre(s).` : null].filter(Boolean).join('\n'),
+          content: [`${mentionAdmin().content || ''} ⏰ **${liste.length}** résultat(s) à valider avant la mention de ${heureMaj} :`.trim(), ...lignes, liste.length > 25 ? `… et ${liste.length - 25} autre(s).` : null].filter(Boolean).join('\n'),
           allowedMentions: mentionAdmin().allowedMentions || { parse: [] },
         });
       }
-      if (f.doitActualiser()) await notifier(resume(await actualiser()));
+      if (f.doitAnnoncer()) await annoncer();
       for (const r of f.aRelancer()) {
         const u = await client.users.fetch(r.auteur_id).catch(() => null);
         await u?.send(`Hey ! Il manque les détails de ton résultat posté hier 👉 ${lienPost(config.guildId, r)}\nAppuie sur « Compléter mon résultat » sous ton post pour entrer dans le classement.`).catch(() => {});
@@ -348,12 +340,13 @@ function demarrerBot({ floh: f, config, journal = console }) {
     } catch (e) { journal.error('Floh : nouveau résultat', e.message); }
   });
 
-  // Tu retires le ✅ d'un post validé : la validation est annulée (tant que le gros win n'est pas parti).
+  // Tu retires le ✅ d'un post validé : la validation est annulée, et le gros win publié est retiré.
   async function retraitValidation(messageId) {
     const r = f.parMessage(messageId);
-    if (!r || r.test || r.statut !== 'approuve' || r.applique) return;
+    if (!r || r.test || r.statut !== 'approuve') return;
     const res = f.decider(r.id, 'complet');
     if (res.erreur) return;
+    await retirerGrosWin(r);
     await marquer(res.resultat);
     await signalerResultat(res.resultat);
     await apresChangement(res.club);
@@ -369,13 +362,30 @@ function demarrerBot({ floh: f, config, journal = console }) {
     retraitValidation(msg.id).catch((e) => journal.error('Floh : réactions retirées', e.message));
   });
 
+  // Un ancien post (avant Floh, ou pas suivi) : tu ajoutes ⭐ dessus, Floh demande à l'auteur de le compléter.
+  // C'est facultatif pour le membre ; une fois rempli, le résultat suit le parcours normal.
+  async function etoile(reaction, user) {
+    if (reaction.emoji?.name !== '⭐' || user.bot || !estAdmin(user.id)) return;
+    if (reaction.partial) await reaction.fetch();
+    const msg = reaction.message.partial ? await reaction.message.fetch() : reaction.message;
+    if (!msg.guild || msg.guild.id !== config.guildId || msg.author?.bot) return;
+    if (msg.channelId === R('salon_test')) return;
+    const r = f.nouveauResultat({ messageId: msg.id, salonId: msg.channelId, auteurId: msg.author.id, pseudo: msg.member?.displayName || msg.author.username, description: msg.content, test: false });
+    if (r.statut !== 'incomplet' || r.reponse_id) return;
+    const rep = await msg.reply({ ...reponseResultat(r), allowedMentions: { parse: [], repliedUser: false } }).catch(() => null);
+    if (rep) f.noterReponse(r.id, rep.id);
+    await msg.author.send(`⭐ Le coach a remarqué ton résultat 👉 ${lienPost(config.guildId, r)}\nViens le compléter (bouton « Compléter mon résultat » sous ton post) pour qu'il entre dans le classement et parte dans les gros wins. C'est facultatif.`).catch(() => {});
+  }
+  client.on(Events.MessageReactionAdd, (reaction, user) => {
+    etoile(reaction, user).catch((e) => journal.error('Floh : ⭐', e.message));
+  });
+
   client.on(Events.MessageDelete, async (msg) => {
     try {
       const r = f.supprimerMessage(msg.id);
       if (!r) return;
       if (r.reponse_id) await (await message(r.salon_id, r.reponse_id))?.delete().catch(() => {});
       await majNotif(r);
-      await apresChangement(r.club);
     } catch (e) { journal.error('Floh : message supprimé', e.message); }
   });
 
@@ -402,9 +412,8 @@ function demarrerBot({ floh: f, config, journal = console }) {
         content: [
           `**${liste.length}** résultat(s) à vérifier${liste.length ? ' (valide-les sur leur carte, dans ton salon de notifications) :' : '.'}`,
           ...lignes,
-          `\n**${a.approuves}** approuvé(s) et **${a.refuses}** refusé(s) validé(s) depuis la dernière mise à jour (déjà dans le classement). Les gros wins partent à ${heureMaj}.`,
+          `\n**${a.wins}** gros win(s) publié(s) depuis la dernière mention : le @everyone part à ${heureMaj}.`,
         ].join('\n'),
-        components: a.approuves + a.refuses ? [rangee(bouton('floh:maintenant', 'Publier les gros wins maintenant', ButtonStyle.Success))] : [],
         flags: EPHEMERE,
       });
     }
@@ -485,6 +494,9 @@ function demarrerBot({ floh: f, config, journal = console }) {
       await i.message.delete().catch(() => {});
       f.noterNotif(res.resultat.id, null);
       await marquer(res.resultat);
+      // Validé et gros win : publié tout de suite dans le salon win ; annulé ou refusé : retiré s'il était parti.
+      const soucis = res.resultat.statut === 'approuve' ? await publierGrosWin(res.resultat) : (await retirerGrosWin(res.resultat), null);
+      if (soucis) await i.followUp({ content: `⚠️ ${soucis}`, flags: EPHEMERE }).catch(() => {});
       return apresChangement(res.club);
     }
     if (action === 'modif') {
@@ -499,10 +511,6 @@ function demarrerBot({ floh: f, config, journal = console }) {
       return i.showModal(new ModalBuilder().setCustomId(`floh:corrige:${id}`).setTitle(`Corriger : ${r.pseudo}`.slice(0, 45)).addComponents(
         champ('vues', 'Vues', r.vues), champ('abonnes', 'Abonnés', r.abonnes), champ('dollars', 'Dollars ($)', r.dollars),
       ));
-    }
-    if (action === 'maintenant') {
-      await i.update({ content: '⏳ Mise à jour en cours…', components: [] });
-      return i.editReply({ content: '', ...resume(await actualiser()) });
     }
   }
 

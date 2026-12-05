@@ -19,10 +19,12 @@ Le bot s'appelle **Floh** (Flohbot). Il remplace tous les anciens bots (Bob, Plu
 ## 2. La validation
 
 1. Une fois le résultat rempli, la réponse de Floh disparaît de #wins-free : il ne reste que le post, avec ❗ (en attente) puis ✅ (validé). Le résultat reste enregistré.
-2. Chaque résultat rempli arrive sous forme de **carte dans ton salon de notifications** (privé), avec une mention. Boutons : **Valider**, **Demander une modification** (ton message est envoyé au membre, et le bouton « Modifier mon résultat » revient sous son post), **Corriger**, **Refuser**, **Voir le post**. Une fois ta décision prise, la carte disparaît. Pour annuler une validation, retire le ✅ du post : le résultat sort du classement, le ❗ revient et une nouvelle carte arrive (jusqu'à 18 h).
+2. Chaque résultat rempli arrive sous forme de **carte dans ton salon de notifications** (privé), avec une mention. Boutons : **Valider**, **Demander une modification** (ton message est envoyé au membre, et le bouton « Modifier mon résultat » revient sous son post), **Corriger**, **Refuser**, **Voir le post**. Une fois ta décision prise, la carte disparaît. Pour annuler une validation, retire le ✅ du post : le résultat sort du classement, son gros win est retiré du salon win, le ❗ revient et une nouvelle carte arrive.
 3. À **17 h 30 (GMT)**, s'il reste des résultats pas encore validés, Floh te le rappelle dans ce salon, avec un lien vers chaque carte.
-4. **Dès que tu valides** (ou annules, ou corriges) : totaux, rôle de club et classement #ranking-stats à jour tout de suite, sans aucune mention.
-5. À **18 h (GMT)** : les gros wins validés depuis la veille sont publiés, puis **un seul @everyone** par salon win. C'est la seule mention de la journée. `/valider` permet de les publier tout de suite.
+4. **Dès que tu valides** (ou annules, ou corriges) : totaux, rôle de club et classement #ranking-stats à jour tout de suite, sans aucune mention. Si c'est un gros win, il est **publié tout de suite** dans le salon win du membre (Elite → #wins-elite, Space ou gratuit → #wins-ovm). Sinon, il compte seulement dans le classement.
+5. À **18 h (GMT)** : **un seul @everyone** dans chaque salon win qui a reçu des gros wins depuis la dernière mention. C'est la seule mention de la journée.
+6. **Un ancien post** (avant Floh, ou pas suivi) : ajoute la réaction ⭐ dessus. Floh répond sous le post avec « Compléter mon résultat » et envoie un message privé à l'auteur pour l'inviter à le compléter (facultatif). Ensuite, même parcours.
+7. **Un post supprimé** par le membre : s'il était validé, le résultat reste dans le classement ; sinon il ne compte plus.
 
 ## 2 bis. Le salon de test
 
@@ -69,7 +71,7 @@ Les pseudos sont coupés à 10 caractères pour que les colonnes tiennent sur t�
 
 ## 6. Les gros wins
 
-Un résultat approuvé est un gros win s'il atteint **au moins un palier** : **100 000 vues**, **500 abonnés** ou **50 $** en une seule vidéo. Floh le publie à la mise à jour de 18 h :
+Un résultat approuvé est un gros win s'il atteint **au moins un palier** : **100 000 vues**, **500 abonnés** ou **50 $** en une seule vidéo. Floh le publie dès que tu le valides :
 - membre gratuit ou Community (rôle Space) : **#wins-ovm** ;
 - accompagnement (rôle Elite) : **#wins-elite**.
 
@@ -86,7 +88,7 @@ Les images (la capture du post et celles ajoutées dans la fenêtre, 4 au plus) 
    - l'accroche (5 formulations par cas, tirées au hasard) ;
    - une phrase selon le niveau (5 par niveau) ;
    - l'appel à l'action : « 👉 Tu veux des résultats pareils ? Rejoins l'accompagnement. » pour un membre Elite, « … Rejoins la formation. » pour les autres ;
-   - pas d'@everyone sur chaque win : à 18 h, une fois tous les wins envoyés, **un seul @everyone** par salon win (« Les résultats viennent d'être mis à jour ! Venez voir ceux qui ont fait les meilleures stats du serveur ces dernières 24 h 👆 ») ;
+   - pas d'@everyone sur chaque win : à 18 h, **un seul @everyone** par salon win qui a reçu des wins (« Les résultats viennent d'être mis à jour ! Venez voir ceux qui ont fait les meilleures stats du serveur ces dernières 24 h 👆 ») ;
 2. une seule carte : le texte du membre, copié tel quel, et sa capture. Pas de tableau de chiffres. La barre de la carte prend la couleur du rôle le plus haut du membre (Elite bleu, Space rouge, $5k et $10k Club jaune…) ;
 3. les boutons **Rejoindre l'accompagnement maintenant** ou **Rejoindre la formation maintenant** (vers le salon upgrade), et **Voir le post** ;
 4. les réactions 😱 🔥 🚀 👍.

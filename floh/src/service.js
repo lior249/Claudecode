@@ -42,6 +42,10 @@ function ouvrirBase(fichier) {
   const colonnes = db.prepare('PRAGMA table_info(resultats)').all().map((c) => c.name);
   if (!colonnes.includes('test')) db.exec('ALTER TABLE resultats ADD COLUMN test INTEGER NOT NULL DEFAULT 0');
   if (!colonnes.includes('notif_id')) db.exec('ALTER TABLE resultats ADD COLUMN notif_id TEXT');
+  // Le gros win publié pour ce résultat (message et salon), et s'il a déjà eu sa mention de 18 h.
+  if (!colonnes.includes('win_id')) db.exec('ALTER TABLE resultats ADD COLUMN win_id TEXT');
+  if (!colonnes.includes('win_salon')) db.exec('ALTER TABLE resultats ADD COLUMN win_salon TEXT');
+  if (!colonnes.includes('annonce')) db.exec('ALTER TABLE resultats ADD COLUMN annonce INTEGER NOT NULL DEFAULT 0');
   return db;
 }
 
@@ -107,14 +111,18 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
     return { resultat: resultat(r.id) };
   }
 
-  // Le message d'origine a été supprimé : le résultat ne compte plus (sauf s'il est déjà dans le classement).
+  // Un post supprimé : s'il n'était pas encore validé, il ne compte plus. Validé, il reste dans le classement.
   function supprimerMessage(messageId) {
     const r = parMessage(messageId);
-    if (!r || r.applique) return null;
+    if (!r || ['approuve', 'refuse', 'supprime'].includes(r.statut)) return null;
     db.prepare("UPDATE resultats SET statut = 'supprime' WHERE id = ?").run(r.id);
-    const club = r.statut === 'approuve' ? recalculer(r.auteur_id) : null;
-    return { ...resultat(r.id), club };
+    return resultat(r.id);
   }
+
+  // Les gros wins publiés dès la validation ; la mention de 18 h les annonce ensuite.
+  const noterWin = (id, winId, salonId) => db.prepare('UPDATE resultats SET win_id = ?, win_salon = ?, annonce = 0 WHERE id = ?').run(winId ? String(winId) : null, salonId ? String(salonId) : null, Number(id));
+  const salonsAAnnoncer = () => db.prepare('SELECT DISTINCT win_salon FROM resultats WHERE win_id IS NOT NULL AND annonce = 0').all().map((x) => x.win_salon);
+  const marquerAnnonces = () => db.prepare('UPDATE resultats SET annonce = 1 WHERE win_id IS NOT NULL AND annonce = 0').run();
 
   // Les totaux et records d'un membre, recalculés à partir de ses résultats validés.
   // Renvoie son club avant et après.
@@ -134,20 +142,18 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
   }
 
   const aDecider = () => db.prepare("SELECT * FROM resultats WHERE statut = 'complet' AND test = 0 ORDER BY complete_le, id").all();
-  const decidesNonAppliques = () => db.prepare("SELECT * FROM resultats WHERE statut IN ('approuve', 'refuse') AND applique = 0 ORDER BY decide_le, id").all();
-
+  // Ce qui attend : les résultats à valider, et les gros wins publiés qui attendent la mention de 18 h.
   function enAttente() {
-    const d = decidesNonAppliques();
-    return { aDecider: aDecider().length, approuves: d.filter((r) => r.statut === 'approuve').length, refuses: d.filter((r) => r.statut === 'refuse').length };
+    const wins = db.prepare('SELECT COUNT(*) AS n FROM resultats WHERE win_id IS NOT NULL AND annonce = 0').get().n;
+    return { aDecider: aDecider().length, wins };
   }
 
-  // Ta décision sur un résultat (modifiable tant que le classement n'est pas actualisé).
+  // Ta décision sur un résultat (modifiable à tout moment).
   // decision : 'approuve', 'refuse', ou 'complet' pour annuler ta décision.
   function decider(id, decision) {
     const r = resultat(id);
     if (!r || r.test) return { erreur: 'Résultat introuvable.' };
     if (!['approuve', 'refuse', 'complet'].includes(decision)) return { erreur: 'Décision inconnue.' };
-    if (r.applique) return { erreur: 'Ce résultat a déjà été publié à la mise à jour : il ne se modifie plus.' };
     if (!['complet', 'approuve', 'refuse'].includes(r.statut)) return { erreur: 'Ce résultat n\'est pas prêt.' };
     db.prepare('UPDATE resultats SET statut = ?, decide_le = ? WHERE id = ?').run(decision, maintenant(), r.id);
     // Le classement compte les résultats validés tout de suite.
@@ -158,7 +164,7 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
   // Tu corriges les chiffres d'un membre avant d'approuver.
   function corriger(id, champs) {
     const r = resultat(id);
-    if (!r || r.applique || !['complet', 'approuve', 'refuse'].includes(r.statut)) return { erreur: 'Ce résultat ne peut plus être corrigé.' };
+    if (!r || !['complet', 'approuve', 'refuse'].includes(r.statut)) return { erreur: 'Ce résultat ne peut plus être corrigé.' };
     const chiffres = {};
     for (const c of ['vues', 'abonnes', 'dollars']) {
       const n = lireNombre(champs[c]);
@@ -168,28 +174,6 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
     db.prepare('UPDATE resultats SET vues = ?, abonnes = ?, dollars = ? WHERE id = ?').run(chiffres.vues, chiffres.abonnes, chiffres.dollars, r.id);
     const club = r.statut === 'approuve' ? recalculer(r.auteur_id, r.pseudo) : null;
     return { resultat: resultat(r.id), club };
-  }
-
-  // La mise à jour de 18 h : les gros wins des résultats validés depuis la dernière fois.
-  // (Les totaux, les clubs et le classement, eux, sont à jour dès la validation.)
-  // niveauDe(id) donne l'appartenance actuelle du membre (accompagnement, community ou gratuit).
-  function actualiser({ niveauDe = () => null, pseudoDe = () => null } = {}) {
-    const decides = decidesNonAppliques();
-    const approuves = decides.filter((r) => r.statut === 'approuve');
-    for (const id of new Set(approuves.map((r) => r.auteur_id))) {
-      const niveau = niveauDe(id);
-      const pseudo = pseudoDe(id);
-      if (niveau) db.prepare('UPDATE membres SET niveau = ? WHERE id = ?').run(niveau, id);
-      if (pseudo) db.prepare('UPDATE membres SET pseudo = ? WHERE id = ?').run(pseudo, id);
-    }
-    const wins = [];
-    for (const r of approuves) {
-      const champ = grosWin(r);
-      if (champ) wins.push({ resultat: r, champ, valeur: r[champ], niveau: membre(r.auteur_id)?.niveau || 'gratuit' });
-    }
-    if (decides.length) db.prepare(`UPDATE resultats SET applique = 1 WHERE id IN (${decides.map(() => '?').join(',')})`).run(...decides.map((r) => r.id));
-    regler('derniere_actualisation', maintenant());
-    return { approuves: approuves.length, refuses: decides.length - approuves.length, decides: decides.map((r) => resultat(r.id)), wins };
   }
 
   const membresClasses = () => db.prepare('SELECT * FROM membres WHERE nb_resultats > 0').all();
@@ -204,14 +188,12 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
     return true;
   }
 
-  // La mise à jour du jour (18 h par défaut) : une fois par jour. Vrai s'il y a des résultats approuvés à ajouter.
-  // Ce que tu approuves après l'heure attend la mise à jour du lendemain.
-  function doitActualiser() {
+  // 18 h : une fois par jour, vrai s'il y a des gros wins publiés depuis la dernière mention.
+  function doitAnnoncer() {
     const { jour, minutes } = heureLocale(maintenant(), fuseau);
     if (minutes < minutesMaj || reglage('derniere_maj') === jour) return false;
     regler('derniere_maj', jour);
-    const a = enAttente();
-    return a.approuves + a.refuses > 0;
+    return salonsAAnnoncer().length > 0;
   }
 
   // Les résultats sans chiffres depuis 24 h : un rappel, une seule fois.
@@ -227,7 +209,7 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
 
   return {
     db, reglage, regler, resultat, parMessage, nouveauResultat, prerempli, completer, supprimerMessage,
-    aDecider, enAttente, decider, corriger, recalculer, actualiser, membresClasses, membre, doitRappeler, doitActualiser, aRelancer, noterReponse, noterNotif, majNiveau,
+    aDecider, enAttente, decider, corriger, recalculer, membresClasses, membre, doitRappeler, doitAnnoncer, aRelancer, noterReponse, noterNotif, majNiveau, noterWin, salonsAAnnoncer, marquerAnnonces,
   };
 }
 

@@ -98,7 +98,7 @@ Floh doit pouvoir écrire et ajouter des réactions dans tous ces salons, et men
 
 **Toi, à tout moment, dans ton salon de notifications** : chaque résultat rempli y arrive sous forme de carte (texte, chiffres, captures), avec une mention pour la notification sur ton téléphone.
 - **Valider**, **Demander une modification** (tu écris ce qu'il doit changer : Floh le lui envoie en privé et remet un bouton « Modifier mon résultat » sous son post ; sa carte se met à jour quand il corrige), **Corriger** les chiffres toi-même, ou **Refuser**.
-- Une fois ta décision prise, la carte disparaît. Pour **annuler une validation**, retire le ✅ du post (appui long sur la réaction ✅, puis retire celle de Floh) : le résultat sort du classement, le ❗ revient et une nouvelle carte arrive chez toi. Possible jusqu'à la publication de 18 h.
+- Une fois ta décision prise, la carte disparaît. Pour **annuler une validation**, retire le ✅ du post (appui long sur la réaction ✅, puis retire celle de Floh) : le résultat sort du classement, le ❗ revient et une nouvelle carte arrive chez toi. Si son gros win était publié, il est retiré du salon win.
 - À **17 h 30**, s'il reste des résultats pas encore validés, Floh t'envoie un rappel dans ce même salon, avec un lien vers chaque carte.
 
 **Dès que tu valides** (ou annules, ou corriges) un résultat :
@@ -106,9 +106,15 @@ Floh doit pouvoir écrire et ajouter des réactions dans tous ces salons, et men
 - son rôle de club est mis à jour (GOAT, 5K club, 10K club) ;
 - le classement Overmaxx 30 se met à jour tout seul dans #ranking-stats, sans aucun message ni mention.
 
-**À 18 h (GMT), la mise à jour du jour** : les gros wins (100 000 vues, 500 abonnés ou 50 $ en une vidéo) validés depuis la veille sont publiés à la suite dans #wins-ovm ou #wins-elite, sans @everyone. Une fois tout envoyé, **un seul @everyone** par salon win : « Les résultats viennent d'être mis à jour ! Venez voir ceux qui ont fait les meilleures stats du serveur ces dernières 24 h ». C'est la seule mention de la journée.
+**Un gros win** (100 000 vues, 500 abonnés ou 50 $ en une vidéo) est **publié dès que tu le valides**, sans @everyone : dans #wins-elite si l'auteur a le rôle Elite, sinon dans #wins-ovm. Un résultat plus petit compte seulement dans le classement.
 
-Le classement est toujours affiché dans #ranking-stats, même avant le premier résultat. Ce que tu valides après 18 h part avec les gros wins du lendemain.
+**À 18 h (GMT)** : **un seul @everyone** dans chaque salon win qui a reçu des gros wins depuis la dernière mention : « Les résultats viennent d'être mis à jour ! Venez voir ceux qui ont fait les meilleures stats du serveur ces dernières 24 h ». C'est la seule mention de la journée.
+
+**Un ancien post** (posté avant Floh, ou que Floh n'a pas suivi) : ajoute la réaction ⭐ dessus. Floh répond sous le post avec « Compléter mon résultat » et envoie un message privé à l'auteur pour l'inviter à le compléter. C'est facultatif pour lui ; s'il le remplit, il suit le parcours normal (carte, validation, gros win).
+
+**Un post supprimé** par le membre : s'il était déjà validé, le résultat reste dans le classement.
+
+Le classement est toujours affiché dans #ranking-stats, même avant le premier résultat.
 
 **Un gros win publié**, c'est :
 1. un seul message compact : l'accroche (l'argent passe toujours en premier : « @Lucas vient de faire **250 $** pour **400 000 vues** et **800 abonnés** ! » ; sans argent, les vues ; sinon les abonnés ; les abonnés s'ajoutent dès 500), une phrase selon le niveau du membre, puis l'appel à l'action : « 👉 Tu veux des résultats pareils ? Rejoins l'accompagnement. » (membre Elite) ou « … Rejoins la formation. » (les autres). Pas d'@everyone sur chaque win ;
@@ -119,7 +125,7 @@ Le classement est toujours affiché dans #ranking-stats, même avant le premier 
 **Le salon de test** : poste un résultat dans ton salon de test, remplis-le, puis appuie sur « Confirmer et voir l'aperçu ». Floh publie dans le salon de test le gros win exactement comme il serait publié, sans mentionner personne. Rien n'est compté, et il n'apparaît pas dans le rappel.
 
 **Commandes (réservées à toi)** :
-- `/valider` : la liste des résultats à valider, et un bouton pour publier les gros wins tout de suite sans attendre 18 h ;
+- `/valider` : la liste des résultats à valider ;
 - `/classement` : republier le classement sans rien ajouter (par exemple après avoir changé un rôle) ;
 - `/configurer` : changer un salon ou un rôle.
 
