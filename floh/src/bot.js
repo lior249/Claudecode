@@ -8,7 +8,7 @@ const {
 const { groupes, dollars } = require('./nombres');
 const { NIVEAUX, CLUBS, PALIERS, AIDE_RESULTAT, clubDe, rangClub, grosWin, carteClassement, carteRecords, classement, messageWin, messageTrophee, messageTrophees, messageReduction, moisDuRevenu, nomMois } = require('./logique');
 
-const { carteConcours, messageGain, lireLots, SUIVIS } = require('./concours');
+const { carteConcours, messageGain, annonceFin, lireLots, SUIVIS } = require('./concours');
 const BANNIERE_CONCOURS = require('node:path').join(__dirname, 'assets', 'challenge.png');
 
 const EPHEMERE = MessageFlags.Ephemeral;
@@ -313,18 +313,14 @@ function demarrerBot({ floh: f, config, journal = console }) {
     const classement = f.concours.classement(c, qui);
     const res = f.concours.terminer(c.id, qui);
     if (!res) return;
+    // Le message du concours : résultat final, plus de 🚀 (on ne participe plus) ; il disparaît 3 jours après.
     const m = await message(c.salon_id, c.message_id);
     await m?.edit({ embeds: embedsConcours(res.concours, { gagnants: res.gagnants, classement }), allowedMentions: { parse: [] } }).catch(() => {});
+    await m?.reactions.removeAll().catch(() => {});
     const s = await salon(c.salon_id);
     if (s) {
-      await s.send({
-        content: res.gagnants.length
-          ? `🏁 **${c.titre}** est terminé ! Bravo à ${res.gagnants.map((g) => `<@${g.discord_id}>`).join(', ')} 🎉
-Vos gains vous attendent dans ${R('salon_winners') ? `<#${R('salon_winners')}>` : 'winners-deal'}.`
-          : `🏁 **${c.titre}** est terminé. Personne n'a marqué de points cette fois-ci : rendez-vous au prochain concours !`,
-        ...(m ? { reply: { messageReference: m.id, failIfNotExists: false } } : {}),
-        allowedMentions: { users: res.gagnants.map((g) => g.discord_id) },
-      }).catch((e) => journal.error('Floh : fin du concours', e.message));
+      await s.send({ content: annonceFin(res.concours, res.gagnants, R('salon_winners')), allowedMentions: { users: res.gagnants.map((g) => g.discord_id) } })
+        .catch((e) => journal.error('Floh : fin du concours', e.message));
     }
     await livrerGains();
   }
@@ -541,6 +537,10 @@ Vos gains vous attendent dans ${R('salon_winners') ? `<#${R('salon_winners')}>` 
       }
       if (f.doitAnnoncer()) await annoncer();
       for (const c of f.concours.aTerminer()) await terminerConcours(c);
+      for (const c of f.concours.aRetirer()) {
+        await (await message(c.salon_id, c.message_id))?.delete().catch(() => {});
+        f.concours.noterRetire(c.id);
+      }
       if (f.concours.aLivrer().length) await livrerGains();
       await rafraichirConcours();
       for (const r of f.aRelancer()) {

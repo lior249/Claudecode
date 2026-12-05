@@ -460,5 +460,13 @@ test('concours au mérite : lots par place, classement des participants (🚀) s
   const msg = messageGain(fin.concours, k.gagnant(c.id, 1));
   assert.match(msg, /<@u2>/); assert.match(msg, /−100 %\*\* sur la formation pendant \*\*6 mois/); assert.match(msg, /WIN-ABCDEF/);
   k.noterFil(c.id, 1, 'fil1');
+  // L'annonce reste ; le message du concours disparaît 3 jours après la fin.
+  const { annonceFin } = require('../src/concours');
+  assert.match(annonceFin(fin.concours, fin.gagnants, 'w1'), /terminé[\s\S]*🥇 <@u2> · 2 000 000 vues → \*\*−100 %[\s\S]*<#w1>/);
+  assert.equal(k.aRetirer().length, 0);
+  t += 3 * 86400000;
+  assert.deepEqual(k.aRetirer().map((x) => x.id), [c.id]);
+  k.noterRetire(c.id);
+  assert.equal(k.aRetirer().length, 0);
   assert.deepEqual(k.aLivrer().map((g) => g.rang), [2]);
 });

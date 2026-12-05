@@ -51,6 +51,8 @@ function creerConcours(db, maintenant) {
       pct INTEGER NOT NULL, mois INTEGER NOT NULL, code TEXT, lien TEXT, fil_id TEXT, ferme_le INTEGER,
       PRIMARY KEY (concours_id, rang)
     );`);
+  // Message du concours supprimé (3 jours après la fin) : il ne reste que l'annonce des gagnants.
+  if (!db.prepare('PRAGMA table_info(concours)').all().some((x) => x.name === 'retire_le')) db.exec('ALTER TABLE concours ADD COLUMN retire_le INTEGER');
   const lire = (c) => (c ? { ...c, lots: JSON.parse(c.lots) } : null);
   const un = (id) => lire(db.prepare('SELECT * FROM concours WHERE id = ?').get(Number(id)));
 
@@ -74,6 +76,9 @@ function creerConcours(db, maintenant) {
       db.prepare('UPDATE concours SET salon_id = ?, message_id = ? WHERE id = ?').run(String(salonId), String(messageId), Number(id));
     },
     enCours: () => db.prepare("SELECT * FROM concours WHERE statut = 'en_cours' ORDER BY fin").all().map(lire),
+    // Terminés depuis 3 jours : leur message disparaît.
+    aRetirer: (delai = 3 * 86400000) => db.prepare("SELECT * FROM concours WHERE statut = 'termine' AND retire_le IS NULL AND message_id IS NOT NULL AND fin <= ?").all(maintenant() - delai).map(lire),
+    noterRetire(id) { db.prepare('UPDATE concours SET retire_le = ? WHERE id = ?').run(maintenant(), Number(id)); },
     aTerminer: () => db.prepare("SELECT * FROM concours WHERE statut = 'en_cours' AND fin <= ? AND message_id IS NOT NULL").all(maintenant()).map(lire),
     // Le classement du concours : les résultats standard postés pendant le concours et validés, des participants (🚀).
     classement(c, participants = null) {
@@ -141,6 +146,17 @@ function carteConcours(c, { classement = [], gagnants = null } = {}) {
   return { title: `${gagnants ? '🏁 ' : ''}${c.titre}`.slice(0, 256), color: gagnants ? 0x5c5f66 : 0xc8f23a, description: lignes.filter((x) => x !== null).join('\n').slice(0, 4000), ...(c.image ? { image: { url: c.image } } : {}) };
 }
 
+// L'annonce de fin (elle reste quand le message du concours disparaît) : les gagnants, leur score et leur lot.
+function annonceFin(c, gagnants, salonWinners) {
+  if (!gagnants.length) return `🏁 **${c.titre}** est terminé. Personne n'a marqué de points cette fois-ci : rendez-vous au prochain concours !`;
+  return [
+    `🏁 **${c.titre}** est terminé ! Bravo aux gagnants 🎉`,
+    ...gagnants.map((g, k) => `${MEDAILLES[k] || '🏅'} <@${g.discord_id}> · ${valeur(c, g.score)} → ${texteLot(g)}`),
+    '',
+    `Vos gains vous attendent dans ${salonWinners ? `<#${salonWinners}>` : 'winners-deal'}.`,
+  ].join('\n');
+}
+
 // Le message du gagnant, dans son fil privé de winners-deal.
 function messageGain(c, g) {
   return [
@@ -154,4 +170,4 @@ function messageGain(c, g) {
   ].join('\n');
 }
 
-module.exports = { creerConcours, carteConcours, messageGain, lireLots, SUIVIS, place, texteLot };
+module.exports = { creerConcours, carteConcours, messageGain, annonceFin, lireLots, SUIVIS, place, texteLot };
