@@ -12,9 +12,9 @@ const EPHEMERE = MessageFlags.Ephemeral;
 const REACTIONS = ['😱', '🔥', '🚀', '👍'];
 // L'appel à l'action sous un gros win, selon le produit qui a mené à ce résultat.
 const OFFRES = {
-  accompagnement: { cta: "👉 **Tu veux des résultats pareils ? Rejoins l'accompagnement.**", bouton: "Rejoindre l'accompagnement maintenant" },
-  community: { cta: '👉 **Tu veux des résultats pareils ? Rejoins la formation.**', bouton: 'Rejoindre la formation maintenant' },
-  gratuit: { cta: '👉 **Tu veux des résultats pareils ? Rejoins la formation.**', bouton: 'Rejoindre la formation maintenant' },
+  accompagnement: { cta: "👉 **Tu veux des résultats pareils ? Rejoins l'accompagnement.**", trophee: "👉 **Tu veux apprendre à faire pareil ? Rejoins l'accompagnement.**", bouton: "Rejoindre l'accompagnement maintenant" },
+  community: { cta: '👉 **Tu veux des résultats pareils ? Rejoins la formation.**', trophee: '👉 **Tu veux apprendre à faire pareil ? Rejoins la formation.**', bouton: 'Rejoindre la formation maintenant' },
+  gratuit: { cta: '👉 **Tu veux des résultats pareils ? Rejoins la formation.**', trophee: '👉 **Tu veux apprendre à faire pareil ? Rejoins la formation.**', bouton: 'Rejoindre la formation maintenant' },
 };
 const SALONS = [
   ['resultats', 'salon_resultats', 'Le salon où les membres postent leurs résultats'],
@@ -278,6 +278,9 @@ function demarrerBot({ floh: f, config, journal = console }) {
       // Un seul message : la mention, la liste des trophées, les cartes entières côte à côte (une seule image,
       // 4 trophées au plus ; au-delà, une image de plus) et le bouton vers le profil du membre (sa Trophy room).
       const profil = `${config.siteUrl}/classement/${encodeURIComponent(r.auteur_id)}`;
+      // Comme sous les wins : l'accroche et le bouton du salon upgrade, selon le salon du membre.
+      const offre = OFFRES[niveau] || OFFRES.gratuit;
+      const upgrade = R('salon_upgrade');
       const paquets = [];
       for (let i = 0; i < miens.length; i += 4) paquets.push(miens.slice(i, i + 4));
       for (const [i, paquet] of paquets.entries()) {
@@ -289,9 +292,10 @@ function demarrerBot({ floh: f, config, journal = console }) {
         } catch (e) { journal.error('Floh : cartes des trophées', e.message); }
         const premier = i === 0;
         await s.send({
-          ...(premier ? { content: messageTrophees(`<@${r.auteur_id}>`, miens) } : {}),
+          ...(premier ? { content: `${messageTrophees(`<@${r.auteur_id}>`, miens)}${paquets.length === 1 ? `\n\n${offre.trophee}` : ''}` } : {}),
+          ...(!premier && i === paquets.length - 1 ? { content: offre.trophee } : {}),
           ...(fichier ? { files: [fichier], embeds: [{ url: profil, color: 0xc8f23a, image: { url: `attachment://${fichier.name}` } }] } : {}),
-          ...(i === paquets.length - 1 ? { components: [rangee(lien(profil, 'Voir tous les trophées de ce membre'))] } : {}),
+          ...(i === paquets.length - 1 ? { components: [rangee(upgrade && lien(`https://discord.com/channels/${config.guildId}/${upgrade}`, offre.bouton), lien(profil, 'Voir tous les trophées de ce membre'))] } : {}),
           allowedMentions: premier ? { users: [r.auteur_id] } : { parse: [] },
         });
       }
