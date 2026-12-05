@@ -10,6 +10,12 @@ const { NIVEAUX, CLUBS, PALIERS, AIDE_RESULTAT, grosWin, casDuWin, carteClasseme
 
 const EPHEMERE = MessageFlags.Ephemeral;
 const REACTIONS = ['😱', '🔥', '🚀', '👍'];
+// L'appel à l'action sous un gros win, selon le produit qui a mené à ce résultat.
+const OFFRES = {
+  accompagnement: { cta: "👉 **Tu veux des résultats pareils ? Rejoins l'accompagnement.**", bouton: "Rejoindre l'accompagnement maintenant" },
+  community: { cta: '👉 **Tu veux des résultats pareils ? Rejoins la formation.**', bouton: 'Rejoindre la formation maintenant' },
+  gratuit: { cta: '👉 **Tu veux des résultats pareils ? Rejoins la formation.**', bouton: 'Rejoindre la formation maintenant' },
+};
 const SALONS = [
   ['resultats', 'salon_resultats', 'Le salon où les membres postent leurs résultats'],
   ['stats', 'salon_stats', 'Le salon du classement Overmaxx 30'],
@@ -176,22 +182,17 @@ function demarrerBot({ floh: f, config, journal = console }) {
     const enTete = test
       ? `🧪 **Aperçu (test)** · en vrai, publié dans ${R(n.salon) ? `<#${R(n.salon)}>` : `le salon ${n.salon.replace('salon_', '')} (non réglé)`}, avec @everyone. Ici, personne n'est mentionné.\n${grosWin(r) ? '' : `ℹ️ Ce résultat n'atteint aucun palier (${groupes(PALIERS.vues)} vues, ${PALIERS.abonnes} abonnés ou ${PALIERS.dollars} $) : en vrai, il compterait dans le classement mais ne serait pas publié.\n`}\n`
       : '';
+    const offre = OFFRES[niveau] || OFFRES.gratuit;
     const m = await s.send({
-      content: `${enTete}@everyone\n${messageWin(niveau, `<@${r.auteur_id}>`, r)}`,
-      embeds: [
-        { color: n.couleur, author: { name: membre?.displayName || r.pseudo, icon_url: membre?.displayAvatarURL() }, description: r.description.slice(0, 2000) || '—' },
-        {
-          color: n.couleur,
-          title: '📊 Le résultat',
-          fields: [
-            { name: '💵 Dollars', value: dollars(r.dollars), inline: true },
-            { name: '👁️ Vues', value: groupes(r.vues), inline: true },
-            { name: '👥 Abonnés', value: groupes(r.abonnes), inline: true },
-          ],
-          image: image ? { url: image } : undefined,
-        },
-      ],
-      components: [rangee(upgrade && lien(`https://discord.com/channels/${config.guildId}/${upgrade}`, '⬆️ Upgrade'), lien(lienPost(config.guildId, r), 'Voir le post'))],
+      content: `${enTete}${messageWin(niveau, `<@${r.auteur_id}>`, r)}\n${offre.cta}\n\n@everyone`,
+      // Une seule carte : le texte du membre et sa capture, dans la couleur de son rôle.
+      embeds: [{
+        color: membre?.displayColor || n.couleur,
+        author: { name: membre?.displayName || r.pseudo, icon_url: membre?.displayAvatarURL() },
+        description: r.description.slice(0, 2000) || '—',
+        image: image ? { url: image } : undefined,
+      }],
+      components: [rangee(upgrade && lien(`https://discord.com/channels/${config.guildId}/${upgrade}`, offre.bouton), lien(lienPost(config.guildId, r), 'Voir le post'))],
       allowedMentions: test ? { parse: [] } : { parse: ['everyone'], users: [r.auteur_id] },
     });
     for (const e of REACTIONS) await m.react(e).catch(() => {});

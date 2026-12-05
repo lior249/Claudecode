@@ -109,10 +109,10 @@ Floh doit pouvoir écrire et ajouter des réactions dans tous ces salons, et men
 Ce que tu approuves après 18 h passe le lendemain.
 
 **Un gros win publié**, c'est :
-1. un message qui mentionne @everyone et le membre. L'argent passe toujours en premier : « @Lucas vient de faire **250 $** pour **400 000 vues** ! ». Sans argent : les vues, sinon les abonnés. Puis une phrase selon son niveau (gratuit, Community, accompagnement). 5 formulations pour chaque cas, tirées au hasard ;
-2. une carte avec le commentaire du membre, copié tel quel ;
-3. une carte avec le résultat (dollars, vues, abonnés) et sa capture ;
-4. les boutons « ⬆️ Upgrade » et « Voir le post », et les réactions 😱 🔥 🚀 👍.
+1. un message : l'accroche (l'argent passe toujours en premier : « @Lucas vient de faire **250 $** pour **400 000 vues** ! » ; sans argent, les vues ; sinon les abonnés), une phrase selon le niveau du membre, puis l'appel à l'action : « Tu veux des résultats pareils ? Rejoins l'accompagnement » (membre Elite) ou « … Rejoins la formation » (les autres). @everyone tout en bas ;
+2. une seule carte : le texte du membre, copié tel quel, et sa capture. La barre de la carte prend la couleur du rôle du membre (Elite bleu, Space rouge, clubs jaune…) ;
+3. les boutons « Rejoindre l'accompagnement maintenant » ou « Rejoindre la formation maintenant » (vers le salon upgrade), et « Voir le post » ;
+4. les réactions 😱 🔥 🚀 👍.
 
 **Le salon de test** : poste un résultat dans ton salon de test, remplis-le, puis appuie sur « Confirmer et voir l'aperçu ». Floh publie dans le salon de test le gros win exactement comme il serait publié, sans mentionner personne. Rien n'est compté, rien n'arrive dans tes notifications.
 

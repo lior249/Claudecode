@@ -79,14 +79,14 @@ Un résultat approuvé est un gros win s'il atteint **au moins un palier** : **1
 - Sinon, les abonnés : « @membre vient de gagner **800 abonnés** en une seule vidéo ! »
 
 **La publication :**
-1. un message : @everyone, l'accroche (5 formulations par cas, tirées au hasard), puis une phrase selon le niveau (5 par niveau) :
-   - gratuit : « Même avec la formation gratuite, ce genre de résultat est possible… » ;
-   - Community : « Voilà ce qu'une bonne formation et une bonne communauté permettent de faire… » ;
-   - accompagnement : « Voilà ce qu'un suivi personnalisé, rien que pour toi, peut te permettre d'obtenir… » ;
-2. une carte avec le commentaire du membre, copié tel quel ;
-3. une carte avec le résultat (dollars, vues, abonnés) et sa capture ;
-4. les boutons **⬆️ Upgrade** (vers le salon upgrade) et **Voir le post** ;
-5. les réactions 😱 🔥 🚀 👍.
+1. un message :
+   - l'accroche (5 formulations par cas, tirées au hasard) ;
+   - une phrase selon le niveau (5 par niveau) ;
+   - l'appel à l'action : « 👉 Tu veux des résultats pareils ? Rejoins l'accompagnement. » pour un membre Elite, « … Rejoins la formation. » pour les autres ;
+   - @everyone tout en bas ;
+2. une seule carte : le texte du membre, copié tel quel, et sa capture. Pas de tableau de chiffres. La barre de la carte prend la couleur du rôle le plus haut du membre (Elite bleu, Space rouge, $5k et $10k Club jaune…) ;
+3. les boutons **Rejoindre l'accompagnement maintenant** ou **Rejoindre la formation maintenant** (vers le salon upgrade), et **Voir le post** ;
+4. les réactions 😱 🔥 🚀 👍.
 
 Les 5 formulations de chaque cas sont dans `floh/src/logique.js`.
 
