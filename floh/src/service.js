@@ -222,7 +222,7 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
   }
 
   const noterNotif = (id, notifId) => db.prepare('UPDATE resultats SET notif_id = ? WHERE id = ?').run(String(notifId), Number(id));
-  const noterReponse = (id, reponseId) => db.prepare('UPDATE resultats SET reponse_id = ? WHERE id = ?').run(String(reponseId), Number(id));
+  const noterReponse = (id, reponseId) => db.prepare('UPDATE resultats SET reponse_id = ? WHERE id = ?').run(reponseId ? String(reponseId) : null, Number(id));
   const majNiveau = (id, niveau, pseudo) => db.prepare('UPDATE membres SET niveau = ?, pseudo = COALESCE(?, pseudo) WHERE id = ?').run(niveau, pseudo || null, String(id));
 
   return {

@@ -14,13 +14,13 @@ Le bot s'appelle **Floh** (Flohbot). Il remplace tous les anciens bots (Bob, Plu
    - l'exemple : « 🚀 J'ai fait 10k en une vidéo 🚀 J'ai posté cette vidéo il y a un mois sans y passer vraiment de temps, ça m'a pris 30 minutes environ. La vidéo n'a rien de spécial en elle-même, j'ai juste suivi les méthodes de la formation 👌 ».
 4. Puis « Remplir mon résultat » : la description, les **vues**, les **abonnés gagnés** et les **dollars** (facultatifs : vide = 0, mais au moins un chiffre), et jusqu'à **3 images en plus** de la capture du post. Floh pré-remplit ce qu'il a lu dans le message. Il n'y a pas de type à choisir : Floh décide seul de ce qui est mis en avant.
 5. Sur le post du membre : rien tant qu'il n'a pas rempli, ❗ une fois rempli (en attente de ton avis), ✅ dès que tu approuves.
-6. Le membre peut modifier tant que tu n'as pas décidé. Sans réponse au bout de 24 h : un rappel en message privé.
+ Sans réponse au bout de 24 h : un rappel en message privé.
 
 ## 2. La validation
 
-1. Tu valides **directement sous chaque post de #wins-free** : sous la réponse de Floh, tes boutons **Valider**, **Demander une modification** (ton message est envoyé au membre), **Corriger les chiffres** et **Refuser**. Les autres membres qui appuient dessus sont refusés. Tu peux annuler ta décision jusqu'à la mise à jour.
-2. Sur le post : ❗ en attente, ✅ une fois validé.
-3. À **17 h 30 (GMT)**, s'il reste des résultats pas encore validés, Floh t'envoie un rappel dans ton **salon de notifications** (privé), avec un lien vers chaque post.
+1. Une fois le résultat rempli, la réponse de Floh disparaît de #wins-free : il ne reste que le post, avec ❗ (en attente) puis ✅ (validé). Le résultat reste enregistré.
+2. Chaque résultat rempli arrive sous forme de **carte dans ton salon de notifications** (privé), avec une mention. Boutons : **Valider**, **Demander une modification** (ton message est envoyé au membre, et le bouton « Modifier mon résultat » revient sous son post), **Corriger**, **Refuser**, **Voir le post**. Tu peux annuler ta décision jusqu'à 18 h.
+3. À **17 h 30 (GMT)**, s'il reste des résultats pas encore validés, Floh te le rappelle dans ce salon, avec un lien vers chaque carte.
 4. **Dès que tu valides** (ou annules, ou corriges) : totaux, rôle de club et classement #ranking-stats à jour tout de suite, sans aucune mention.
 5. À **18 h (GMT)** : les gros wins validés depuis la veille sont publiés, puis **un seul @everyone** par salon win. C'est la seule mention de la journée. `/valider` permet de les publier tout de suite.
 
@@ -109,7 +109,7 @@ Les 5 formulations de chaque cas sont dans `floh/src/logique.js`.
 | `win_community` | #wins-ovm (le même salon que les gratuits) |
 | `win_accompagnement` | #wins-elite |
 | `upgrade` | le salon upgrade |
-| `notifications` | ton salon privé (le rappel de 17 h 30) |
+| `notifications` | ton salon privé (les cartes à valider et le rappel de 17 h 30) |
 | `test` | ton salon de test |
 | `role_accompagnement` | Elite |
 | `role_community` | Space |

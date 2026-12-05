@@ -258,14 +258,21 @@ test('commandes et réponses Discord', () => {
   const inc = reponseResultat({ ...base, statut: 'incomplet' });
   assert.match(inc.embeds[0].description, /<@42>/);
   assert.equal(inc.components[0].toJSON().components[0].custom_id, 'floh:completer:7');
-  assert.match(reponseResultat({ ...base, statut: 'complet' }).embeds[0].description, /120 000[\s\S]*800[\s\S]*50 \$[\s\S]*validation par le coach/);
-  assert.match(reponseResultat({ ...base, statut: 'refuse' }).embeds[0].description, /pas été retenu/);
+  assert.match(reponseResultat({ ...base, statut: 'complet' }).embeds[0].description, /demande une modification/);
   const t = reponseResultat({ ...base, statut: 'complet', test: 1 });
   assert.equal(t.components[0].toJSON().components[0].custom_id, 'floh:apercu:7');
-  // Sous le post : « Modifier mon résultat » pour le membre, puis les boutons du coach.
-  const ids = (rep) => rep.components.map((c) => c.toJSON().components.map((b) => b.custom_id));
-  assert.deepEqual(ids(reponseResultat({ ...base, statut: 'complet' })), [['floh:completer:7'], ['floh:ok:7', 'floh:modif:7', 'floh:corr:7', 'floh:non:7']]);
-  assert.deepEqual(ids(reponseResultat({ ...base, statut: 'approuve', applique: 0 })), [['floh:annuler:7']]);
-  assert.deepEqual(ids(reponseResultat({ ...base, statut: 'approuve', applique: 1 })), []);
-  assert.deepEqual(ids(reponseResultat({ ...base, statut: 'refuse', applique: 0 })), [['floh:annuler:7']]);
+  // Sous le post, seulement le bouton du membre (quand tu demandes une modification).
+  const ids = (rep) => rep.components.map((c) => c.toJSON().components.map((b) => b.custom_id || b.url));
+  assert.deepEqual(ids(reponseResultat({ ...base, statut: 'complet' })), [['floh:completer:7']]);
+  assert.deepEqual(ids(reponseResultat({ ...base, statut: 'approuve' })), []);
+  // Tes boutons de coach, sur la carte du salon de notifications.
+  const { carteNotif } = require('../src/bot');
+  const r = { ...base, pseudo: 'Germa', description: 'Ma vidéo', salon_id: 's', message_id: 'm', applique: 0 };
+  const n = carteNotif({ ...r, statut: 'complet' }, { guildId: 'g', heureMaj: '18 h' });
+  assert.deepEqual(ids(n), [['floh:ok:7', 'floh:modif:7', 'floh:corr:7', 'floh:non:7', 'https://discord.com/channels/g/s/m']]);
+  assert.match(n.embeds[0].description, /Gros win/);
+  const ok = carteNotif({ ...r, statut: 'approuve' }, { guildId: 'g', heureMaj: '18 h' });
+  assert.match(ok.embeds[0].title, /Validé · dans le classement · gros win publié à 18 h/);
+  assert.deepEqual(ids(ok), [['floh:annuler:7', 'https://discord.com/channels/g/s/m']]);
+  assert.deepEqual(ids(carteNotif({ ...r, statut: 'approuve', applique: 1 }, { guildId: 'g', heureMaj: '18 h' })), [['https://discord.com/channels/g/s/m']]);
 });

@@ -72,7 +72,7 @@ Dans n'importe quel salon d'OVM Space, tape `/configurer` et remplis :
 | `win_community` | #wins-ovm |
 | `win_accompagnement` | #wins-elite |
 | `upgrade` | ton salon upgrade (le bouton « ⬆️ Upgrade » sous les gros wins y mène) |
-| `notifications` | ton salon privé, pour le rappel de 17 h 30 (visible par toi et Floh) |
+| `notifications` | ton salon privé : les cartes à valider et le rappel de 17 h 30 (visible par toi et Floh) |
 | `test` | ton salon de test |
 | `role_accompagnement` | Elite |
 | `role_community` | Space |
@@ -92,13 +92,14 @@ Floh doit pouvoir écrire et ajouter des réactions dans tous ces salons, et men
 1. Floh répond « Compléter mon résultat ».
 2. Le bouton affiche d'abord, au membre seul, des conseils et un exemple (le temps passé, depuis quand c'est posté, le ressenti, un conseil), avec l'avertissement « Ne dévoile surtout pas ta niche ».
 3. Il appuie sur « Remplir mon résultat » : sa description, puis ses vues, ses abonnés gagnés et ses dollars (vide = 0, au moins un chiffre), et jusqu'à 3 images en plus de la capture de son post. Floh met automatiquement en avant l'argent, sinon les vues, sinon les abonnés.
-4. Sur son post, Floh ajoute ❗ (rempli, en attente de ton avis), puis ✅ dès que tu approuves.
-5. Il peut modifier tant que tu n'as pas décidé. Sans réponse au bout de 24 h, Floh lui envoie un rappel en privé.
+4. Sur son post, Floh ajoute ❗ (rempli, en attente de ton avis), puis ✅ dès que tu valides. Sans réponse au bout de 24 h, Floh lui envoie un rappel en privé.
 
-**Toi, à tout moment, directement sous chaque post de #wins-free** : sous la réponse de Floh, tes boutons de coach (les autres membres qui appuient dessus sont refusés).
-- **Valider**, **Demander une modification** (tu écris ce qu'il doit changer : Floh le lui envoie en privé, ou sous son post si ses messages privés sont fermés), **Corriger les chiffres** toi-même, ou **Refuser**.
+**Une fois le résultat rempli**, la réponse de Floh disparaît de #wins-free : il ne reste que le post du membre, avec ❗ (en attente) puis ✅ (validé). Le résultat, lui, reste enregistré.
+
+**Toi, à tout moment, dans ton salon de notifications** : chaque résultat rempli y arrive sous forme de carte (texte, chiffres, captures), avec une mention pour la notification sur ton téléphone.
+- **Valider**, **Demander une modification** (tu écris ce qu'il doit changer : Floh le lui envoie en privé et remet un bouton « Modifier mon résultat » sous son post ; sa carte se met à jour quand il corrige), **Corriger** les chiffres toi-même, ou **Refuser**.
 - Tu peux **annuler ta décision** jusqu'à la publication de 18 h.
-- À **17 h 30**, s'il reste des résultats pas encore validés, Floh t'envoie un rappel dans ton salon de notifications, avec un lien vers chaque post.
+- À **17 h 30**, s'il reste des résultats pas encore validés, Floh t'envoie un rappel dans ce même salon, avec un lien vers chaque carte.
 
 **Dès que tu valides** (ou annules, ou corriges) un résultat :
 - les totaux et les records du membre sont recalculés ;
