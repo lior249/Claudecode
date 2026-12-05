@@ -6,7 +6,7 @@ Le bot s'appelle **Floh** (Flohbot). Il remplace tous les anciens bots (Bob, Plu
 
 ## 1. Poster un résultat
 
-1. Le membre poste dans **#résultats** : une capture (ou vidéo) + une description de son résultat.
+1. Le membre poste dans **#wins-free** : une capture (ou vidéo) + une description de son résultat.
 2. Floh répond sous le message : « Ton résultat a l'air intéressant ! Donne-nous les chiffres » avec un bouton **Compléter mon résultat**.
    - Seul l'auteur peut cliquer.
    - Le bouton ouvre une fenêtre que **lui seul voit**, avec 3 champs : **vues**, **abonnés gagnés**, **dollars gagnés** (0 si rien).
@@ -68,9 +68,9 @@ Quand un résultat validé atteint **au moins un palier** : **100 000 vues**, **
 
 | Niveau du membre (selon son rôle) | Salon | Message sous le résultat | Lien en bas |
 |---|---|---|---|
-| Communauté gratuite | #win-gratuit | « Même avec la formation gratuite, on peut faire ce genre de résultat : il en est la preuve. » | la Community |
-| Community (payante) | #win-community | « Voici ce qu'une bonne formation et une bonne communauté permettent de faire. » | la Community |
-| Accompagnement | #win-accompagnement | « Voici ce qu'un suivi personnalisé, rien que pour toi, peut te permettre d'obtenir. » | l'Accompagnement |
+| Communauté gratuite | #wins-ovm | « Même avec la formation gratuite, on peut faire ce genre de résultat : il en est la preuve. » | la Community |
+| Community (payante, rôle Space) | #wins-ovm | « Voici ce qu'une bonne formation et une bonne communauté permettent de faire. » | la Community |
+| Accompagnement (rôle Elite) | #wins-elite | « Voici ce qu'un suivi personnalisé, rien que pour toi, peut te permettre d'obtenir. » | l'Accompagnement |
 
 - Le message mentionne **@everyone** et le membre.
 - Il met en avant **le chiffre le plus impressionnant** : celui qui dépasse le plus son palier. Par exemple : « @Lucas vient de faire 2,4 M de vues en une seule vidéo ! »
@@ -84,6 +84,19 @@ Quand un résultat validé atteint **au moins un palier** : **100 000 vues**, **
 - Tu crées l'application « Floh » sur le portail développeur Discord : la procédure est dans `floh/README.md`.
 
 ## 8. Les réglages
+
+| Réglage `/configurer` | Choix sur OVM Space |
+|---|---|
+| `resultats` | #wins-free (tout le monde y poste ses résultats) |
+| `stats` | #ranking-stats |
+| `win_gratuit` | #wins-ovm |
+| `win_community` | #wins-ovm (le même salon que les gratuits) |
+| `win_accompagnement` | #wins-elite |
+| `role_accompagnement` | Elite |
+| `role_community` | Space |
+| `role_goat` | GOAT (à créer) |
+| `role_5k` | $5k Club |
+| `role_10k` | $10k Club |
 
 Les salons, les rôles et les liens des offres se règlent dans Discord avec `/configurer` : pas besoin de me les donner.
 
