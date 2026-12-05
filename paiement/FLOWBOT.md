@@ -13,7 +13,8 @@ Le bot s'appelle **Floh** (Flohbot). Il remplace tous les anciens bots (Bob, Plu
    - ⚠️ « Ne dévoile surtout pas ta niche » ;
    - l'exemple : « 🚀 J'ai fait 10k en une vidéo 🚀 J'ai posté cette vidéo il y a un mois sans y passer vraiment de temps, ça m'a pris 30 minutes environ. La vidéo n'a rien de spécial en elle-même, j'ai juste suivi les méthodes de la formation 👌 ».
 4. Puis « Remplir mon résultat » : description, **vues**, **abonnés gagnés**, **dollars gagnés** (0 si rien). Floh pré-remplit ce qu'il a lu dans le message.
-5. Le membre peut modifier tant que tu n'as pas décidé. Sans réponse au bout de 24 h : un rappel en message privé.
+5. Sur le post du membre : rien tant qu'il n'a pas rempli, ❗ une fois rempli (en attente de ton avis), ✅ dès que tu approuves.
+6. Le membre peut modifier tant que tu n'as pas décidé. Sans réponse au bout de 24 h : un rappel en message privé.
 
 ## 2. La validation
 

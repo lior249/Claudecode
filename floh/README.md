@@ -82,7 +82,7 @@ Dans n'importe quel salon d'OVM Space, tape `/configurer` et remplis :
 
 Tu peux tout remplir en une fois ou en plusieurs. Floh répond avec la liste des réglages : ✅ réglé, ⚠️ à faire.
 
-Floh doit pouvoir écrire dans tous ces salons, et mentionner @everyone dans #ranking-stats, #wins-ovm et #wins-elite.
+Floh doit pouvoir écrire et ajouter des réactions dans tous ces salons, et mentionner @everyone dans #ranking-stats, #wins-ovm et #wins-elite.
 
 ---
 
@@ -92,7 +92,8 @@ Floh doit pouvoir écrire dans tous ces salons, et mentionner @everyone dans #ra
 1. Floh répond « Compléter mon résultat ».
 2. Le bouton affiche d'abord, au membre seul, des conseils et un exemple (le temps passé, depuis quand c'est posté, le ressenti, un conseil), avec l'avertissement « Ne dévoile surtout pas ta niche ».
 3. Le membre appuie sur « Remplir mon résultat » : sa description, ses vues, ses abonnés gagnés et ses dollars.
-4. Il peut modifier tant que tu n'as pas décidé. Sans réponse au bout de 24 h, Floh lui envoie un rappel en privé.
+4. Sur son post, Floh ajoute ❗ (rempli, en attente de ton avis), puis ✅ dès que tu approuves.
+5. Il peut modifier tant que tu n'as pas décidé. Sans réponse au bout de 24 h, Floh lui envoie un rappel en privé.
 
 **Toi, à tout moment** : chaque résultat rempli arrive dans ton salon de notifications (avec une mention, pour la notification sur ton téléphone).
 - **Approuver**, **Refuser** ou **Corriger les chiffres**.

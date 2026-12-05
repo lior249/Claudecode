@@ -138,6 +138,17 @@ function demarrerBot({ floh: f, config, journal = console }) {
   }
   const mentionAdmin = () => (adminId() ? { content: `<@${adminId()}>`, allowedMentions: { users: [adminId()] } } : {});
 
+  // Sur le post du membre : ❗ rempli, en attente de ton avis ; ✅ approuvé ; rien sinon.
+  async function marquer(r, force) {
+    const voulu = force !== undefined ? force : ({ complet: '❗', approuve: '✅' }[r.statut] || null);
+    const m = await message(r.salon_id, r.message_id);
+    if (!m) return;
+    for (const e of ['❗', '✅']) {
+      if (e !== voulu) await m.reactions.cache.get(e)?.users.remove(client.user.id).catch(() => {});
+    }
+    if (voulu) await m.react(voulu).catch(() => {});
+  }
+
   async function majReponse(r) {
     const m = await message(r.salon_id, r.reponse_id);
     if (m) await m.edit(reponseResultat(r)).catch(() => {});
@@ -397,6 +408,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
       const g = await serveur();
       const niveau = niveauDuMembre(await g.members.fetch(r.auteur_id).catch(() => null)) || 'gratuit';
       await publierWin(i.channel, r, niveau, { test: true });
+      await marquer(r, '✅');
       return i.editReply({ embeds: [{ color: 0x2f9e5b, description: `${chiffres(r)}\n\n🧪 Aperçu envoyé ci-dessous.` }], components: [] });
     }
 
@@ -406,6 +418,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
       const res = f.decider(id, { ok: 'approuve', non: 'refuse', annuler: 'complet' }[action]);
       if (res.erreur) return i.reply({ content: res.erreur, flags: EPHEMERE });
       await i.update(carteNotif(res.resultat, { guildId: config.guildId, image: await imageDe(res.resultat), heureMaj }));
+      await marquer(res.resultat);
       return majReponse(res.resultat);
     }
     if (action === 'corr') {
@@ -430,6 +443,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
       const r = res.resultat;
       await i.update({ content: r.test ? '🧪 C\'est noté ! Appuie sur « Confirmer et voir l\'aperçu » sous ton post.' : "C'est noté ! ✅ Le coach vérifie ton résultat, puis il entre dans le classement à la prochaine mise à jour.", components: [] });
       await majReponse(r);
+      await marquer(r);
       if (!r.test) await signalerResultat(r);
       return;
     }
