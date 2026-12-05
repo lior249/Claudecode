@@ -1865,7 +1865,7 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
       if (p.etape > 4 || p.sinistre_depuis) continue;
       const t = parcours.tache(p.discord_id);
       if (p.etape === 4) {
-        if (t && t.cle === 'heures') {
+        if (t && t.cle === 'heures' && !config.parcoursOvm) {
           const tranche = Math.floor((now - new Date(p.etape_depuis).getTime()) / (6 * 3600 * 1000));
           const cle = `parcours:${p.discord_id}:heures:${p.etape_depuis}:${tranche}`;
           if (tranche >= 1 && !dejaEnvoye(cle)) {
@@ -1892,7 +1892,7 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
           log(`rappel de délai (${t.cle}, ${moment}) envoyé à ${p.discord_id}`);
         }
       }
-      if (p.etape >= 3 && coaching && !coaching.aUnPlanning(p.discord_id)) {
+      if (p.etape >= 3 && !config.parcoursOvm && coaching && !coaching.aUnPlanning(p.discord_id)) {
         const depuis = now - new Date(p.etape_depuis).getTime();
         const tranche = Math.floor(depuis / (12 * 3600 * 1000));
         const cle = `parcours:${p.discord_id}:planning:${p.etape_depuis}:${tranche}`;
@@ -2035,8 +2035,8 @@ function creerBob({ config, db, commandes, coaching, candidatures, parcours, sui
       await renouvellements();
       await rappelsCoaching();
       if (tour % 2 === 0) await synchroRoles();
-      await rappelsQuotidiens();
-      await rappelsMois();
+      // Nouveau parcours (OVM) : plus aucun rappel pour poster une vidéo, des résultats ou une update (tout passe par Discord).
+      if (!config.parcoursOvm) { await rappelsQuotidiens(); await rappelsMois(); }
       await notificationsDifferees();
       await rappelsAdmin();
       await grosCoachingsAValider();

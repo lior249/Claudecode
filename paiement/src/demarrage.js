@@ -47,6 +47,11 @@ function creerDemarrage({ db, config, parcours, maintenant = () => new Date() })
   CREATE TABLE IF NOT EXISTS fichiers_demarrage (nom TEXT PRIMARY KEY, discord_id TEXT NOT NULL, type TEXT NOT NULL, taille INTEGER, cree_le TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS dispos_gros (date TEXT NOT NULL, bloc TEXT NOT NULL, PRIMARY KEY (date, bloc));
   CREATE TABLE IF NOT EXISTS reglages_ovm (cle TEXT PRIMARY KEY, valeur TEXT);`);
+  // Kanban du coach : le jour réservé la première fois, les absences, l'élève prévenu, le compte rendu du coaching 1.
+  const colonnes = new Set(db.prepare('PRAGMA table_info(demarrage)').all().map((c) => c.name));
+  for (const c of ['gros1_initiale', 'absent1_le', 'absent2_le', 'annule2_date', 'prevenu_le', 'compte_rendu1', 'compte_rendu1_le']) {
+    if (!colonnes.has(c)) db.exec(`ALTER TABLE demarrage ADD COLUMN ${c} TEXT`);
+  }
 
   const dossier = config.fichierBase === ':memory:'
     ? path.join(require('os').tmpdir(), 'overmaxx-demarrage')
@@ -118,7 +123,7 @@ function creerDemarrage({ db, config, parcours, maintenant = () => new Date() })
   function phase(d) {
     if (!d) return null;
     if (d.valide2_le) return 'maintenance';
-    if (d.valide1_le) return d.gros2_date ? 'gros2' : 'reserver2';
+    if (d.valide1_le) return d.absent2_le ? 'delai2' : d.gros2_date ? 'gros2' : 'reserver2';
     if (d.annule_le && !d.autorise_le) return 'delai';
     if (!d.gros1_date) return 'reserver1';
     return d.banana_le ? 'pret' : 'tests';
@@ -162,7 +167,7 @@ function creerDemarrage({ db, config, parcours, maintenant = () => new Date() })
     if (!q.dispo.get(date, bloc)) return { erreur: 'Ton coach n\'est pas disponible sur ce créneau.' };
     echeances();
     if (q.pris.get(date, bloc, date, bloc)) return { erreur: 'Ce créneau vient d\'être pris : choisis-en un autre.' };
-    if (ph === 'reserver1') maj(id, { gros1_date: date, gros1_bloc: bloc, gros1_reserve_le: iso() });
+    if (ph === 'reserver1') maj(id, { gros1_date: date, gros1_bloc: bloc, gros1_reserve_le: iso(), gros1_initiale: d.gros1_initiale || date });
     else maj(id, { gros2_date: date, gros2_bloc: bloc, gros2_reserve_le: iso() });
     return { etat: etat(id), numero: ph === 'reserver1' ? 1 : 2 };
   }
@@ -191,6 +196,8 @@ function creerDemarrage({ db, config, parcours, maintenant = () => new Date() })
     if (!noms.length) return { erreur: 'Ajoute ta réalisation : une vidéo ou des photos.' };
     if (noms.some((n) => { const f = q.fichier.get(n); return !f || f.discord_id !== String(id); })) return { erreur: 'Fichier introuvable : renvoie-le.' };
     q.test.run(String(id), t, pa, mot, noms.join(','), iso());
+    // Les 7 tests envoyés : le coaching est confirmé (plus de capture ni de mot-clé depuis que la formation n'est plus sur le site).
+    if (nbEnvois(id) >= NB_TESTS * PARTIES && !d.banana_le) maj(id, { banana_le: iso() });
     return { etat: etat(id) };
   }
 
@@ -206,7 +213,7 @@ function creerDemarrage({ db, config, parcours, maintenant = () => new Date() })
 
   function demander(id, texte) {
     const d = echeance(q.get.get(String(id)));
-    if (phase(d) !== 'delai') return { erreur: 'Tu n\'as rien à demander pour l\'instant.' };
+    if (!['delai', 'delai2'].includes(phase(d))) return { erreur: 'Tu n\'as rien à demander pour l\'instant.' };
     if (d.demande_le) return { erreur: 'Ta demande est déjà envoyée : ton coach va te répondre.' };
     maj(id, { demande_le: iso(), demande_texte: String(texte || '').trim().slice(0, 2000) || null });
     return { etat: etat(id) };
@@ -214,19 +221,22 @@ function creerDemarrage({ db, config, parcours, maintenant = () => new Date() })
 
   function autoriser(id) {
     const d = q.get.get(String(id));
-    if (phase(d) !== 'delai') return { erreur: 'Il n\'est pas bloqué.' };
-    maj(id, { autorise_le: iso(), annule_le: null, demande_le: null, demande_texte: null });
+    const ph = phase(d);
+    if (!['delai', 'delai2'].includes(ph)) return { erreur: 'Il n\'est pas bloqué.' };
+    if (ph === 'delai2') maj(id, { absent2_le: null, demande_le: null, demande_texte: null, prevenu_le: null });
+    else maj(id, { autorise_le: iso(), annule_le: null, demande_le: null, demande_texte: null, prevenu_le: null });
     return { etat: etat(id) };
   }
 
   // Le coach valide un gros coaching : le 1er ouvre la maintenance (étape 4) et le 2e gros coaching ; le 2e ne laisse que la maintenance.
-  function valider(id, numero) {
+  function valider(id, numero, { compteRendu } = {}) {
     const d = q.get.get(String(id));
     if (!d) return { erreur: 'Élève introuvable.' };
     if (Number(numero) === 1) {
       if (d.valide1_le) return { erreur: 'Déjà validé.' };
       if (!d.gros1_date) return { erreur: 'Aucun coaching de démarrage réservé.' };
-      maj(id, { valide1_le: iso() });
+      const cr = String(compteRendu || '').trim().slice(0, 5000);
+      maj(id, { valide1_le: iso(), ...(cr ? { compte_rendu1: cr, compte_rendu1_le: iso() } : {}) });
       const p = parcours.get(id);
       if (p && p.etape < 4) parcours.changerEtape(id, 4);
     } else {
@@ -234,6 +244,27 @@ function creerDemarrage({ db, config, parcours, maintenant = () => new Date() })
       if (d.valide2_le) return { erreur: 'Déjà validé.' };
       maj(id, { valide2_le: iso() });
     }
+    return { etat: etat(id) };
+  }
+
+  // Le coach marque l'élève absent : le coaching passe « en retard » et l'élève ne peut plus réserver jusqu'à ce que le coach l'autorise.
+  function absent(id, numero) {
+    const d = q.get.get(String(id));
+    if (!d) return { erreur: 'Élève introuvable.' };
+    if (Number(numero) === 1) {
+      if (d.valide1_le || !d.gros1_date) return { erreur: 'Aucun coaching 1 en attente.' };
+      maj(id, { absent1_le: iso(), annule_le: iso(), annule_date: d.gros1_date, gros1_date: null, gros1_bloc: null, gros1_reserve_le: null, autorise_le: null, demande_le: null, demande_texte: null, prevenu_le: null });
+    } else {
+      if (!d.valide1_le || d.valide2_le || !d.gros2_date) return { erreur: 'Aucun coaching 2 en attente.' };
+      maj(id, { absent2_le: iso(), annule2_date: d.gros2_date, gros2_date: null, gros2_bloc: null, gros2_reserve_le: null, demande_le: null, demande_texte: null, prevenu_le: null });
+    }
+    return { etat: etat(id) };
+  }
+  // Le coach a prévenu l'élève de son absence (message dans le chat).
+  function prevenu(id) {
+    const d = q.get.get(String(id));
+    if (!['delai', 'delai2'].includes(phase(d))) return { erreur: 'Il n\'est pas en retard.' };
+    maj(id, { prevenu_le: iso() });
     return { etat: etat(id) };
   }
 
@@ -276,7 +307,7 @@ function creerDemarrage({ db, config, parcours, maintenant = () => new Date() })
   // Ce que le membre doit faire maintenant (Mon parcours, rappels de Bob).
   function tache(id) {
     const e = etat(id);
-    if (!e || ['maintenance', 'gros2', 'reserver2'].includes(e.phase)) return null;
+    if (!e || ['maintenance', 'gros2', 'reserver2', 'delai2'].includes(e.phase)) return null;
     if (e.phase === 'reserver1') return { cle: 'demarrage-reserver', titre: 'Réserve ton coaching de démarrage', texte: '2 heures avec ton coach, entre 4 et 8 jours à partir d\'aujourd\'hui.', lien: '/parcours/gros-coaching', bouton: 'Choisir mon créneau' };
     if (e.phase === 'delai') return { cle: 'demarrage-delai', titre: 'Le délai de ton coaching est passé', texte: 'Écris à ton coach pour replanifier ton coaching de démarrage.', lien: '/parcours', bouton: 'Écrire à mon coach' };
     if (e.phase === 'pret') return { cle: 'demarrage-pret', titre: 'Ton coaching de démarrage est confirmé', texte: 'Ton coach est prévenu. Rendez-vous au coaching.', lien: '/parcours', bouton: 'Mon parcours' };
@@ -285,7 +316,7 @@ function creerDemarrage({ db, config, parcours, maintenant = () => new Date() })
   }
 
   return {
-    depuis, accueillir, aValider, etat, grille, reserver, recevoirFichier, envoyerTest, confirmer, demander, autoriser, valider, basculerDispo, planning, eleves, tache,
+    depuis, accueillir, aValider, etat, grille, reserver, recevoirFichier, envoyerTest, confirmer, demander, autoriser, valider, absent, prevenu, basculerDispo, planning, eleves, tache,
     fichier: (nom) => q.fichier.get(String(nom)) || null,
     cheminFichier: (nom) => (/^[a-f0-9]{24}\.[a-z0-9]{2,4}$/.test(String(nom)) ? path.join(dossier, String(nom)) : null),
   };

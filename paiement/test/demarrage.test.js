@@ -36,7 +36,7 @@ test('lancement : les élèves déjà là passent en maintenance, les nouveaux c
   assert.strictEqual(dm2.depuis, dm.depuis);
 });
 
-test('nouveau parcours : réserver, 7 tests, BANANA13, validation du coach, 2e gros coaching', async () => {
+test('nouveau parcours : réserver, 7 tests (coaching confirmé), terminé + compte rendu, 2e coaching, suivi', async () => {
   let t = new Date('2026-12-07T10:00:00Z');
   const m = await monter({ config: configTest({ PARCOURS_OVM: 'oui' }), maintenant: () => t });
   try {
@@ -57,8 +57,9 @@ test('nouveau parcours : réserver, 7 tests, BANANA13, validation du coach, 2e g
     r = await m.poster('/parcours/gros-coaching', { creneau: `${j5}|a` }, moi);
     assert.strictEqual(r.headers.get('location'), '/parcours?fait=reserve');
     page = await (await m.get('/parcours', moi)).text();
-    assert.match(page, /Les 7 tests/);
-    assert.match(page, /dans 5 jours/);
+    assert.match(page, /Tes tests à envoyer/);
+    assert.match(page, /prévu le samedi 12 décembre/);
+    assert.match(page, /dm-etapes[\s\S]*Les tests[\s\S]*Coaching 1[\s\S]*Coaching 2[\s\S]*Suivi/);
     assert.match(await (await m.get('/profil', moi)).text(), /Ton coaching est réservé pour le samedi 12 décembre, dans 5 jours\./);
     // Une partie : le texte de Gemini et une photo.
     const envoi = await fetch(`${m.base}/api/demarrage/fichier`, { method: 'POST', headers: { ...moi, 'Content-Type': 'image/png' }, body: PNG });
@@ -70,24 +71,29 @@ test('nouveau parcours : réserver, 7 tests, BANANA13, validation du coach, 2e g
       r = await m.poster(`/parcours/test/${n}/${pa}`, { texte: `Le texte rendu par Gemini pour le test ${n}.`, fichiers: nom }, moi);
       assert.ok(!/erreur/.test(r.headers.get('location')), r.headers.get('location'));
     }
-    assert.match(await (await m.get('/parcours', moi)).text(), /14 \/ 14/);
-    // Confirmer : capture + BANANA13.
-    const img = await (await fetch(`${m.base}/api/parcours/image`, { method: 'POST', headers: { ...moi, 'Content-Type': 'image/png' }, body: PNG })).json();
-    r = await m.poster('/parcours/confirmer', { mot: 'banana13', capture: img.nom }, moi);
-    assert.match(decodeURIComponent(r.headers.get('location')), /pas le bon mot-clé/);
-    r = await m.poster('/parcours/confirmer', { mot: 'BANANA13', capture: img.nom }, moi);
-    assert.strictEqual(r.headers.get('location'), '/parcours?fait=confirme');
-    assert.match(await (await m.get('/parcours', moi)).text(), /Ton coach est notifié/);
-    // Le coach voit les tests et le jour J valide l'étape.
+    // Les 14 parties envoyées : le coaching 1 est confirmé tout seul (plus de BANANA13).
+    page = await (await m.get('/parcours', moi)).text();
+    assert.match(page, /Tes tests sont envoyés/);
+    assert.match(page, /samedi 12 décembre/);
+    // Kanban : Coaching 1, statut Confirmé, exercices faits.
+    let k = await (await m.get('/admin/eleves', coach)).text();
+    assert.match(k, /data-statut="confirme"[\s\S]*awa[\s\S]*Confirmé[\s\S]*Réservé : samedi 12 décembre[\s\S]*Exercices faits : 14\/14[\s\S]*Voir profil/);
+    // Le coach voit les tests.
     page = await (await m.get(`/admin/gros-coachings/${E}`, coach)).text();
     assert.match(page, /Le texte rendu par Gemini pour le test 7/);
-    assert.match(page, /BANANA13 reçu/);
+    // Terminé : le compte rendu est obligatoire, il part dans le chat et s'affiche dans Mon parcours.
     t = new Date(`${j5}T15:40:00Z`);
-    page = await (await m.get('/admin/gros-coachings', coach)).text();
-    assert.match(page, /Valider l&#39;étape de awa|Valider l'étape de awa/);
-    r = await m.poster(`/admin/gros-coachings/${E}/valider`, { numero: '1' }, coach);
-    assert.strictEqual(r.headers.get('location'), '/admin/gros-coachings?fait=valide1');
+    r = await m.poster(`/admin/gros-coachings/${E}/valider`, { numero: '1', retour: 'kanban' }, coach);
+    assert.match(decodeURIComponent(r.headers.get('location')), /compte rendu/);
+    r = await m.poster(`/admin/gros-coachings/${E}/valider`, { numero: '1', retour: 'kanban', compte_rendu: 'Bon départ. Travaille tes accroches.' }, coach);
+    assert.strictEqual(r.headers.get('location'), '/admin/eleves?fait=valide1');
     assert.strictEqual(m.parcours.get(E).etape, 4);
+    page = await (await m.get('/parcours', moi)).text();
+    assert.match(page, /Planifier le second coaching/);
+    assert.match(page, /Compte rendu du coaching 1[\s\S]*Travaille tes accroches/);
+    assert.match(await (await m.get('/remarques', moi)).text(), /Compte rendu du coaching 1[\s\S]*Travaille tes accroches/);
+    k = await (await m.get('/admin/eleves', coach)).text();
+    assert.match(k, /Coaching 2<\/b><small>1<\/small>[\s\S]*awa[\s\S]*Coaching 2 à planifier/);
     // Maintenance ouverte et 2e gros coaching à réserver.
     await m.poster('/admin/gros-coachings/dispo', { creneau: `${jourPlus(t, 6)}|b` }, coach);
     page = await (await m.get('/parcours/gros-coaching', moi)).text();
@@ -97,6 +103,8 @@ test('nouveau parcours : réserver, 7 tests, BANANA13, validation du coach, 2e g
     t = new Date(`${jourPlus(t, 6)}T18:05:00Z`);
     r = await m.poster(`/admin/gros-coachings/${E}/valider`, { numero: '2' }, coach);
     assert.strictEqual(r.headers.get('location'), '/admin/gros-coachings?fait=valide2');
+    assert.match(await (await m.get('/parcours', moi)).text(), /Tes 2 coachings sont faits[\s\S]*Travaille tes accroches/);
+    assert.match(await (await m.get('/admin/eleves', coach)).text(), /Suivi<\/b><small>1<\/small>[\s\S]*awa/);
   } finally { await m.fermer(); }
 });
 
@@ -112,13 +120,20 @@ test('délai dépassé : coaching annulé, demande dans le chat, le coach autori
     // Le jour du coaching arrive sans BANANA13.
     t = new Date(`${j4}T08:00:00Z`);
     let page = await (await m.get('/parcours', lui)).text();
-    assert.match(page, /Le délai que tu avais choisi pour ton coaching est passé/);
+    assert.match(page, /Le délai est passé[\s\S]*prévu le <b>vendredi 11 décembre/);
     assert.strictEqual((await m.get('/parcours/gros-coaching', lui)).headers.get('location'), '/parcours');
     // Le créneau se libère pour les autres.
     assert.ok(!(await (await m.get('/admin/gros-coachings', coach)).text()).includes('>bilal<br>'));
+    // Kanban : en retard, le jour réservé ; le coach notifie l'absence dans le chat.
+    let k = await (await m.get('/admin/eleves', coach)).text();
+    assert.match(k, /data-statut="retard"[\s\S]*bilal[\s\S]*En retard[\s\S]*Jour réservé : vendredi 11 décembre[\s\S]*Notifier l&#39;absence|Notifier l'absence/);
+    let r = await m.poster(`/admin/gros-coachings/${F}/prevenir`, {}, coach);
+    assert.strictEqual(r.headers.get('location'), '/admin/eleves?fait=prevenu');
+    assert.match(await (await m.get('/remarques', lui)).text(), /Coaching 1 manqué[\s\S]*Explique-moi ce qui s&#39;est passé|Coaching 1 manqué[\s\S]*Explique-moi ce qui s'est passé/);
     await m.poster('/parcours/demander', { texte: 'J\'étais malade.' }, lui);
-    page = await (await m.get('/admin/gros-coachings', coach)).text();
-    assert.match(page, /Délai dépassé[\s\S]*J&#39;étais malade|Délai dépassé[\s\S]*J'étais malade/);
+    k = await (await m.get('/admin/eleves', coach)).text();
+    assert.match(k, /Prévenu le[\s\S]*|Ce qu&#39;il a dit/);
+    assert.match(k, /J&#39;étais malade|J'étais malade/);
     await m.poster(`/admin/gros-coachings/${F}/autoriser`, {}, coach);
     assert.strictEqual((await m.get('/parcours', lui)).headers.get('location'), '/parcours/gros-coaching');
   } finally { await m.fermer(); }
@@ -157,11 +172,11 @@ test('maintenance : 10 minutes de 21 h à 23 h, 4 par semaine au plus, 4 heures 
     assert.match(decodeURIComponent(r.headers.get('location')), /4 heures avant/);
     page = await (await m.get('/coaching', lui)).text();
     assert.match(page, /Mes séances/);
-    // Le Kanban : 5 colonnes.
+    // Le Kanban : 3 colonnes.
     const k = await (await m.get('/admin/eleves', coach)).text();
-    for (const c of ['Formation en cours', 'Prêt pour le coaching de démarrage', 'Délai dépassé', '2e gros coaching', 'Maintenance']) assert.ok(k.includes(c), c);
-    assert.match(k, /Maintenance<\/b><small>1<\/small>[\s\S]*gus/);
-    assert.match(k, /Formation en cours<\/b><small>1<\/small>[\s\S]*awa/);
+    assert.strictEqual((k.match(/class="col-k"/g) || []).length, 3);
+    assert.match(k, /Suivi<\/b><small>1<\/small>[\s\S]*gus/);
+    assert.match(k, /Coaching 1<\/b><small>1<\/small>[\s\S]*awa[\s\S]*En cours[\s\S]*Tests 0\/14/);
   } finally { await m.fermer(); }
 });
 
@@ -180,6 +195,25 @@ test('gros coaching : à valider 30 minutes avant la fin', () => {
   assert.strictEqual(dm.aValider().length, 0);
   t = new Date('2026-12-12T15:30:00Z');
   assert.deepStrictEqual(dm.aValider().map((e) => e.discord_id), ['444444']);
+  // Absent au coaching 1 : en retard ; le coach autorise, il replanifie ; le jour réservé au départ reste.
+  assert.ok(dm.absent('444444', 1).etat);
+  let e = dm.etat('444444');
+  assert.deepStrictEqual([e.phase, e.annule_date, e.gros1_initiale], ['delai', '2026-12-12', '2026-12-12']);
+  dm.autoriser('444444');
+  dm.basculerDispo('2026-12-18', 'b');
+  assert.ok(dm.reserver('444444', '2026-12-18', 'b').etat);
+  e = dm.etat('444444');
+  assert.deepStrictEqual([e.phase, e.gros1_initiale, e.prochain.date], ['pret', '2026-12-12', '2026-12-18']);
+  t = new Date('2026-12-18T18:00:00Z');
+  assert.ok(dm.valider('444444', 1, { compteRendu: 'Très bien.' }).etat);
+  // Absent au coaching 2 : en retard, puis autorisé à replanifier.
+  dm.basculerDispo('2026-12-23', 'a');
+  assert.ok(dm.reserver('444444', '2026-12-23', 'a').etat);
+  assert.strictEqual(dm.absent('444444', 2).etat.phase, 'delai2');
+  assert.strictEqual(dm.etat('444444').annule2_date, '2026-12-23');
+  assert.ok(dm.demander('444444', 'Panne de courant').etat);
+  assert.strictEqual(dm.autoriser('444444').etat.phase, 'reserver2');
+  assert.strictEqual(dm.etat('444444').compte_rendu1, 'Très bien.');
 });
 
 test('chat : bulles, « Vu », réponse du coach dans le même fil, demande du coaching de démarrage', async () => {
@@ -212,11 +246,11 @@ test('chat : bulles, « Vu », réponse du coach dans le même fil, demande du c
     await m.poster('/parcours/gros-coaching', { creneau: `${j4}|a` }, lui);
     t = new Date(`${j4}T09:00:00Z`);
     page = await (await m.get('/remarques', lui)).text();
-    assert.match(page, /Demander le coaching de démarrage/);
+    assert.match(page, /Replanifier mon coaching/);
     r = await m.poster('/parcours/demander', { retour: 'chat', texte: '' }, lui);
     assert.strictEqual(r.headers.get('location'), '/remarques?fait=demande');
     page = await (await m.get('/remarques', lui)).text();
-    assert.match(page, /titre-b">Demander le coaching de démarrage/);
-    assert.ok(!page.includes('<button type="submit">Demander le coaching de démarrage'));
+    assert.match(page, /titre-b">Replanifier mon coaching/);
+    assert.ok(!page.includes('<button type="submit">Replanifier mon coaching'));
   } finally { await m.fermer(); }
 });

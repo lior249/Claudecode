@@ -364,13 +364,13 @@ function pageTrophees(config, { espace, salle, membre, mesures = {}, detenteurs 
 }
 
 function pageMonProfil(config, { espace, parcours: p, prenom, avatar, stats, role, jourDepuis, jours, chaine, flamme, derniers7, tache, suivis, concurrents = [], activite = {}, aujourdhui, nbSuivis, nbConcurrents, invitations, notifications, rappel,
-  rang, totalClasses, revenusMois, objectif, seances = [], remarquesNouvelles = 0, annonce, salleTrophees: salle, coachingReserve = null }) {
+  rang, totalClasses, revenusMois, objectif, seances = [], remarquesNouvelles = 0, annonce, salleTrophees: salle, coachingReserve = null, ovm = false }) {
   const nom = prenom || p.pseudo || 'Membre';
   const roue = jours.map((d) => `<button type="button" class="roue-jour${d.aujourdhui ? ' aujourdhui' : ''}${d.futur ? ' futur' : ''}" data-jour="${d.j}" data-e="${d.e}" aria-label="${echapper(jourLisible(d.j))}">
       <span class="pts"><i></i></span><small>${JOURS_COURTS[new Date(`${d.j}T12:00:00Z`).getUTCDay()]}</small><b>${Number(d.j.slice(8))}</b></button>`).join('');
   // Le carrousel : chaîne, classement, revenus du mois, prochain objectif (défile tout seul toutes les 3 secondes).
   const slides = [
-    `<a class="pf-slide pf-feu" href="/parcours/etape-4"><h3>${flamme ? 'Ne casse pas ta chaîne !' : chaine ? 'Ta chaîne démarre' : 'Allume ta flamme'}</h3>
+    ovm ? '' : `<a class="pf-slide pf-feu" href="/parcours/etape-4"><h3>${flamme ? 'Ne casse pas ta chaîne !' : chaine ? 'Ta chaîne démarre' : 'Allume ta flamme'}</h3>
       <p>${flamme ? `${chaine} jours d'affilée avec un compte rendu.` : `Envoie ton compte rendu 3 jours d'affilée${chaine ? ` (${chaine} / 3)` : ''}.`}</p>
       <div class="points">${derniers7.map((x) => `<i${x ? ' class="ok"' : ''}></i>`).join('')}</div>${FLAMME(flamme).replace('class="flamme', 'class="grande flamme')}</a>`,
     `<a class="pf-slide pf-rang" href="/classement"><h3>Classement</h3><p>${rang ? `Tu es <b class="gros">${rang}<sup>e</sup></b> sur ${totalClasses}` : 'Envoie tes premiers résultats pour entrer au classement.'}</p><span class="lien">Voir le classement ›</span></a>`,
@@ -390,7 +390,7 @@ function pageMonProfil(config, { espace, parcours: p, prenom, avatar, stats, rol
         <a class="pf-icone pf-doublon" href="/remarques" aria-label="Remarques du coach${remarquesNouvelles ? ` : ${remarquesNouvelles} nouvelle(s)` : ''}">${ICONES.bulle}${compteur(remarquesNouvelles)}</a>
       </div>
       <div class="pf-groupe">
-        <button class="pf-chaine" type="button" data-ouvrir="regularite-fenetre" aria-label="Chaîne de ${chaine} jours : voir ma régularité" style="cursor:pointer;font-family:inherit">${FLAMME(flamme)}${chaine}</button>
+        ${ovm ? '' : `<button class="pf-chaine" type="button" data-ouvrir="regularite-fenetre" aria-label="Chaîne de ${chaine} jours : voir ma régularité" style="cursor:pointer;font-family:inherit">${FLAMME(flamme)}${chaine}</button>`}
         <a class="pf-icone" href="/reglages" aria-label="Réglages">${ICONES.reglages}</a>
       </div>
     </div>
@@ -408,8 +408,13 @@ function pageMonProfil(config, { espace, parcours: p, prenom, avatar, stats, rol
     </div>
     ${barreObjectif(objectif)}
     <a class="pf-frise" href="/parcours" aria-label="Mon parcours">${frise(Math.min(p.etape, 5))}</a>
-    <div class="roue-cadre"><div class="roue" role="listbox" aria-label="Jours">${roue}</div><button type="button" class="roue-retour" hidden>Revenir à aujourd'hui</button></div>
-    ${jours.map((d, i) => panneauJour(d, i, tache)).join('')}
+    ${ovm ? `<div class="carte pf-conseil" style="margin:0 0 16px;border-color:#3d4a14;background:radial-gradient(120% 120% at 0% 0%, #1a2207, #0f0f0f 70%)">
+      <p class="etiquette" style="margin:0 0 6px;color:#c8f23a">Chaque jour</p>
+      <p style="margin:0;font-size:15.5px;line-height:1.5"><b>Poste des vidéos chaque jour</b> pour augmenter tes chances de percer et de réussir.</p>
+      <p style="margin:8px 0 0;font-size:15.5px;line-height:1.5">Et <b>regarde ce que tes concurrents font</b> pour savoir si tu as la traîne ou pas.</p>
+      <a class="bouton secondaire" href="/communaute" style="margin:12px 0 0">Voir mes concurrents</a></div>`
+    : `<div class="roue-cadre"><div class="roue" role="listbox" aria-label="Jours">${roue}</div><button type="button" class="roue-retour" hidden>Revenir à aujourd'hui</button></div>
+    ${jours.map((d, i) => panneauJour(d, i, tache)).join('')}`}
     </div><div class="pf-d">
     <div class="pf-cartes">
       <div class="pf-carte pf-carrousel-cadre">
@@ -430,7 +435,7 @@ function pageMonProfil(config, { espace, parcours: p, prenom, avatar, stats, rol
       </div>
     </div>
     <div class="pf-carte" style="min-height:0;margin:0 0 4px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h3>Ma régularité</h3>
-      <span class="doux petit">${chaine >= 3 ? `🔥 ${chaine} jours d'affilée` : 'Chaque jour, tes tâches faites'}</span></div>
+      <span class="doux petit">${ovm ? 'Les jours avec un résultat posté sur Discord' : chaine >= 3 ? `🔥 ${chaine} jours d'affilée` : 'Chaque jour, tes tâches faites'}</span></div>
       <div style="margin-top:10px">${blocHeatmap(activite, aujourdhui, { id: 'regularite-page' })}</div></div>
     <a class="bouton secondaire" href="/parcours" style="margin:10px 0 18px">Mon parcours</a>
     ${seances.length ? `<h2 class="section">Mes prochains coachings</h2><div class="carte">${seances.slice(0, 3).map((x) => `<div class="pf-seance"><b data-quand="${echapper(x.debut)}">${echapper(x.date)} à ${echapper(x.heure)} GMT</b><span>${echapper(x.type)}</span></div>`).join('')}
@@ -837,7 +842,7 @@ function pageGestion(config, { espace, nbEleves = 0, evenements = 0, ressources 
     ${espace.ressources ? tuile('/ressources', 'Ressources', `${ressources} publiée(s)`, 'Niches, méthodes 10K, tutoriels.', aValider ? `${aValider} proposition(s) à relire` : '') : ''}
     ${tuile('/notifications?onglet=rappels', 'Mes rappels', 'Tes rappels', 'Une fois, chaque jour ou certains jours.')}
     ${tuile('/widgets', 'Widgets iPhone', 'Écran d\'accueil', 'À traiter, prochain coaching, challenge, ma journée.')}
-    ${tuile('/formation', 'Formation', exercices ? `${exercices.prets} / ${exercices.total} prêts` : 'Formation', 'Prompts de validation, consignes, leçons ; les copies corrigées par l\'IA.', exercices && !exercices.actif ? 'Clé Gemini absente' : '')}
+    ${config.parcoursOvm ? '' : tuile('/formation', 'Formation', exercices ? `${exercices.prets} / ${exercices.total} prêts` : 'Formation', 'Prompts de validation, consignes, leçons ; les copies corrigées par l\'IA.', exercices && !exercices.actif ? 'Clé Gemini absente' : '')}
     ${tuile('/admin/evenements', 'Événements', `${evenements} en cours`, 'Créer un challenge : inscriptions, conditions, classement, badges.')}
   </div>
   <form class="carte" method="post" action="/admin/discord/offres" style="margin-top:14px;display:grid;gap:10px">

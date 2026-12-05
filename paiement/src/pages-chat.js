@@ -77,7 +77,7 @@ function pageChatEleve(config, { espace, fil, presetDemarrage = false, message: 
   ${m ? `<p class="${m.erreur ? 'erreur-form' : 'message-ok'}">${echapper(m.texte)}</p>` : ''}
   <div class="actions-chat"><a class="bouton secondaire" href="#ecrire">Envoyer un message</a><a class="bouton secondaire" href="/aide">Demander de l'aide</a></div>
   ${presetDemarrage ? `<form class="presets" method="post" action="/parcours/demander"><input type="hidden" name="retour" value="chat">
-    <input type="hidden" name="texte" value=""><button type="submit">Demander le coaching de démarrage</button></form>` : ''}
+    <input type="hidden" name="texte" value=""><button type="submit">Replanifier mon coaching</button></form>` : ''}
   <div class="chat">${fil.length ? bulles(fil, 'eleve') : '<p class="doux" style="text-align:center;margin:30px 0">Aucun message pour l\'instant. Écris à ton coach : il te répond ici.</p>'}</div>
   <div id="ecrire">${compose('/remarques/ecrire', { placeholder: 'Écris à ton coach…', joindre: '/api/parcours/image' })}</div>
   ${SCRIPT_BAS}`, espace, 'remarques');

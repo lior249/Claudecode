@@ -152,7 +152,7 @@ function creerApp({ config, commandes, whop, coaching, oauth, bob, candidatures,
     const c = !estAdmin && session ? compteursMembre(session.id) : { notifs: 0, remarques: 0 };
     return { session, estAdmin, aTraiter, aTraiterParcours, parcours: Boolean(p && !p.retire_le), jetonApp: session ? jetonApp(session) : null,
       notifsNonLues: estAdmin ? notifsAdmin.nonLues() : c.notifs, remarquesNouvelles: c.remarques, evenements: session ? [...challengesBanniere(), ...evenementsEnCours()] : [],
-      ressources: Boolean(config.ressourcesActives) };
+      ressources: Boolean(config.ressourcesActives), ovm: Boolean(config.parcoursOvm) };
   };
   // Notifications non lues et nouvelles remarques du coach d'un membre (pastilles rouges, nombre sur l'icône de l'application).
   function compteursMembre(id) {
@@ -1458,10 +1458,10 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
   app.get('/parcours', (req, res) => {
     const x = membreParcours(req, res, '/parcours');
     if (!x) return;
-    const dm = enDemarrage(x.session.id);
+    const dm = config.parcoursOvm ? demarrage.etat(x.session.id) : enDemarrage(x.session.id);
     if (dm && dm.phase === 'reserver1') return res.redirect(303, '/parcours/gros-coaching');
     if (dm) {
-      const fait = { reserve: 'Ton coaching de démarrage est réservé. Commence les tests.', confirme: 'C\'est confirmé : ton coach est notifié.', demande: 'Demande envoyée à ton coach.' }[req.query.fait];
+      const fait = { reserve: 'Ton coaching est réservé. Commence les tests.', confirme: 'C\'est confirmé : ton coach est notifié.', demande: 'Message envoyé à ton coach.' }[req.query.fait];
       return res.send(DM.pageDemarrage(config, { espace: x.espace, etat: dm, message: fait ? { texte: fait } : null }));
     }
     const prochaine = coaching.prochainesSeances(x.session.id, 14)[0];
@@ -1505,7 +1505,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     const r = demarrage.envoyerTest(x.session.id, req.params.n, req.params.partie, { texte: req.body.texte, fichiers: req.body.fichiers });
     const n = encodeURIComponent(req.params.n);
     if (r.erreur) return res.redirect(303, `/parcours/test/${n}?erreur=${encodeURIComponent(r.erreur)}`);
-    if (r.etat.nbEnvois === r.etat.total) prevenir('activiteEleve', x.p, `a envoyé ses **${r.etat.total} parties des tests**.`, `/admin/gros-coachings/${encodeURIComponent(x.session.id)}`);
+    if (r.etat.nbEnvois === r.etat.total) prevenir('activiteEleve', x.p, `a envoyé ses **${r.etat.total} parties des tests** : coaching 1 confirmé.`, `/admin/gros-coachings/${encodeURIComponent(x.session.id)}`);
     res.redirect(303, Number(req.params.partie) === 1 ? `/parcours/test/${n}?fait=1#partie-2` : '/parcours');
   });
   app.post('/api/demarrage/fichier', async (req, res) => {
@@ -1544,7 +1544,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     const r = demarrage.demander(x.session.id, req.body.texte);
     if (!r.erreur) {
       // La demande arrive aussi dans le chat avec le coach.
-      messages.ecrireAuCoach(x.session.id, { texte: r.etat.demande_texte || 'Je demande à replanifier mon coaching de démarrage.', sujet: 'Demander le coaching de démarrage' });
+      messages.ecrireAuCoach(x.session.id, { texte: r.etat.demande_texte || 'Je demande à replanifier mon coaching.', sujet: 'Replanifier mon coaching' });
       prevenir('activiteEleve', x.p, `**demande le coaching de démarrage** (délai dépassé)${r.etat.demande_texte ? ` : « ${r.etat.demande_texte.slice(0, 300)} »` : ''}. Réponds-lui dans le chat, puis autorise-le dans Gros coachings.`, `/admin/chat/${encodeURIComponent(x.session.id)}`);
     }
     const chat = req.body.retour === 'chat';
@@ -1553,7 +1553,8 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
 
   // Coach : disponibilités des gros coachings, élèves bloqués, étapes à valider, tests des élèves.
   const nomEleveGc = (id) => (qProfils.get.get(id) || {}).prenom || ((parcours.get(id) || {}).pseudo) || id;
-  const MESSAGES_GC = { autorise: 'Autorisé : il peut choisir un nouveau créneau.', valide1: 'Étape validée : maintenance ouverte et 2e gros coaching à réserver.', valide2: 'Étape validée : il passe en maintenance.' };
+  const MESSAGES_GC = { autorise: 'Autorisé : il peut choisir un nouveau créneau.', valide1: 'Coaching 1 terminé : compte rendu envoyé, il passe au coaching 2.', valide2: 'Coaching 2 terminé : il passe en suivi.',
+    absent: 'Marqué en retard.', prevenu: 'Absence notifiée : il doit se justifier dans la messagerie.' };
   app.get('/admin/gros-coachings', (req, res) => {
     if (!estAdmin(req, res, '/admin/gros-coachings')) return;
     const session = lireSession(req, config.secretApp);
@@ -1584,12 +1585,43 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
   app.post('/admin/gros-coachings/:id/valider', formulaire, (req, res) => {
     if (!estAdmin(req, res, '/admin/gros-coachings')) return;
     const numero = Number(req.body.numero) === 2 ? 2 : 1;
-    const r = demarrage.valider(req.params.id, numero);
+    const compteRendu = String(req.body.compte_rendu || '').trim();
+    if (numero === 1 && config.parcoursOvm && compteRendu.length < 10) {
+      const base = req.body.retour === 'kanban' ? '/admin/eleves' : '/admin/gros-coachings';
+      return res.redirect(303, `${base}?erreur=${encodeURIComponent('Écris le compte rendu du coaching 1.')}`);
+    }
+    const r = demarrage.valider(req.params.id, numero, { compteRendu });
+    if (!r.erreur && numero === 1 && r.etat.compte_rendu1) {
+      // Le compte rendu part dans la messagerie de l'élève (et reste dans Mon parcours).
+      const envoi = messages.envoyer({ titre: 'Compte rendu du coaching 1', texte: r.etat.compte_rendu1, images: [], ids: [String(req.params.id)] });
+      if (!envoi.erreur) diffuser(envoi.envoi, envoi.remarques);
+    }
     if (!r.erreur) prevenir('messageEleve', parcours.get(req.params.id), numero === 1
-      ? 'Ton **coaching de démarrage** est validé : tu peux réserver tes coachings de maintenance et ton 2e gros coaching.'
-      : 'Ton **2e gros coaching** est validé : place à la maintenance.', '/parcours');
+      ? 'Ton **coaching 1** est terminé : ton compte rendu est dans Mon parcours. Planifie ton second coaching.'
+      : 'Ton **coaching 2** est terminé : place au suivi.', '/parcours');
     const base = req.body.retour === 'kanban' ? '/admin/eleves' : '/admin/gros-coachings';
     res.redirect(303, r.erreur ? `${base}?erreur=${encodeURIComponent(r.erreur)}` : `${base}?fait=valide${numero}`);
+  });
+  // Le coach marque l'élève absent (coaching « en retard »), puis le prévient dans la messagerie pour qu'il se justifie.
+  app.post('/admin/gros-coachings/:id/absent', formulaire, (req, res) => {
+    if (!estAdmin(req, res, '/admin/eleves')) return;
+    const r = demarrage.absent(req.params.id, Number(req.body.numero) === 2 ? 2 : 1);
+    res.redirect(303, r.erreur ? `/admin/eleves?erreur=${encodeURIComponent(r.erreur)}` : '/admin/eleves?fait=absent');
+  });
+  app.post('/admin/gros-coachings/:id/prevenir', formulaire, (req, res) => {
+    if (!estAdmin(req, res, '/admin/eleves')) return;
+    const id = String(req.params.id);
+    const e = demarrage.etat(id);
+    if (!e || !['delai', 'delai2'].includes(e.phase)) return res.redirect(303, `/admin/eleves?erreur=${encodeURIComponent('Il n\'est pas en retard.')}`);
+    const numero = e.phase === 'delai2' ? 2 : 1;
+    const date = numero === 1 ? e.annule_date : e.annule2_date;
+    const texte = `Tu n'étais pas là pour ton coaching ${numero}${date ? ` du ${DM.dateLongue(date)}` : ''}. Explique-moi ce qui s'est passé ici, et on verra quand le replanifier.`;
+    const envoi = messages.envoyer({ titre: `Coaching ${numero} manqué`, texte, images: [], ids: [id] });
+    if (envoi.erreur) return res.redirect(303, `/admin/eleves?erreur=${encodeURIComponent(envoi.erreur)}`);
+    diffuser(envoi.envoi, envoi.remarques);
+    demarrage.prevenu(id);
+    prevenir('messageEleve', parcours.get(id), `Tu as manqué ton **coaching ${numero}** : explique à ton coach ce qui s'est passé dans la messagerie.`, '/remarques');
+    res.redirect(303, '/admin/eleves?fait=prevenu');
   });
   app.get('/admin/demarrage/fichier/:nom', (req, res) => {
     const session = lireSession(req, config.secretApp);
@@ -1958,6 +1990,12 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     if (x) synchroniserEtape(x.p);
     return x;
   }
+  // Nouveau parcours : l'interface Formation n'est plus affichée (élèves et coach) ; ses pages renvoient à l'accueil.
+  app.get(['/formation', '/formation/*'], (req, res, next) => {
+    if (!config.parcoursOvm) return next();
+    const session = lireSession(req, config.secretApp);
+    res.redirect(303, session && session.id === config.discord.adminId ? '/coach' : '/parcours');
+  });
   app.get('/formation', (req, res) => {
     const x = visiteurFormation(req, res, '/formation');
     if (!x) return;
@@ -2500,12 +2538,12 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     const p = session && parcoursDe(session);
     if (!p || session.id === config.discord.adminId) return res.json({ trophees: [], banger: null });
     trophees.verifier(p.discord_id);
-    const banger = p.etape >= 4 ? trophees.bangers(p.discord_id) : null;
+    const banger = p.etape >= 4 && !config.parcoursOvm ? trophees.bangers(p.discord_id) : null;
     const speciaux = evenements.badgesDe(p.discord_id).filter((b) => !b.vu_le).map((b) => ({ cle: `badge:${b.evenement_id}:${b.stat}`, titre: b.titre,
       label: `${['', '1er', '2e', '3e'][b.rang]} du challenge ${b.badge_nom ? b.titre : b.titre} (${evenements.STATS[b.stat]})`, metal: b.metal, piece: EV.pieceBadge(b, { taille: 150 }) }));
     res.json({ trophees: [...speciaux, ...trophees.nonVus(p.discord_id).slice(0, 6).map((t) => ({ cle: t.cle, titre: t.titre, label: t.label, metal: t.metal, carte: CT.lienCarte(t.cle) }))],
       banger: banger ? { ...banger, lecon: config.formation.gardeCeQuiMarche || null, piece: pieceTrophee({ court: '🔥', metal: 'or', titre: 'Banger', famille: 'revenus', image: 'regularite-or' }, { taille: 150 }) } : null,
-      aide: p.etape >= 4 ? alerteAide(p.discord_id) : null });
+      aide: p.etape >= 4 && !config.parcoursOvm ? alerteAide(p.discord_id) : null });
   });
   app.post('/api/celebrations/vu', json, (req, res) => {
     const m = membreApi(req);
@@ -2538,7 +2576,15 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     const x = membreParcours(req, res, '/profil', { sinistreOk: true });
     if (!x) return;
     const dm = demarrage.etat(x.session.id);
-    res.send(PF.pageMonProfil(config, { espace: x.espace, ...donneesMonProfil(x.p), rappel: aFaireDe(x.p), coachingReserve: dm && dm.prochain ? DM.phraseCoaching(dm.prochain) : null }));
+    const donnees = donneesMonProfil(x.p);
+    // Nouveau parcours : plus de fenêtre « à faire » ni de tâches du jour ; la heatmap montre les jours avec un résultat posté sur Discord.
+    if (config.parcoursOvm) {
+      const activite = {};
+      for (const r of resultatsDiscord.de(x.p.discord_id)) { const j = String(r.poste_le).slice(0, 10); activite[j] = (activite[j] || 0) + 1; }
+      donnees.activite = activite;
+    }
+    res.send(PF.pageMonProfil(config, { espace: x.espace, ...donnees, rappel: config.parcoursOvm ? null : aFaireDe(x.p), ovm: Boolean(config.parcoursOvm),
+      coachingReserve: dm && dm.prochain ? DM.phraseCoaching(dm.prochain) : null }));
   });
 
   // ---- Communauté : suivre (10 places), concurrences (3), invitations ----
@@ -2607,7 +2653,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
       const fait = { envoye: 'Message envoyé à ton coach.', demande: 'Demande envoyée : ton coach va te répondre ici.' }[req.query.fait];
       return res.send(CH.pageChatEleve(config, { espace: { ...x.espace, remarquesNouvelles: 0 },
         fil: CH.filDe({ remarques: parcours.remarques(id), envoyes: messages.envoyesPar(id, 300) }),
-        presetDemarrage: Boolean(dm && dm.phase === 'delai' && !dm.demande_le),
+        presetDemarrage: Boolean(dm && ['delai', 'delai2'].includes(dm.phase) && !dm.demande_le),
         message: req.query.erreur ? { erreur: true, texte: String(req.query.erreur).slice(0, 200) } : fait ? { texte: fait } : null }));
     }
     res.send(PF.pageRemarques(config, { espace: { ...x.espace, remarquesNouvelles: 0 }, remarques: parcours.remarques(x.p.discord_id),
@@ -3300,7 +3346,10 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
         const e = demarrage.etat(p.discord_id);
         const m = coaching.prochainesSeances(p.discord_id, 14)[0];
         return { id: p.discord_id, nom: nomEleveGc(p.discord_id), etat: e, prochaineMaintenance: m ? { date: m.date, heure: m.heure } : null,
-          aValider: Boolean(e && e.prochain && ['pret', 'gros2'].includes(e.phase) && new Date(e.prochain.fin).getTime() - 30 * 60000 <= now.getTime()) };
+          aValider: Boolean(e && e.prochain && ['pret', 'gros2'].includes(e.phase) && new Date(e.prochain.fin).getTime() - 30 * 60000 <= now.getTime()),
+          // En retard : le dernier message de l'élève dans la messagerie (ou sa demande).
+          ditRecemment: e && ['delai', 'delai2'].includes(e.phase) ? (() => { const d = messages.envoyesPar(p.discord_id, 1)[0];
+            return d ? { texte: d.texte, le: d.envoye_le || d.cree_le } : e.demande_texte ? { texte: e.demande_texte, le: e.demande_le } : null; })() : null };
       }).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
       return res.send(DM.pageKanbanOvm(config, { espace: espaceDe(lireSession(req, config.secretApp)), eleves,
         message: MESSAGES_GC[req.query.fait] ? { texte: MESSAGES_GC[req.query.fait] } : req.query.erreur ? { erreur: true, texte: String(req.query.erreur).slice(0, 200) } : null }));

@@ -23,7 +23,7 @@ const phraseCoaching = (prochain) => (prochain
 const message = (m) => (m ? `<p class="${m.erreur ? 'erreur-form' : 'message-ok'}">${echapper(m.texte)}</p>` : '');
 
 const STYLE = `<style>
-  .dm-etapes { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin:0 0 16px; }
+  .dm-etapes { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin:0 0 16px; padding:0; }
   .dm-etapes li { list-style:none; display:grid; gap:6px; justify-items:center; text-align:center; font-size:12.5px; color:var(--doux); }
   .dm-etapes .rond { display:grid; place-items:center; width:34px; height:34px; border-radius:50%; border:2px solid #333; font-weight:800; color:#888; }
   .dm-etapes [data-etat="fait"] .rond { background:#2ecc71; border-color:#2ecc71; color:#000; } .dm-etapes [data-etat="fait"] .rond svg { width:16px; height:16px; stroke-width:3; }
@@ -51,12 +51,13 @@ const STYLE = `<style>
   .encart-coaching { border:1px solid #3d4a14; background:linear-gradient(180deg, #171c08, #121212); }
 </style>`;
 
-const LIBELLES = { reserver1: 0, tests: 1, pret: 2, delai: 0 };
+// Mon parcours en 4 étapes : les tests, le coaching 1, le coaching 2, le suivi.
+const LIBELLES = { reserver1: 0, tests: 0, pret: 1, delai: 1, reserver2: 2, gros2: 2, delai2: 2, maintenance: 3 };
 function etapesDm(phase) {
   const en = LIBELLES[phase] ?? 3;
-  return `<ol class="dm-etapes">${['Réserver', 'Les 7 tests', 'Confirmer'].map((t, i) => `<li data-etat="${i < en ? 'fait' : i === en ? 'encours' : ''}"><span class="rond">${i < en ? ICONE.ok : i + 1}</span>${t}</li>`).join('')}</ol>`;
+  return `<ol class="dm-etapes">${['Les tests', 'Coaching 1', 'Coaching 2', 'Suivi'].map((t, i) => `<li data-etat="${i < en ? 'fait' : i === en ? 'encours' : ''}"><span class="rond">${i < en ? ICONE.ok : i + 1}</span>${t}</li>`).join('')}</ol>`;
 }
-const enTete = (titre, phase) => `<div class="titre-page"><div><p class="etiquette">Overmaxx Elite · coaching de démarrage</p><h1>${echapper(titre)}</h1></div></div>${phase ? etapesDm(phase) : ''}`;
+const enTete = (titre, phase) => `<div class="titre-page"><div><p class="etiquette">Overmaxx Elite</p><h1>${echapper(titre)}</h1></div></div>${phase ? etapesDm(phase) : ''}`;
 
 // La grille de réservation : les jours en colonnes, les deux blocs en lignes, les créneaux libres en carrés orange.
 function grilleMembre(jours, action) {
@@ -83,11 +84,26 @@ function pageGrille(config, { espace, numero, jours, message: m }) {
   </div>`, espace, 'parcours');
 }
 
-function carteCoaching(e) {
+function carteCoaching(e, titre = 'Coaching 1 · 2 h') {
   if (!e.prochain) return '';
-  return `<div class="carte encart-coaching"><p class="etiquette" style="margin:0 0 6px">Coaching de démarrage · 2 h</p>
+  return `<div class="carte encart-coaching"><p class="etiquette" style="margin:0 0 6px">${echapper(titre)}</p>
     <h2 style="margin:0">${echapper(dateLongue(e.prochain.date))}, ${BLOCS[e.prochain.bloc].libelle} GMT</h2>
-    <p class="doux" style="margin:6px 0 0">${echapper(phraseCoaching(e.prochain))}${e.phase === 'tests' ? ' Confirme-le avant ce jour-là, sinon il est annulé.' : ''}</p></div>`;
+    <p class="doux" style="margin:6px 0 0">${echapper(phraseCoaching(e.prochain))}</p></div>`;
+}
+// Le compte rendu du coaching 1, écrit par le coach (aussi envoyé dans le chat).
+const carteCompteRendu = (e) => (e.compte_rendu1 ? `<div class="carte"><p class="etiquette" style="margin:0 0 6px">Compte rendu du coaching 1</p>
+  <div style="white-space:pre-wrap;line-height:1.55">${echapper(e.compte_rendu1)}</div></div>` : '');
+// Coaching manqué ou délai passé : l'élève explique, le coach autorise à replanifier.
+function carteRetard(e, numero) {
+  const date = numero === 1 ? e.annule_date : e.annule2_date;
+  return `<div class="carte" style="border-color:#6b2a16">
+    <h2>${numero === 1 && !e.absent1_le ? 'Le délai est passé' : `Coaching ${numero} manqué`}</h2>
+    <p>${date ? `Ton coaching ${numero} était prévu le <b>${echapper(dateLongue(date))}</b>. ` : ''}Explique à ton coach ce qui s'est passé : il te dira quand vous pourrez le replanifier.</p>
+    ${e.demande_le ? '<p class="message-ok" style="margin:0">Ton message est envoyé à ton coach. Dès qu\'il t\'autorise, tu pourras choisir un nouveau créneau.</p>'
+    : `<form method="post" action="/parcours/demander"><div class="champ"><label for="demande">Ton message</label>
+        <textarea id="demande" name="texte" maxlength="2000" placeholder="Pourquoi tu n'as pas pu être là…"></textarea></div>
+        <button class="bouton" type="submit">Envoyer à mon coach</button></form>`}
+  </div>`;
 }
 
 function listeTests(e) {
@@ -98,34 +114,37 @@ function listeTests(e) {
   }).join('')}</div>`;
 }
 
-// Mon parcours (nouveau) : selon la phase.
+// Mon parcours (nouveau) : 1. les tests ; 2. la date du coaching 1 ; 3. le compte rendu et le coaching 2 ; 4. le suivi.
 function pageDemarrage(config, { espace, etat: e, message: m }) {
   let corps = '';
-  if (e.phase === 'delai') {
-    corps = `<div class="carte" style="border-color:#6b2a16">
-      <h2>Le délai est passé</h2>
-      <p>Le délai que tu avais choisi pour ton coaching est passé. Écris à ton coach pour replanifier : il te demandera pourquoi tu n'as pas validé à temps, et te dira quand vous pourrez le planifier.</p>
-      ${e.demande_le ? '<p class="message-ok" style="margin:0">Ta demande est envoyée à ton coach. Dès qu\'il l\'autorise, tu pourras choisir un nouveau créneau.</p>'
-    : `<form method="post" action="/parcours/demander"><div class="champ"><label for="demande">Ton message (facultatif)</label>
-        <textarea id="demande" name="texte" maxlength="2000" placeholder="Pourquoi tu n'as pas pu valider à temps…"></textarea></div>
-        <button class="bouton" type="submit">Demander le coaching de démarrage</button></form>`}
-    </div>`;
-  } else if (e.phase === 'pret') {
-    corps = `${carteCoaching(e)}<div class="carte"><h2>C'est confirmé</h2>
-      <p class="doux" style="margin:0">Ton coach est notifié : il va t'écrire sur Discord pour ton premier coaching. Tes 7 tests sont envoyés.</p></div>
-      <div class="carte"><h2>Tes tests</h2>${listeTests(e)}</div>`;
+  if (e.phase === 'delai') corps = carteRetard(e, 1);
+  else if (e.phase === 'pret') {
+    corps = `${carteCoaching(e)}<div class="carte"><h2>Tes tests sont envoyés</h2>
+      <p class="doux" style="margin:0">Ton coaching 1 est confirmé : ton coach est prévenu et va t'écrire pour le préparer.</p></div>
+      <details class="carte"><summary style="cursor:pointer;font-weight:700">Revoir mes tests</summary><div style="margin-top:12px">${listeTests(e)}</div></details>`;
+  } else if (e.phase === 'reserver2') {
+    corps = `<div class="carte encart-coaching"><p class="etiquette" style="margin:0 0 6px">Coaching 1 terminé</p>
+      <h2 style="margin:0">Planifie ton second coaching</h2>
+      <p class="doux" style="margin:6px 0 0">2 heures avec ton coach, entre 4 et 8 jours à partir d'aujourd'hui.</p>
+      <a class="bouton" href="/parcours/gros-coaching">Planifier le second coaching</a></div>${carteCompteRendu(e)}`;
+  } else if (e.phase === 'gros2') corps = `${carteCoaching(e, 'Coaching 2 · 2 h')}${carteCompteRendu(e)}`;
+  else if (e.phase === 'delai2') corps = `${carteRetard(e, 2)}${carteCompteRendu(e)}`;
+  else if (e.phase === 'maintenance') {
+    corps = `<div class="carte encart-coaching"><p class="etiquette" style="margin:0 0 6px">Suivi</p>
+      <h2 style="margin:0">Tes 2 coachings sont faits</h2>
+      <p class="doux" style="margin:6px 0 0">Place au suivi : des séances de 10 minutes avec ton coach, à réserver quand tu veux.</p>
+      <a class="bouton" href="/coaching">Réserver une séance de suivi</a></div>${carteCompteRendu(e)}`;
   } else {
     const pct = Math.round((e.nbEnvois / e.total) * 100);
-    corps = `${carteCoaching(e)}
-    <div class="carte"><div class="envoi-tete"><h2>Les 7 tests</h2><span class="doux petit">${e.nbEnvois} / ${e.total}</span></div>
+    corps = `<div class="carte"><div class="envoi-tete"><h2>Tes tests à envoyer</h2><span class="doux petit">${e.nbEnvois} / ${e.total}</span></div>
       <div class="barre-dm"><i style="width:${pct}%"></i></div>
-      <p class="doux petit" style="margin:0 0 12px">Chaque test a 2 parties. Pour chacune : fais le test sur Gemini, colle son texte ici, puis ajoute ta réalisation (une vidéo ou des photos).</p>
+      <p class="doux petit" style="margin:0 0 12px">Chaque test a 2 parties. Pour chacune : fais le test sur Gemini, colle son texte ici, puis ajoute ta réalisation (une vidéo ou des photos). Quand tout est envoyé, ton coaching 1 est confirmé.</p>
       ${listeTests(e)}</div>
-    <div class="carte"><h2>Confirme ton coaching</h2>
-      <p class="doux">Une fois les ${e.total} parties envoyées : la capture de la fin de la formation et le mot-clé donné à la fin.</p>
-      ${e.nbEnvois >= e.total ? '<a class="bouton" href="/parcours/confirmer">Confirmer mon coaching</a>' : `<p class="doux petit" style="margin:0">Encore ${e.total - e.nbEnvois} partie${e.total - e.nbEnvois > 1 ? 's' : ''} à envoyer.</p>`}</div>`;
+    ${e.prochain ? `<p class="doux petit">Ton coaching 1 est prévu le ${echapper(dateLongue(e.prochain.date))} (${BLOCS[e.prochain.bloc].libelle} GMT) : envoie tes tests avant, sinon il est annulé.</p>` : ''}`;
   }
-  return page('Mon parcours', `${STYLE}${enTete('Mon parcours', e.phase)}${message(m)}${corps}`, espace, 'parcours');
+  // Délai passé sans les tests : l'étape « Les tests » reste en cours.
+  const etape = e.phase === 'delai' && e.nbEnvois < e.total ? 'tests' : e.phase;
+  return page('Mon parcours', `${STYLE}${enTete('Mon parcours', etape)}${message(m)}${corps}`, espace, 'parcours');
 }
 
 // Un test : ses 2 parties (texte de Gemini + vidéo ou photos).
@@ -200,8 +219,8 @@ function encartGros2(e) {
 }
 
 // ---------- Coach ----------
-const PHASES = { reserver1: 'Coaching de démarrage à réserver', tests: 'Formation en cours', pret: 'Prêt pour le coaching de démarrage', delai: 'Délai dépassé',
-  reserver2: '2e gros coaching à réserver', gros2: '2e gros coaching réservé', maintenance: 'Maintenance' };
+const PHASES = { reserver1: 'Coaching 1 à réserver', tests: 'Coaching 1 · tests en cours', pret: 'Coaching 1 confirmé', delai: 'Coaching 1 en retard',
+  reserver2: 'Coaching 2 à planifier', gros2: 'Coaching 2 confirmé', delai2: 'Coaching 2 en retard', maintenance: 'Suivi' };
 
 function pageGrosCoachings(config, { espace, jours, eleves, nomDe, maintenant = new Date(), message: m }) {
   const semaines = [];
@@ -219,7 +238,7 @@ function pageGrosCoachings(config, { espace, jours, eleves, nomDe, maintenant = 
     <div class="grille-gc" style="--n:7"><span></span>${s.map((j) => `<div class="tete">${JOURS_COURTS[jourDe(j.date).getUTCDay()]}<b>${jourDe(j.date).getUTCDate()}</b></div>`).join('')}
     ${Object.keys(BLOCS).map((b) => `<span class="heure">${BLOCS[b].libelle}</span>${s.map((j) => caseCoach(j, j.blocs.find((x) => x.bloc === b))).join('')}`).join('')}</div></div>`).join('');
   const aValider = eleves.filter((e) => (e.phase === 'pret' || e.phase === 'gros2') && e.prochain && new Date(e.prochain.fin) <= new Date(maintenant.getTime() + 30 * 60000));
-  const bloques = eleves.filter((e) => e.phase === 'delai');
+  const bloques = eleves.filter((e) => ['delai', 'delai2'].includes(e.phase));
   const ligne = (e, actions = '') => `<li style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--bord)">
     <a href="/admin/gros-coachings/${encodeURIComponent(e.discord_id)}" style="flex:1;min-width:180px;color:#fff;text-decoration:none"><b>${echapper(nomDe(e.discord_id))}</b>
     <small class="doux" style="display:block">${echapper(PHASES[e.phase])}${e.prochain ? ` · ${dateLongue(e.prochain.date)}, ${BLOCS[e.prochain.bloc].libelle}` : ''} · tests ${e.nbEnvois}/${e.total}</small></a>${actions}</li>`;
@@ -239,14 +258,16 @@ function pageGrosCoachings(config, { espace, jours, eleves, nomDe, maintenant = 
 function pageEleveDemarrage(config, { espace, etat: e, nom, fichiers, message: m }) {
   const lienFichier = (n, i) => { const f = fichiers(n); return `<a href="/admin/demarrage/fichier/${encodeURIComponent(n)}" target="_blank" rel="noopener">${f && f.type.startsWith('video/') ? 'Vidéo' : 'Photo'} ${i + 1}</a>`; };
   return pageEspace(`Tests de ${nom}`, `${STYLE}
-  <a class="retour" href="/admin/gros-coachings"><span aria-hidden="true">‹</span> Gros coachings</a>
+  <a class="retour" href="/admin/eleves"><span aria-hidden="true">‹</span> Élèves Elite</a>
   <div class="titre-page"><div><p class="etiquette">${echapper(PHASES[e.phase])}</p><h1>${echapper(nom)}</h1></div></div>
   ${message(m)}
   <div class="carte"><h2>Coachings</h2>
     <p style="margin:0">Démarrage : ${e.gros1_date ? `${echapper(dateLongue(e.gros1_date))}, ${BLOCS[e.gros1_bloc].libelle}${e.valide1_le ? ' · validé' : ''}` : e.annule_date ? `annulé (prévu le ${echapper(dateLongue(e.annule_date))})` : 'pas réservé'}</p>
     <p style="margin:6px 0 0">2e gros coaching : ${e.gros2_date ? `${echapper(dateLongue(e.gros2_date))}, ${BLOCS[e.gros2_bloc].libelle}${e.valide2_le ? ' · validé' : ''}` : 'pas réservé'}</p>
-    ${e.banana_le ? `<p style="margin:10px 0 0">${MOT_CLE} reçu.</p><img src="/fichiers/images/${echapper(e.banana_capture)}" alt="Capture de la fin de la formation" style="margin-top:8px;max-width:100%;max-height:420px;border-radius:12px">` : `<p class="doux" style="margin:10px 0 0">${MOT_CLE} pas encore envoyé.</p>`}
+    ${e.banana_capture ? `<p style="margin:10px 0 0">${MOT_CLE} reçu.</p><img src="/fichiers/images/${echapper(e.banana_capture)}" alt="Capture de la fin de la formation" style="margin-top:8px;max-width:100%;max-height:420px;border-radius:12px">` : ''}
+    <p style="margin:10px 0 0"><a href="/admin/chat/${encodeURIComponent(e.discord_id)}">Ouvrir la messagerie ›</a></p>
   </div>
+  ${e.compte_rendu1 ? `<div class="carte"><h2>Compte rendu du coaching 1</h2><div style="white-space:pre-wrap">${echapper(e.compte_rendu1)}</div></div>` : ''}
   ${TESTS.map((t) => `<div class="carte"><h2>${echapper(t.titre)}</h2>${[1, 2].map((pa) => {
     const x = e.envois.find((y) => y.test === t.n && y.partie === pa);
     return `<h3 style="font-size:14px;margin:12px 0 6px">Partie ${pa}</h3>${x ? `<div class="texte-gemini">${echapper(x.texte)}</div><div class="fichiers-dm">${x.fichiers.split(',').map(lienFichier).join('')}</div>` : '<p class="doux petit" style="margin:0">Pas encore envoyée.</p>'}`;
@@ -290,48 +311,109 @@ function pageMaintenance(config, { espace, semaines, seances, max, conseil, mess
 }
 
 // ---------- Coach : le tableau Kanban du nouveau parcours ----------
+// 3 colonnes. Dans Coaching 1 et Coaching 2, chaque élève a un statut : en cours (gris), confirmé, en retard.
+// « Terminé » le fait passer dans la colonne suivante.
 const COLONNES_KANBAN = [
-  { cle: 'formation', titre: 'Formation en cours', phases: ['reserver1', 'tests'] },
-  { cle: 'pret', titre: 'Prêt pour le coaching de démarrage', phases: ['pret'] },
-  { cle: 'delai', titre: 'Délai dépassé', phases: ['delai'] },
-  { cle: 'gros2', titre: '2e gros coaching', phases: ['reserver2', 'gros2'] },
-  { cle: 'maintenance', titre: 'Maintenance', phases: ['maintenance', null] },
+  { cle: 'c1', titre: 'Coaching 1', phases: ['reserver1', 'tests', 'pret', 'delai'] },
+  { cle: 'c2', titre: 'Coaching 2', phases: ['reserver2', 'gros2', 'delai2'] },
+  { cle: 'suivi', titre: 'Suivi', phases: ['maintenance', null] },
 ];
+const STATUTS_KANBAN = { encours: 'En cours', confirme: 'Confirmé', retard: 'En retard', suivi: 'Suivi' };
+const statutKanban = (e) => (!e || e.phase === 'maintenance' ? 'suivi'
+  : ['delai', 'delai2'].includes(e.phase) ? 'retard' : ['pret', 'gros2'].includes(e.phase) ? 'confirme' : 'encours');
+const quandCoaching = (date, bloc) => `${dateLongue(date)}${bloc ? `, ${BLOCS[bloc].libelle}` : ''}`;
+const dateCourte = (iso) => (iso ? dateLongue(String(iso).slice(0, 10)) : '');
+
 function pageKanbanOvm(config, { espace, eleves, message: m }) {
+  const formulaire = (id, action, contenu, extra = '') => `<form method="post" action="/admin/gros-coachings/${encodeURIComponent(id)}/${action}" style="margin:0"${extra}><input type="hidden" name="retour" value="kanban">${contenu}</form>`;
   const carte = (x) => {
     const e = x.etat;
-    const detail = !e ? 'Déjà là au lancement'
-      : e.phase === 'reserver1' ? 'Coaching de démarrage à réserver'
-        : e.phase === 'tests' ? `Tests ${e.nbEnvois}/${e.total} · ${BLOCS[e.prochain.bloc].libelle}, ${dateLongue(e.prochain.date)}`
-          : e.phase === 'pret' ? `BANANA13 reçu · ${dateLongue(e.prochain.date)}, ${BLOCS[e.prochain.bloc].libelle}`
-            : e.phase === 'delai' ? (e.demande_le ? 'Demande envoyée : à autoriser' : 'Pas encore de demande')
-              : e.phase === 'reserver2' ? '2e gros coaching à réserver'
-                : e.phase === 'gros2' ? `${dateLongue(e.prochain.date)}, ${BLOCS[e.prochain.bloc].libelle}` : 'Les 2 gros coachings sont faits';
-    const lien = e ? `/admin/gros-coachings/${encodeURIComponent(x.id)}` : `/admin/membres/${encodeURIComponent(x.id)}`;
-    const action = e && e.phase === 'delai' ? `<form method="post" action="/admin/gros-coachings/${encodeURIComponent(x.id)}/autoriser" style="margin:0"><input type="hidden" name="retour" value="kanban"><button class="petit-bouton" type="submit">Autoriser à réserver</button></form>`
-      : e && x.aValider ? `<form method="post" action="/admin/gros-coachings/${encodeURIComponent(x.id)}/valider" style="margin:0"><input type="hidden" name="numero" value="${e.prochain.numero}"><input type="hidden" name="retour" value="kanban"><button class="petit-bouton" type="submit">Valider l'étape</button></form>` : '';
-    return `<article class="eleve-k"><a class="nom" href="${lien}">${echapper(x.nom)}</a><span class="sous">${echapper(detail)}</span>${x.prochaineMaintenance ? `<span class="sous">Prochaine maintenance : ${echapper(dateLongue(x.prochaineMaintenance.date))} à ${echapper(x.prochaineMaintenance.heure)}</span>` : ''}${action}</article>`;
+    const statut = statutKanban(e);
+    const id = x.id;
+    const lignes = [];
+    let actions = '';
+    if (e && statut !== 'suivi') {
+      const numero = ['reserver2', 'gros2', 'delai2'].includes(e.phase) ? 2 : 1;
+      if (statut === 'encours') {
+        if (numero === 1) {
+          lignes.push(`Tests ${e.nbEnvois}/${e.total}`);
+          lignes.push(e.prochain ? `Réservé : ${quandCoaching(e.prochain.date, e.prochain.bloc)}` : 'Coaching 1 pas encore réservé');
+        } else lignes.push('Coaching 2 à planifier');
+      }
+      if (statut === 'confirme') {
+        lignes.push(`Réservé : ${quandCoaching(e.prochain.date, e.prochain.bloc)}`);
+        if (numero === 1) {
+          lignes.push(`Exercices faits : ${e.nbEnvois}/${e.total}`);
+          if (e.gros1_initiale && e.gros1_initiale !== e.prochain.date) lignes.push(`Réservé au départ : ${dateLongue(e.gros1_initiale)}`);
+          if (e.gros1_reserve_le) lignes.push(`Réservé le ${dateCourte(e.gros1_reserve_le)}`);
+        } else if (e.gros2_reserve_le) lignes.push(`Réservé le ${dateCourte(e.gros2_reserve_le)}`);
+      }
+      if (statut === 'retard') {
+        const date = numero === 1 ? e.annule_date : e.annule2_date;
+        if (date) lignes.push(`Jour réservé : ${dateLongue(date)}`);
+        lignes.push(numero === 1 && !e.absent1_le ? 'Tests pas envoyés à temps' : 'Absent au coaching');
+      }
+      // Les boutons du coach, sous chaque élève.
+      const enAttente = e.prochain && ['tests', 'pret', 'gros2'].includes(e.phase);
+      if (enAttente) {
+        actions = `<div class="actions-k">
+          <details class="termine-k"><summary class="petit-bouton">Terminé</summary>
+            ${formulaire(id, 'valider', `<input type="hidden" name="numero" value="${numero}">
+              ${numero === 1 ? '<label class="doux petit" style="display:block;margin:8px 0 4px">Compte rendu du coaching 1 (envoyé dans le chat et affiché dans Mon parcours)</label><textarea name="compte_rendu" required minlength="10" maxlength="5000" rows="5" placeholder="Ce qu\'on a vu, ce qu\'il doit travailler…"></textarea>' : ''}
+              <button class="petit-bouton plein" type="submit">Coaching ${numero} terminé</button>`)}</details>
+          ${formulaire(id, 'absent', `<input type="hidden" name="numero" value="${numero}"><button class="petit-bouton" type="submit">En retard (absent)</button>`, ' data-confirmer="Marquer cet élève absent ?"')}</div>`;
+      }
+      if (statut === 'retard') {
+        actions = `<div class="dit-k">${x.ditRecemment ? `<b>Ce qu'il a dit</b> · <small>${echapper(dateCourte(x.ditRecemment.le))}</small><br>« ${echapper(String(x.ditRecemment.texte).slice(0, 220))} »` : 'Il n\'a encore rien écrit.'}
+          <a href="/admin/chat/${encodeURIComponent(id)}">Ouvrir la messagerie ›</a></div>
+          <div class="actions-k">${e.prevenu_le ? `<span class="doux petit">Prévenu le ${echapper(dateCourte(e.prevenu_le))}</span>`
+    : formulaire(id, 'prevenir', '<button class="petit-bouton" type="submit">Notifier l\'absence</button>')}
+          ${formulaire(id, 'autoriser', '<button class="petit-bouton plein" type="submit">Autoriser à replanifier</button>')}</div>`;
+      }
+    }
+    if (statut === 'suivi') {
+      lignes.push(e ? 'Les 2 coachings sont faits' : 'Déjà là au lancement');
+      if (x.prochaineMaintenance) lignes.push(`Prochain suivi : ${dateLongue(x.prochaineMaintenance.date)} à ${x.prochaineMaintenance.heure}`);
+    }
+    const profil = e ? `/admin/gros-coachings/${encodeURIComponent(id)}` : `/admin/membres/${encodeURIComponent(id)}`;
+    return `<article class="eleve-k" data-statut="${statut}"><div class="tete-k"><b class="nom">${echapper(x.nom)}</b>${statut !== 'suivi' ? `<span class="statut-k">${STATUTS_KANBAN[statut]}</span>` : ''}</div>
+      ${lignes.map((l) => `<span class="sous">${echapper(l)}</span>`).join('')}
+      <a class="petit-bouton voir-k" href="${profil}">Voir profil</a>${actions}</article>`;
   };
+  const ordre = { retard: 0, confirme: 1, encours: 2, suivi: 3 };
   const cols = COLONNES_KANBAN.map((c, i) => {
-    const liste = eleves.filter((x) => c.phases.includes(x.etat ? x.etat.phase : null));
+    const liste = eleves.filter((x) => c.phases.includes(x.etat ? x.etat.phase : null))
+      .sort((a, b) => ordre[statutKanban(a.etat)] - ordre[statutKanban(b.etat)] || a.nom.localeCompare(b.nom, 'fr'));
     return `<section class="col-k"><header><b><span class="num">${i + 1}</span>${echapper(c.titre)}</b><small>${liste.length}</small></header>
       ${liste.length ? liste.map(carte).join('') : '<p class="vide-k">Personne</p>'}</section>`;
   }).join('');
-  return pageEspace('Élèves Elite', `<style>
-    .kanban-k { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(210px, 1fr); overflow-x:auto; padding-bottom:12px; scroll-snap-type:x mandatory; }
-    @media (max-width: 720px) { .kanban-k { grid-auto-columns:86%; } }
-    @media (min-width: 1000px) { .kanban-k { grid-auto-flow:row; grid-template-columns:repeat(5, minmax(0, 1fr)); overflow:visible; } }
+  return pageEspace('Élèves Elite', `${STYLE}<style>
+    .kanban-k { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(250px, 1fr); overflow-x:auto; padding-bottom:12px; scroll-snap-type:x mandatory; }
+    @media (max-width: 720px) { .kanban-k { grid-auto-columns:88%; } }
+    @media (min-width: 900px) { .kanban-k { grid-auto-flow:row; grid-template-columns:repeat(3, minmax(0, 1fr)); overflow:visible; } }
     .col-k { scroll-snap-align:start; border-left:1px solid var(--bord); padding:4px 12px 12px; display:flex; flex-direction:column; gap:10px; min-height:220px; }
     .col-k:first-child { border-left:0; padding-left:0; }
-    .col-k > header { display:flex; justify-content:space-between; align-items:baseline; gap:8px; padding:2px 4px 6px; } .col-k > header b { font-size:14px; } .col-k > header small { color:var(--doux); }
+    .col-k > header { display:flex; justify-content:space-between; align-items:baseline; gap:8px; padding:2px 4px 6px; } .col-k > header b { font-size:15px; } .col-k > header small { color:var(--doux); }
     .col-k .num { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:#222; font-size:12px; font-weight:800; margin-right:6px; }
-    .eleve-k { background:var(--surface); border:1px solid var(--bord); border-radius:14px; padding:12px 14px; display:grid; gap:6px; }
-    .eleve-k .nom { font-weight:700; color:#fff; text-decoration:none; font-size:15px; overflow-wrap:anywhere; } .eleve-k .sous { color:var(--doux); font-size:12.5px; }
+    .eleve-k { background:var(--surface); border:1px solid var(--bord); border-left:4px solid #555; border-radius:14px; padding:12px 14px; display:grid; gap:6px; }
+    .eleve-k[data-statut="confirme"] { border-left-color:#c8f23a; } .eleve-k[data-statut="retard"] { border-left-color:#ff5a3c; } .eleve-k[data-statut="suivi"] { border-left-color:#2a2a2a; }
+    .tete-k { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .eleve-k .nom { font-weight:700; color:#fff; font-size:15px; overflow-wrap:anywhere; } .eleve-k .sous { color:var(--doux); font-size:12.5px; }
+    .statut-k { flex:none; font-size:11px; font-weight:800; letter-spacing:.02em; padding:3px 8px; border-radius:999px; background:#2a2a2a; color:#bbb; }
+    [data-statut="confirme"] .statut-k { background:#c8f23a; color:#0d1200; } [data-statut="retard"] .statut-k { background:#ff5a3c; color:#1d0600; }
+    .voir-k { justify-self:start; text-decoration:none; }
+    .actions-k { display:flex; flex-wrap:wrap; gap:6px; align-items:flex-start; border-top:1px solid var(--bord); padding-top:8px; }
+    .actions-k .petit-bouton.plein, .termine-k .plein { background:#c8f23a; color:#0d1200; border-color:#c8f23a; }
+    .termine-k { flex:none; } .termine-k[open] { flex:1 1 100%; order:2; } .termine-k > summary { list-style:none; display:inline-block; cursor:pointer; } .termine-k > summary::-webkit-details-marker { display:none; }
+    .termine-k[open] { background:#101010; border:1px solid var(--bord); border-radius:12px; padding:8px; } .termine-k textarea { width:100%; margin-bottom:8px; }
+    .dit-k { font-size:12.5px; color:#d6d6d6; background:#101010; border:1px solid var(--bord); border-radius:10px; padding:8px 10px; } .dit-k a { display:block; margin-top:6px; color:#c8f23a; }
     .vide-k { color:var(--gris); font-size:13px; text-align:center; padding:18px 6px; border:1px dashed var(--bord); border-radius:12px; margin:0; }
   </style>
-  <div class="titre-page"><div><p class="etiquette">Accompagnement</p><h1>Élèves Elite</h1></div><a class="doux petit" href="/admin/eleves?vue=etapes">Ancien tableau ›</a></div>
+  <div class="titre-page"><div><p class="etiquette">Accompagnement</p><h1>Élèves Elite</h1></div><a class="doux petit" href="/admin/gros-coachings">Planning des coachings ›</a></div>
   ${message(m)}
-  <div class="kanban-k">${cols}</div>`, espace, 'eleves');
+  <p class="legende-gc" style="margin:0 0 14px"><span><i style="background:#555"></i>En cours</span><span><i style="background:#c8f23a"></i>Confirmé</span><span><i style="background:#ff5a3c"></i>En retard</span></p>
+  <div class="kanban-k">${cols}</div>
+  <script>document.querySelectorAll('form[data-confirmer]').forEach((f) => f.addEventListener('submit', (ev) => { if (!confirm(f.dataset.confirmer)) ev.preventDefault(); }));</script>`, espace, 'eleves');
 }
 
 module.exports = { pageKanbanOvm, pageMaintenance, pageDemarrage, pageGrille, pageTest, pageConfirmer, encartGros2, pageGrosCoachings, pageEleveDemarrage, phraseCoaching, dateLongue };

@@ -89,6 +89,8 @@ function navEspace(espace = {}) {
     nav.push({ cle: 'coaching', libelle: 'Mes coachings', lien: '/coaching', icone: 'coaching' });
   }
   nav.push({ cle: 'classement', libelle: 'Classement', lien: '/classement', icone: 'classement' });
+  // Nouveau parcours : plus d'interface Formation.
+  if (espace.ovm) for (let i = nav.length - 1; i >= 0; i--) if (nav[i].cle === 'formation') nav.splice(i, 1);
   if (!espace.parcours || espace.estAdmin) nav.push({ cle: 'notifications', libelle: 'Notifications', lien: '/notifications', icone: 'notifications', badge: espace.notifsNonLues || null });
   return nav;
 }
