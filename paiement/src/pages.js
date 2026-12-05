@@ -751,12 +751,12 @@ function pageOffres(config) {
   const euros = (fcfa) => Math.round(Number(fcfa) / 655.957);
   const fcfa = (v) => `${Number(v).toLocaleString('fr-FR')} FCFA`;
   const coche = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>';
-  const carte = ({ classe, icone, nom, pour, prix, unite, sousPrix, titreListe, liste, bouton, lien, badge }) => `
+  const carte = ({ classe, icone, nom, pour, prix, unite, sousPrix, repartition, titreListe, liste, bouton, lien, badge }) => `
     <article class="of-carte ${classe}">
       <div class="of-haut"><span class="of-icone">${icone}</span>${badge ? `<span class="of-badge">${badge}</span>` : ''}</div>
       <h2>${nom}</h2><p class="of-pour">${pour}</p>
       <p class="of-prix">${prix}<span class="of-euro">€</span><small>${unite}</small></p>
-      <p class="of-sous">${sousPrix}</p>
+      <p class="of-sous">${sousPrix}</p>${repartition || ''}
       <hr>
       <p class="of-titre-liste">${titreListe}</p>
       <ul>${liste.map((x) => `<li>${coche}<span>${x}</span></li>`).join('')}</ul>
@@ -782,6 +782,8 @@ function pageOffres(config) {
   .of-prix { font-size:34px; font-weight:800; letter-spacing:-0.04em; line-height:1; margin:0; color:#fff; }
   .of-prix .of-euro { color:#5a5a5a; margin-left:2px; } .of-prix small { font-size:12px; font-weight:500; color:var(--doux); letter-spacing:0; margin-left:6px; }
   .of-sous { color:var(--doux); font-size:11.5px; margin:6px 0 0; }
+  .of-repart { margin:10px 0 0; display:grid; gap:6px; } .of-repart div { display:flex; gap:10px; align-items:baseline; }
+  .of-repart dt { flex:none; min-width:52px; color:#fff; font:800 14px var(--police); } .of-repart dd { margin:0; color:var(--doux); font-size:12px; line-height:1.4; }
   .of-carte hr { border:0; border-top:1px solid #222; margin:16px 0 12px; width:100%; }
   .of-titre-liste { font-size:12px; font-weight:700; margin:0 0 8px; }
   .of-carte ul { list-style:none; margin:0 0 18px; padding:0; display:grid; gap:7px; flex:1; }
@@ -798,7 +800,11 @@ function pageOffres(config) {
   ${blocVideo(config.wistiaOffres, 'Comment ça se passe')}
   <div class="of-cadre">
     ${carte({ classe: 'vedette', icone: '', nom: 'Accompagnement personnalisé', pour: 'Overmaxx Elite · suivi one-on-one', badge: 'Le plus complet',
-      prix: euros(elite.prixEntree), unite: 'pour 2 mois', sousPrix: `${fcfa(elite.prixEntree)} · ensuite 30 €/mois si tu veux garder ton rôle Elite`,
+      // Prix affiché = l'accompagnement + le budget matériel à prévoir (seul l'accompagnement se paie ici).
+      prix: euros(elite.prixEntree) + (config.budgetMateriel || 0), unite: 'pour te lancer', sousPrix: 'Voici la répartition :',
+      repartition: `<dl class="of-repart"><div><dt>${euros(elite.prixEntree)} €</dt><dd>L'accompagnement, 2 mois (payé ici)</dd></div>${config.budgetMateriel ? `
+        <div><dt>${config.budgetMateriel} €</dt><dd>Ton budget matériel : logiciels et téléphone dédié, ce que tu investis pour te lancer</dd></div>` : ''}</dl>
+        <p class="of-sous">Ensuite 30 €/mois si tu veux garder ton rôle Elite.</p>`,
       titreListe: 'Tout ce qu\'il y a dans la formation, plus :',
       liste: ['Un coach qui te suit étape par étape', '3 à 5 lives individuels selon ton programme', 'Un live de groupe chaque semaine', 'La plateforme Elite et les ressources secrètes'],
       bouton: 'Postuler à l\'accompagnement', lien: elite.base })}

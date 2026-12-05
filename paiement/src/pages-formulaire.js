@@ -71,13 +71,21 @@ const STYLE_FORMULAIRE = `<style>
   .tf-nav button:disabled { opacity:.35; cursor:default; }
   .tf-barre { height:8px; border-radius:8px; background:#1a1a1a; overflow:hidden; margin:18px 0 6px; } .tf-barre i { display:block; height:100%; width:0; background:#c8f23a; }
   .tf-fin .icone-ronde { margin:0 0 18px; }
+  .tf-hors .tf-manques { margin:0 0 18px; padding:14px 16px 14px 34px; border:1px solid #4a1c1c; border-radius:14px; background:#140909; color:#fff; line-height:1.6; max-width:520px; }
+  .tf-hors .tf-manques li::marker { color:var(--erreur); }
+  .tf-hors .tf-choix { display:grid; gap:10px; max-width:520px; margin:4px 0 0; }
+  .tf-hors .tf-carte { display:block; padding:14px 16px; border:1px solid #2a2a2a; border-radius:14px; background:#0d0d0d; color:#fff; text-decoration:none; }
+  .tf-hors .tf-carte b { display:block; font-size:16px; margin:0 0 4px; } .tf-hors .tf-carte span { color:var(--doux); font-size:14px; line-height:1.45; }
+  .tf-hors .tf-carte.vedette { border-color:#3d4a14; background:#11150a; } .tf-hors .tf-carte.vedette b { color:#c8f23a; }
+  .tf-hors .tf-lien { background:none; border:0; color:var(--doux); font:500 14px var(--police); text-decoration:underline; cursor:pointer; padding:0; margin:18px 0 0; }
   @media (hover: none) { .tf-indice { display:none; } }
 </style>`;
 
 // questions : liste filtrée (côté serveur) ; mode : 'candidature' | 'confirmation'.
 // memoire : clé de sauvegarde des réponses sur l'appareil (il peut partir faire le test et revenir).
 // apres : page ouverte une fois tout envoyé (sinon l'écran de fin).
-function pageFormulaire(config, { titre, mode, questions, intro, fin, videoMaxMo, memoire = null, apres = null, test = null }) {
+// horsCriteres : écran affiché si la préqualification échoue (matériel) ; {manques} y est remplacé par la liste.
+function pageFormulaire(config, { titre, mode, questions, intro, fin, videoMaxMo, memoire = null, apres = null, test = null, horsCriteres = '' }) {
   const donnees = {
     mode, videoMaxMo, lienDiscord: config.lienDiscord || '', memoire, apres,
     test: test ? { lien: test } : null,
@@ -87,7 +95,7 @@ function pageFormulaire(config, { titre, mode, questions, intro, fin, videoMaxMo
       id: q.id, type: q.type, question: q.question, video: q.video ? blocVideo(config[q.video], q.question) : '', aide: q.aide || '', obligatoire: Boolean(q.obligatoire), options: q.options || [],
       images: q.images || [], lienImages: q.lienImages || 'Voir l\'aide en images', si: q.si || null,
       champs: (q.champs || []).map((c) => ({ id: c.id, type: c.type, label: c.label, obligatoire: Boolean(c.obligatoire), exemple: c.exemple || '',
-        options: c.options || [], aide: c.aide || '', si: c.si || null })),
+        options: c.options || [], aide: c.aide || '', si: c.si || null, exige: c.exige || null, elimine: c.elimine || [], raison: c.raison || '' })),
     })),
   };
   const script = `
@@ -96,7 +104,22 @@ function pageFormulaire(config, { titre, mode, questions, intro, fin, videoMaxMo
     var Q = D.questions, rep = {}, fichier = null, i = ${intro ? -1 : 0}, envoi = false;
     var zone = document.getElementById('tf'), barre = document.querySelector('.tf-progres i');
     var haut = document.getElementById('tf-haut'), bas = document.getElementById('tf-bas');
-    var INTRO = document.getElementById('tf-intro'), FIN = document.getElementById('tf-fin');
+    var INTRO = document.getElementById('tf-intro'), FIN = document.getElementById('tf-fin'), HORS = document.getElementById('tf-hors');
+    // Préqualification : ce qui manque sur cet écran (cases exigées, réponses éliminatoires).
+    function manques(q) {
+      return (q.champs || []).filter(posee).filter(function (c) {
+        var v = String(rep[c.id] || '');
+        if (c.exige) return v.split(', ').indexOf(c.exige) < 0;
+        return c.elimine.indexOf(v) >= 0;
+      }).map(function (c) { return c.raison; });
+    }
+    function horsCriteres(liste) {
+      barre.style.width = '100%'; haut.disabled = false; bas.disabled = true; zone.innerHTML = '';
+      zone.appendChild(HORS.content.cloneNode(true));
+      var ul = zone.querySelector('[data-manques]');
+      if (ul) liste.forEach(function (t) { ul.appendChild(el('li', '', t)); });
+      var ret = zone.querySelector('[data-modifier]'); if (ret) ret.onclick = function () { afficher(); };
+    }
     function el(t, c, txt) { var e = document.createElement(t); if (c) e.className = c; if (txt !== undefined) e.textContent = txt; return e; }
     // Réponses gardées sur l'appareil : il peut fermer la page (faire le test de montage) et reprendre où il en était.
     function garder() { if (!D.memoire) return; try { localStorage.setItem(D.memoire, JSON.stringify({ rep: rep, i: i })); } catch (e) {} }
@@ -260,6 +283,8 @@ function pageFormulaire(config, { titre, mode, questions, intro, fin, videoMaxMo
     function suivant() {
       if (envoi || i < 0) return;
       var err = erreurDe(Q[i]); if (err) { afficher(err); return; }
+      var m = HORS && Q[i].type === 'groupe' ? manques(Q[i]) : [];
+      if (m.length) { garder(); horsCriteres(m); return; }
       var j = apres(i);
       if (j >= 0) { i = j; afficher(); } else envoyer();
     }
@@ -329,6 +354,7 @@ function pageFormulaire(config, { titre, mode, questions, intro, fin, videoMaxMo
   <div id="tf"></div>
   <template id="tf-intro"><section class="tf-ecran">${intro || ''}</section></template>
   <template id="tf-fin"><section class="tf-ecran tf-fin">${fin}</section></template>
+  ${horsCriteres ? `<template id="tf-hors"><section class="tf-ecran tf-hors">${horsCriteres}</section></template>` : ''}
   <div class="tf-nav"><button id="tf-haut" type="button" aria-label="Question précédente">▲</button><button id="tf-bas" type="button" aria-label="Question suivante">▼</button></div>
   <noscript><p>Active JavaScript pour remplir le formulaire.</p></noscript>`, { script });
 }

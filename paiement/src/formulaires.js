@@ -42,27 +42,29 @@ const FORMULAIRES = {
           { id: 'whatsapp', type: 'tel', label: 'Numéro WhatsApp (avec l\'indicatif)', obligatoire: true, exemple: '+221 77 123 45 67' },
         ],
       },
-      // Le matériel : une vidéo (WISTIA_MATERIEL) et les questions sur le même écran. Pas de PC correct, pas de téléphone
-      // dédié ou pas de budget : éliminatoire (alerte rouge sur la fiche du candidat).
+      // Le matériel : une vidéo (WISTIA_MATERIEL) et les questions sur le même écran. Préqualification : pas de PC, PC trop
+      // ancien, pas de téléphone dédié ou pas de budget → disqualifié tout de suite (écran « hors critères », rien n'est envoyé).
+      //   exige = case qui doit être cochée ; elimine = réponses qui disqualifient ; raison = ce qu'on lui dit.
       {
         id: 'materiel', type: 'groupe', obligatoire: true, video: 'wistiaMateriel',
         question: 'Le matériel pour te lancer',
         aide: 'Regarde la vidéo, puis réponds aux questions.',
         champs: [
-          { id: 'equipement', type: 'cases', label: 'Quel est ton matériel actuel ?', options: ['PC', 'Téléphone'] },
+          { id: 'equipement', type: 'cases', label: 'Quel est ton matériel actuel ?', options: ['PC', 'Téléphone'], exige: 'PC', raison: 'un PC' },
           {
             id: 'pc_recent', type: 'choix', label: 'Ton PC date-t-il de 2020 ou après, ou a-t-il au moins 16 Go de RAM ?', options: ['Oui', 'Non'],
-            obligatoire: true, si: { equipement: ['PC'] },
+            obligatoire: true, si: { equipement: ['PC'] }, elimine: ['Non'], raison: 'un PC assez puissant (2020 ou après, ou 16 Go de RAM)',
           },
           {
-            id: 'telephone_dedie', type: 'choix', options: ['Oui', 'Non'], obligatoire: true,
+            id: 'telephone_dedie', type: 'choix', options: ['Oui', 'Non'], obligatoire: true, elimine: ['Non'], raison: 'un téléphone dédié',
             label: 'As-tu de quoi te procurer un téléphone dédié, ou en as-tu déjà un ? (comme expliqué dans la vidéo)',
           },
           {
             id: 'budget', type: 'choix', options: ['Oui', 'Non'], obligatoire: true, label: 'As-tu de quoi investir ?',
+            elimine: ['Non'], raison: 'le budget pour te lancer (environ 100 €)',
             aide: 'CapCut ≈ 7 $/mois et ElevenLabs ≈ 20 $/mois : prévois 30 €/mois de logiciels. Ajoute 20 €/mois si tu veux utiliser Claude '
               + '(seulement si ton PC le permet). Et 50 à 70 € pour un téléphone dédié si tu n\'en as pas (un iPhone d\'occasion, pour le montage). '
-              + 'Tout doit être prêt avant de rejoindre l\'accompagnement.',
+              + 'En tout, environ 100 € pour te lancer. Tout doit être prêt avant de rejoindre l\'accompagnement.',
           },
         ],
       },
@@ -150,6 +152,15 @@ function verifierChamp(q, brute) {
   return { valeur: v.slice(0, 500) };
 }
 
+// Préqualification d'un écran : ce qui manque (liste vide = c'est bon).
+function manques(q, brutes) {
+  return (q.champs || []).filter((c) => posee(c, brutes)).filter((c) => {
+    const v = String((brutes && brutes[c.id]) || '').trim();
+    if (c.exige) return !v.split(', ').includes(c.exige);
+    return (c.elimine || []).includes(v);
+  }).map((c) => c.raison);
+}
+
 // Vérifie les réponses (hors vidéo) d'un formulaire. Renvoie { reponses: [{ id, label, valeur }] } ou { champ, erreur }.
 // Les questions d'une branche non suivie sont ignorées. avecFichier : un fichier accompagne la question « realisation ».
 function verifierReponses(nom, brutes, { sauter = [], avecFichier = false } = {}) {
@@ -166,6 +177,8 @@ function verifierReponses(nom, brutes, { sauter = [], avecFichier = false } = {}
         if (!r.valeur) { if (c.obligatoire) return { champ: q.id, erreur: `${c.label} : ce champ est obligatoire.` }; continue; }
         reponses.push({ id: c.id, label: c.label, valeur: r.valeur });
       }
+      const m = manques(q, brutes);
+      if (m.length) return { champ: q.id, disqualifie: true, erreur: `Il te manque le minimum pour rejoindre l'accompagnement : ${m.join(', ')}.` };
       continue;
     }
     const r = verifierChamp(q, brutes && brutes[q.id]);
@@ -198,4 +211,4 @@ function alertesCandidature(c) {
   return alertes;
 }
 
-module.exports = { FORMULAIRES, verifierReponses, posee, alertesCandidature, PROFILS, DEBUTANT, ESSAYE, MONETISE };
+module.exports = { FORMULAIRES, verifierReponses, posee, manques, alertesCandidature, PROFILS, DEBUTANT, ESSAYE, MONETISE };

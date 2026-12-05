@@ -211,8 +211,20 @@ function pageEliteCandidature(config) {
     <h1 class="tf-q">Postule à l'accompagnement</h1>
     <p class="tf-aide">Quelques questions pour connaître ton profil : ça prend 3 minutes. Ton coach étudie ta candidature, puis te contacte sur WhatsApp.</p>
     <div class="tf-actions"><button class="tf-ok" type="button" data-commencer>Commencer</button></div>`;
+  // Préqualification ratée (matériel) : il ne peut pas postuler ; la formation, ou revenir quand tout est prêt.
+  const horsCriteres = `
+    <p class="tf-num">Critères de sélection</p>
+    <h1 class="tf-q">Tu n'as pas encore de quoi rejoindre l'accompagnement</h1>
+    <p class="tf-aide">D'après nos critères de sélection, il te manque le minimum pour faire le travail :</p>
+    <ul class="tf-manques" data-manques></ul>
+    <p class="tf-aide">Pour te lancer, il te faut un PC assez puissant, un téléphone dédié et environ 100 € de budget pour le matériel et les logiciels. Sans ça, l'accompagnement ne peut pas te faire avancer.</p>
+    <div class="tf-choix">
+      <a class="tf-carte vedette" href="${echapper(config.offres.community.base)}/paiement"><b>Rejoindre la formation →</b><span>Avance à ton rythme avec la formation vidéo complète, le temps de réunir ton matériel.</span></a>
+      <a class="tf-carte" href="/"><b>Réunir le matériel et revenir</b><span>Trouve le moyen d'avoir le minimum nécessaire, puis reviens postuler : tes réponses sont gardées sur cet appareil.</span></a>
+    </div>
+    <button class="tf-lien" type="button" data-modifier>Je me suis trompé dans mes réponses</button>`;
   return pageFormulaire(config, { titre: f.titre, mode: 'candidature', questions: f.questions, intro, fin: '', videoMaxMo: config.videoMaxMo || 20,
-    memoire: 'ovx-candidature', apres: `${config.offres.elite.base}/candidature`, test: config.youtubeTestCandidature || null });
+    memoire: 'ovx-candidature', apres: `${config.offres.elite.base}/candidature`, test: config.youtubeTestCandidature || null, horsCriteres });
 }
 
 // Après le formulaire : les étapes de la candidature, dans l'ordre (vidéo + engagements, créneau, Discord, attente).

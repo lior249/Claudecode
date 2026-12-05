@@ -180,26 +180,38 @@ test('candidature : écran « matériel » (vidéo + questions), critères élim
     assert.match(page, /https:\/\/youtu\.be\/dQw4w9WgXcQ/);
     const envoyer = (reponses) => fetch(`${m.base}/api/candidature/formulaire`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reponses }) });
     // PC coché : la question « PC récent » est obligatoire ; budget obligatoire.
+    const { verifierReponses } = require('../src/formulaires');
     let r = await envoyer({ ...REPONSES_ESSAYE, pc_recent: '' });
     assert.deepEqual([r.status, (await r.json()).champ], [400, 'materiel']);
-    r = await envoyer({ ...REPONSES_ESSAYE, budget: 'Peut-être' });
-    assert.strictEqual(r.status, 400);
-    r = await envoyer({ ...REPONSES_ESSAYE, equipement: 'PC, Tablette' });
-    assert.strictEqual(r.status, 400);
-    // Téléphone seulement (pas de PC) : la question sur le PC n'est pas posée ; pas de budget.
-    r = await envoyer({ ...REPONSES_ESSAYE, equipement: 'Téléphone', pc_recent: 'Oui', budget: 'Non' });
+    assert.match(verifierReponses('candidature', { ...REPONSES_ESSAYE, budget: 'Peut-être' }).erreur, /options/);
+    assert.match(verifierReponses('candidature', { ...REPONSES_ESSAYE, equipement: 'PC, Tablette' }).erreur, /options/);
+    // Préqualification : pas de PC, PC trop ancien, pas de téléphone dédié ou pas de budget → disqualifié, rien n'est enregistré.
+    for (const rate of [{ equipement: 'Téléphone' }, { equipement: '' }, { pc_recent: 'Non' }, { telephone_dedie: 'Non' }, { budget: 'Non' }]) {
+      const d = verifierReponses('candidature', { ...REPONSES_ESSAYE, ...rate });
+      assert.deepEqual([d.champ, d.disqualifie], ['materiel', true], JSON.stringify(rate));
+    }
+    r = await envoyer({ ...REPONSES_ESSAYE, equipement: 'Téléphone', budget: 'Non' });
+    assert.match((await r.json()).erreur, /un PC, le budget pour te lancer/);
+    assert.strictEqual(m.candidatures.liste().length, 0);
+    const { manques, FORMULAIRES } = require('../src/formulaires');
+    assert.deepEqual(manques(FORMULAIRES.candidature.questions[1], MATERIEL_OK), []);
+    // L'écran « hors critères » est dans la page : formation ou revenir avec le matériel.
+    assert.match(page, /Tu n'as pas encore de quoi rejoindre l'accompagnement/);
+    assert.match(page, /Rejoindre la formation/);
+    // Un PC correct, téléphone et budget : la candidature passe.
+    r = await envoyer({ ...REPONSES_ESSAYE, equipement: 'PC', pc_recent: 'Oui' });
     assert.strictEqual(r.status, 200);
     const c = m.candidatures.parId(1);
-    const reps = JSON.parse(c.reponses);
-    assert.ok(!reps.some((x) => x.id === 'pc_recent'));
     const { alertesCandidature } = require('../src/formulaires');
-    assert.deepEqual(alertesCandidature(c), ['Pas de PC (éliminatoire)', 'Pas de budget (éliminatoire)']);
+    assert.deepEqual(alertesCandidature(c), []);
     assert.deepEqual(alertesCandidature({ reponses: [{ id: 'equipement', valeur: 'PC' }, { id: 'pc_recent', valeur: 'Non' }, { id: 'telephone_dedie', valeur: 'Non' }] }),
       ['PC trop ancien ou moins de 16 Go de RAM (éliminatoire)', 'Pas de téléphone dédié (éliminatoire)']);
     assert.deepEqual(alertesCandidature({ reponses: [{ id: 'equipement', valeur: 'Aucun' }] }), ['Pas de PC (éliminatoire)']);
-    const fiche = await (await m.get('/admin/candidatures/1', { cookie: cookieSession(ADMIN, 'admin') })).text();
-    assert.match(fiche, /Pas de PC \(éliminatoire\)/);
-    assert.match(fiche, /Pas de budget \(éliminatoire\)/);
+    // Prix affiché de l'accompagnement : 597 € = 497 € (payé ici) + 100 € de budget matériel.
+    const offres = await (await m.get('/form')).text();
+    assert.match(offres, /597<span class="of-euro">€/);
+    assert.match(offres, /497 €<\/dt><dd>L'accompagnement/);
+    assert.match(offres, /100 €<\/dt><dd>Ton budget matériel/);
   } finally { await m.fermer(); }
 });
 

@@ -19,7 +19,7 @@ const OFFRES = {
     suite: '/community', // après la vidéo : connexion Discord puis paiement
   },
   elite: {
-    titre: 'Accompagnement one-on-one · 497 € pour 2 mois',
+    titre: 'Accompagnement one-on-one · 597 € pour te lancer (497 € + 100 € de matériel)',
     nomProduit: 'Overmaxx Elite',
     emoji: '👑',
     phrase: 'Fais-toi guider étape par étape pour atteindre la monétisation en moins de 2 semaines et générer 2 000 € par mois.',
