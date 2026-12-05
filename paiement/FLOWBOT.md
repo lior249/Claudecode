@@ -2,7 +2,7 @@
 
 Brouillon du 5 décembre 2026, d'après ton message vocal. Rien n'est codé. Les points marqués **❓** attendent ta réponse.
 
-Flowbot remplace tous les anciens bots (Bob, PlugBot…), supprimés du serveur OVM Space. Le coaching n'est pas automatisé pour l'instant : tu envoies toi-même les liens.
+Le bot s'appelle **Floh** (Flohbot). Il remplace tous les anciens bots (Bob, PlugBot…), supprimés du serveur OVM Space. Le coaching n'est pas automatisé pour l'instant : tu envoies toi-même les liens.
 
 ## 1. Poster un résultat
 
@@ -28,25 +28,28 @@ On ne garde ni les images ni les vidéos, seulement les chiffres.
 ## 4. Les rôles (clubs)
 
 Donnés et mis à jour automatiquement selon les **dollars totaux** :
-- **GOAT** : 1 500 $ (❓ ou 1 000 $ ?) ;
+- **GOAT** : 1 000 $ ;
 - **5K club** : 5 000 $ ;
 - **10K club** : 10 000 $.
 
 ## 5. Le salon #stats : « Overmaxx 15 »
 
-Un seul message, mis à jour tout seul à chaque validation :
-- le **top 15 des membres qui ont gagné le plus d'argent** (dollars totaux) ;
-- regroupés par club : 10K club, puis 5K club, puis GOAT, puis les autres.
+Un seul message, mis à jour tout seul à chaque validation : le **top 15 des membres qui ont gagné le plus d'argent** (dollars totaux), et rien d'autre.
 
-❓ On garde aussi un top 5 des vues et un top 5 des abonnés, ou seulement l'argent ?
+- **Segmenté par club** (le rôle récompense) : 10K club, puis 5K club, puis GOAT, puis les autres.
+- **La couleur du nom montre l'appartenance** : bleu pour l'accompagnement (Elite), rouge pour la Community payante, gris pour la communauté gratuite.
+- Discord n'affiche pas une mention de membre dans la couleur de son rôle (seulement en bleu surligné). Deux solutions :
+  - une pastille devant le nom (🔵 / 🔴 / ⚪) ;
+  - ou le classement en **image** générée par Floh, où les couleurs sont libres.
+- ❓ Tu m'envoies une capture d'exemple du classement voulu.
 
 ## 6. Les gros wins
 
-Quand un résultat validé dépasse un **palier** (❓ à fixer, par exemple 1 M de vues, 10 000 abonnés ou 1 000 $ en une vidéo), Flowbot le publie dans le salon win du niveau du membre :
+Quand un résultat validé atteint **au moins un palier** : **100 000 vues**, **500 abonnés** ou **50 $** en une seule vidéo, Flowbot le publie dans le salon win du niveau du membre :
 
 | Niveau du membre (selon son rôle) | Salon | Message sous le résultat | Lien en bas |
 |---|---|---|---|
-| Communauté gratuite | #win-gratuit | « Même avec la formation gratuite, on peut faire ce genre de résultat : il en est la preuve. » | ❓ la Community |
+| Communauté gratuite | #win-gratuit | « Même avec la formation gratuite, on peut faire ce genre de résultat : il en est la preuve. » | la Community |
 | Community (payante) | #win-community | « Voici ce qu'une bonne formation et une bonne communauté permettent de faire. » | la Community |
 | Accompagnement | #win-accompagnement | « Voici ce qu'un suivi personnalisé, rien que pour toi, peut te permettre d'obtenir. » | l'Accompagnement |
 
@@ -63,7 +66,8 @@ Quand un résultat validé dépasse un **palier** (❓ à fixer, par exemple 1 M
 
 ## 8. À me donner
 
-- Le nom exact (Flowbot ou Flohbot ?).
 - La liste des salons et des rôles du serveur (ou je te propose une organisation complète).
-- Les paliers des gros wins.
 - Les liens des offres (Community, Accompagnement).
+- Une capture d'exemple du classement.
+
+Les paiements sont coupés pour l'instant. Le site sera refait plus tard, de A à Z ; Floh ne gère pas les rôles de paiement pour le moment.
