@@ -780,31 +780,13 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     };
   }
 
-  // ---- Formulaire d'entrée (/form) ----
-  const qForm = { inserer: commandes.db.prepare('INSERT INTO formulaires_entree (prenom, niveau, objectif, choix, discord_id, cree_le) VALUES (?, ?, ?, ?, ?, ?)') };
-  function lireForm(body = {}) {
-    const t = (k, n) => String(body[k] || '').trim().slice(0, n);
-    const valeurs = { prenom: t('prenom', 60), niveau: t('niveau', 40), objectif: t('objectif', 40), choix: t('choix', 20) };
-    if (valeurs.prenom.length < 2) return { ok: false, erreur: 'Écris ton prénom.', valeurs };
-    if (!P.FORM_ENTREE.niveau.some(([k]) => k === valeurs.niveau)) return { ok: false, erreur: 'Dis-nous où tu en es.', valeurs };
-    if (!P.FORM_ENTREE.objectif.some(([k]) => k === valeurs.objectif)) return { ok: false, erreur: 'Choisis ton objectif.', valeurs };
-    if (!['space', 'elite'].includes(valeurs.choix)) return { ok: false, erreur: 'Choisis comment tu veux avancer.', valeurs };
-    return { ok: true, valeurs };
-  }
-
   // ---- Community ----
   const community = config.offres.community;
   // Accueil : la seule page ouverte à tous. Son but : faire entrer sur le Discord.
   // overmaxx.online : la page de vente (la VSL et « Rejoindre »), pour tout le monde, connecté ou non.
   app.get('/', (req, res) => res.send(P.pageVente(config)));
-  // « Rejoindre » : le formulaire, puis Space (paiement) ou l'Elite (candidature) selon le choix.
-  app.get('/form', (req, res) => res.send(P.pageForm(config)));
-  app.post('/form', formulaire, (req, res) => {
-    const v = lireForm(req.body);
-    if (!v.ok) return res.status(400).send(P.pageForm(config, { erreur: v.erreur, valeurs: v.valeurs }));
-    qForm.inserer.run(v.valeurs.prenom, v.valeurs.niveau, v.valeurs.objectif, v.valeurs.choix, (lireSession(req, config.secretApp) || {}).id || null, new Date().toISOString());
-    return res.redirect(303, v.valeurs.choix === 'elite' ? config.offres.elite.base : config.offres.community.base);
-  });
+  // « Rejoindre » : les 2 offres et leurs prix (accompagnement Elite, formation Space), puis le Discord gratuit.
+  app.get('/form', (req, res) => res.send(P.pageOffres(config)));
   // Les membres : leur entrée sur la plateforme (connexion, puis leur espace).
   app.get('/space', (req, res) => {
     const session = lireSession(req, config.secretApp);

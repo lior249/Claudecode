@@ -742,34 +742,72 @@ function pageVente(config) {
   </div></div>`, { entete: false });
 }
 
-// /form : quelques questions, puis Space (paiement) ou l'Elite (candidature).
-const FORM_ENTREE = {
-  niveau: [['debut', 'Je débute sur TikTok'], ['compte', 'J\'ai un compte, mais pas encore de revenus'], ['revenus', 'Je génère déjà des revenus']],
-  objectif: [['500', '500 € par mois'], ['1500', '1 500 € par mois'], ['5000', '5 000 € par mois et plus']],
-  choix: [['space', 'Overmaxx Space', 'J\'avance seul avec la formation et la communauté · 30 €/mois'],
-    ['elite', 'Overmaxx Elite', 'Je veux être accompagné en one-on-one · 497 € pour 2 mois']],
-};
-function pageForm(config, { erreur, valeurs = {} } = {}) {
-  const radios = (nom, liste) => liste.map(([k, titre, sous]) => `<label class="moyen choix-form"><input type="radio" name="${nom}" value="${k}" required${valeurs[nom] === k ? ' checked' : ''}>
-    <span><b>${echapper(titre)}</b>${sous ? `<small>${echapper(sous)}</small>` : ''}</span></label>`).join('');
+// /form : les 2 offres côte à côte (accompagnement à gauche, formation à droite), une petite vidéo au-dessus
+// pour expliquer ce qui se passe après chaque bouton, et le Discord gratuit en petit en bas.
+function pageOffres(config) {
+  const { elite, community } = config.offres;
+  const euros = (fcfa) => Math.round(Number(fcfa) / 655.957);
+  const fcfa = (v) => `${Number(v).toLocaleString('fr-FR')} FCFA`;
+  const coche = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>';
+  const carte = ({ classe, icone, nom, pour, prix, unite, sousPrix, titreListe, liste, bouton, lien, badge }) => `
+    <article class="of-carte ${classe}">
+      <div class="of-haut"><span class="of-icone">${icone}</span>${badge ? `<span class="of-badge">${badge}</span>` : ''}</div>
+      <h2>${nom}</h2><p class="of-pour">${pour}</p>
+      <p class="of-prix">${prix}<span class="of-euro">€</span><small>${unite}</small></p>
+      <p class="of-sous">${sousPrix}</p>
+      <hr>
+      <p class="of-titre-liste">${titreListe}</p>
+      <ul>${liste.map((x) => `<li>${coche}<span>${x}</span></li>`).join('')}</ul>
+      <a class="of-bouton" href="${lien}">${bouton}</a>
+    </article>`;
   return gabarit('Rejoindre Overmaxx', `<style>${STYLE_PAY}
-  .pay .choix-form { cursor:pointer; margin:0; } .pay .choix-form input { width:18px; height:18px; margin:0; flex:none; accent-color:#c8f23a; }
-  .pay .choix-form:has(input:checked) { border-color:#c8f23a; box-shadow:0 0 0 1px rgba(200,242,58,.25); }
-  .pay fieldset { border:0; padding:0; margin:18px 0 0; } .pay legend { font-weight:700; font-size:13.5px; margin:0 0 8px; padding:0; }
-</style><div class="pay">
-  <p class="etiquette">Rejoindre Overmaxx</p>
-  <h1>Parle-nous de toi</h1>
-  <p class="doux">4 questions, puis on t'ouvre la bonne porte.</p>
-  <form method="post" action="/form">
-    ${erreur ? `<p class="erreur-form">${echapper(erreur)}</p>` : ''}
-    <label for="prenom">Ton prénom</label>
-    <input id="prenom" name="prenom" required maxlength="60" autocomplete="given-name" value="${echapper(valeurs.prenom)}">
-    <fieldset><legend>Où en es-tu ?</legend><div class="moyens" style="margin:0">${radios('niveau', FORM_ENTREE.niveau)}</div></fieldset>
-    <fieldset><legend>Ton objectif</legend><div class="moyens" style="margin:0">${radios('objectif', FORM_ENTREE.objectif)}</div></fieldset>
-    <fieldset><legend>Comment veux-tu avancer ?</legend><div class="moyens" style="margin:0">${radios('choix', FORM_ENTREE.choix)}</div></fieldset>
-    <button class="bouton" type="submit">Continuer</button>
-  </form>
-  <a class="bouton secondaire" href="/">Retour</a>
+  main:has(.offres) { max-width:860px; padding:26px 18px 56px; }
+  .offres { --lime:#c8f23a; text-align:center; }
+  .of-pastille { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; border:1px solid #242424; background:#0c0c0c; color:#9a9a9a; font:600 10.5px var(--police); letter-spacing:.12em; text-transform:uppercase; }
+  .of-pastille i { width:6px; height:6px; border-radius:50%; background:var(--lime); box-shadow:0 0 8px var(--lime); }
+  .offres h1 { font-size:clamp(22px,6vw,34px); letter-spacing:-0.035em; margin:12px 0 6px; }
+  .offres .of-intro { color:var(--doux); font-size:13px; margin:0 auto 18px; max-width:440px; }
+  .offres .video { max-width:560px; margin:0 auto 22px; }
+  .of-cadre { display:grid; gap:10px; padding:10px; border-radius:26px; background:#0b0b0b; border:1px solid #1c1c1c; text-align:left; }
+  @media (min-width:720px) { .of-cadre { grid-template-columns:1fr 1fr; } }
+  .of-carte { display:flex; flex-direction:column; padding:20px 20px 18px; border-radius:20px; background:#121212; border:1px solid #1f1f1f; }
+  .of-carte.vedette { background:radial-gradient(120% 70% at 50% 0%, rgba(200,242,58,.10), transparent 60%), #151515; border-color:#3d4a14; box-shadow:0 20px 50px -28px rgba(200,242,58,.45); }
+  .of-haut { display:flex; justify-content:space-between; align-items:center; margin:0 0 14px; }
+  .of-icone { display:grid; place-items:center; width:34px; height:34px; border-radius:10px; background:#1d1d1d; border:1px solid #2a2a2a; font-size:17px; }
+  .vedette .of-icone { background:radial-gradient(circle at 35% 30%, #f0ffb8, #c8f23a 55%, #6f8f12); border:0; }
+  .of-badge { padding:3px 9px; border-radius:8px; border:1px solid #3d4a14; background:#1d2408; color:var(--lime); font:700 10.5px var(--police); }
+  .of-carte h2 { font-size:15px; margin:0; } .of-pour { color:var(--doux); font-size:12px; margin:2px 0 14px; }
+  .of-prix { font-size:34px; font-weight:800; letter-spacing:-0.04em; line-height:1; margin:0; color:#fff; }
+  .of-prix .of-euro { color:#5a5a5a; margin-left:2px; } .of-prix small { font-size:12px; font-weight:500; color:var(--doux); letter-spacing:0; margin-left:6px; }
+  .of-sous { color:var(--doux); font-size:11.5px; margin:6px 0 0; }
+  .of-carte hr { border:0; border-top:1px solid #222; margin:16px 0 12px; width:100%; }
+  .of-titre-liste { font-size:12px; font-weight:700; margin:0 0 8px; }
+  .of-carte ul { list-style:none; margin:0 0 18px; padding:0; display:grid; gap:7px; flex:1; }
+  .of-carte li { display:flex; gap:8px; font-size:12.5px; color:#d6d6d6; line-height:1.4; }
+  .of-carte li svg { flex:none; width:14px; height:14px; margin-top:2px; color:var(--lime); stroke-width:2.4; }
+  .of-bouton { display:flex; justify-content:center; align-items:center; min-height:42px; border-radius:999px; text-decoration:none; font:700 13px var(--police);
+    background:#000; color:#fff; border:1px solid #333; box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 0 0 1px rgba(200,242,58,.08); }
+  .vedette .of-bouton { color:#0d1200; border-color:#c8f23a; background:radial-gradient(120% 140% at 30% 20%, #f0ffb8 0, #dcf86a 35%, #c8f23a 75%); box-shadow:0 10px 28px -12px rgba(200,242,58,.65); }
+  .of-discord { margin:22px 0 0; color:#6a6a6a; font-size:12px; } .pay.offres .of-discord a { color:#9a9a9a; }
+  .pay.offres a.of-bouton { color:#fff; } .pay.offres .vedette a.of-bouton { color:#0d1200; }
+</style><div class="pay offres">
+  <span class="of-pastille"><i></i>Rejoindre Overmaxx</span>
+  <h1>Choisis ta formule</h1>
+  <p class="of-intro">Regarde la vidéo : elle t'explique en une minute ce qui se passe après chaque bouton.</p>
+  ${blocVideo(config.wistiaOffres, 'Comment ça se passe')}
+  <div class="of-cadre">
+    ${carte({ classe: 'vedette', icone: '', nom: 'Accompagnement personnalisé', pour: 'Overmaxx Elite · suivi one-on-one', badge: 'Le plus complet',
+      prix: euros(elite.prixEntree), unite: 'pour 2 mois', sousPrix: `${fcfa(elite.prixEntree)} · ensuite 30 €/mois si tu veux garder ton rôle Elite`,
+      titreListe: 'Tout ce qu\'il y a dans la formation, plus :',
+      liste: ['Un coach qui te suit étape par étape', '3 à 5 lives individuels selon ton programme', 'Un live de groupe chaque semaine', 'La plateforme Elite et les ressources secrètes'],
+      bouton: 'Postuler à l\'accompagnement', lien: elite.base })}
+    ${carte({ classe: '', icone: '🎓', nom: 'Formation', pour: 'Overmaxx Space · tu avances à ton rythme',
+      prix: euros(community.prixRenouvellement), unite: '/ mois', sousPrix: `${fcfa(community.prixRenouvellement)} · sans engagement`,
+      titreListe: 'Ce qui est inclus :',
+      liste: ['La formation vidéo complète', 'Les meilleures niches et méthodes du moment', 'Le rôle Space et les salons privés du Discord'],
+      bouton: 'Rejoindre la formation', lien: community.base })}
+  </div>
+  ${config.lienDiscordGratuit ? `<p class="of-discord">Pas encore prêt ? <a href="${echapper(config.lienDiscordGratuit)}" target="_blank" rel="noopener">Rejoindre le Discord gratuit</a></p>` : ''}
   </div>`, { entete: false });
 }
 
@@ -1193,5 +1231,5 @@ function pageMessage(config, titre, message, { lien = '/space', texteLien = 'Ret
 
 module.exports = { VERSION_ICONES, pagePresentation, decompte, SCRIPT_DECOMPTE, banniereEvenements,
   CONTENU, ICONE, echapper, gabarit, gabaritEspace, logo, formatPrix, formatDate, blocSupport, blocVideo,
-  pageBienvenue, pageVente, pageForm, FORM_ENTREE, pageAccueil, fenetreTutoBob, pageEmailWhop, pageFormulaire, pageReduction, STYLE_PAY, blocMoyens, pageConfirmation, pageGuide, pageRenouvele, pageMessage,
+  pageBienvenue, pageVente, pageOffres, pageAccueil, fenetreTutoBob, pageEmailWhop, pageFormulaire, pageReduction, STYLE_PAY, blocMoyens, pageConfirmation, pageGuide, pageRenouvele, pageMessage,
 };

@@ -35,13 +35,9 @@ test('Community : accueil → connexion Discord → formulaire → SasPay → st
       assert.match(vente, /video-vide[\s\S]*href="\/form"[^>]*>Rejoindre<[\s\S]*href="\/space"/);
       assert.doesNotMatch(vente, /Bienvenue, visiteur|Ouvrir mon espace/);
     }
-    assert.match(await (await m.get('/form', { cookie: '' })).text(), /Parle-nous de toi[\s\S]*name="choix" value="space"[\s\S]*name="choix" value="elite"/);
-    assert.strictEqual((await m.poster('/form', { prenom: 'Awa', niveau: 'debut', objectif: '1500' }, { cookie: '' })).status, 400);
-    const versSpace = await m.poster('/form', { prenom: 'Awa', niveau: 'debut', objectif: '1500', choix: 'space' }, { cookie: '' });
-    assert.strictEqual(versSpace.headers.get('location'), '/community');
-    const versElite = await m.poster('/form', { prenom: 'Koffi', niveau: 'revenus', objectif: '5000', choix: 'elite' }, { cookie: '' });
-    assert.strictEqual(versElite.headers.get('location'), '/coaching/elite');
-    assert.strictEqual(m.db.prepare('SELECT COUNT(*) n FROM formulaires_entree').get().n, 2);
+    const offres = await (await m.get('/form', { cookie: '' })).text();
+    assert.match(offres, /Accompagnement personnalisé[\s\S]*497[\s\S]*href="\/coaching\/elite"[\s\S]*Formation[\s\S]*30[\s\S]*href="\/community"/, 'accompagnement à gauche, formation à droite');
+    assert.match(offres, /href="https:\/\/discord\.gg\/tcB8C939QD"[^>]*>Rejoindre le Discord gratuit/);
     // /space : l'entrée des membres (connexion, puis leur espace).
     const accueil = await (await m.get('/space', { cookie: '' })).text();
     assert.match(accueil, /Bienvenue sur Overmaxx/);

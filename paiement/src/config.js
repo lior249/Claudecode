@@ -39,6 +39,8 @@ function chargerConfig({ strict = true } = {}) {
     pays: lire('PAYS'),
     lienDiscord: lire('LIEN_DISCORD', ''),
     wistiaAccueil: lire('WISTIA_ACCUEIL', ''), // vidéo de présentation de la page d'accueil
+    wistiaOffres: lire('WISTIA_OFFRES', ''), // petite vidéo au-dessus des 2 offres (/form) : ce qui se passe après chaque bouton
+    lienDiscordGratuit: lire('LIEN_DISCORD_GRATUIT', 'https://discord.gg/tcB8C939QD'),
     contactSupport: lire('CONTACT_SUPPORT', ''),
     secretApp: lire('APP_SECRET'),
     // Clé partagée avec Floh (le bot Discord) pour recevoir les résultats validés : FLOH_CLE, la même dans floh.env.
