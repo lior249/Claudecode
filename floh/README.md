@@ -96,14 +96,14 @@ Floh doit pouvoir écrire et ajouter des réactions dans tous ces salons, et men
 5. Il peut modifier tant que tu n'as pas décidé. Sans réponse au bout de 24 h, Floh lui envoie un rappel en privé.
 
 **Toi, à tout moment** : chaque résultat rempli arrive dans ton salon de notifications (avec une mention, pour la notification sur ton téléphone).
-- **Approuver**, **Refuser** ou **Corriger les chiffres**.
+- **Approuver**, **Demander une modification** (tu écris ce qu'il doit changer : Floh le lui envoie en privé, ou sous son post si ses messages privés sont fermés), **Refuser** ou **Corriger** les chiffres toi-même.
 - Tu peux **annuler ta décision** jusqu'à la mise à jour.
 - À 17 h 50, s'il reste des résultats sans avis, Floh te le rappelle.
 
 **À 18 h (GMT), la mise à jour du jour**, s'il y a des résultats approuvés :
 - les chiffres s'ajoutent aux totaux et aux records ;
 - les nouveaux rôles de club sont donnés ;
-- les gros wins (100 000 vues, 500 abonnés ou 50 $ en une vidéo) sont publiés dans #wins-ovm ou #wins-elite, avec @everyone ;
+- les gros wins (100 000 vues, 500 abonnés ou 50 $ en une vidéo) sont publiés à la suite dans #wins-ovm ou #wins-elite, sans @everyone ; une fois tout envoyé, **un seul @everyone** par salon win : « Les résultats viennent d'être mis à jour ! Venez voir ceux qui ont fait les meilleures stats du serveur ces dernières 24 h » ;
 - le classement Overmaxx 30 est mis à jour dans #ranking-stats (sans aucun message ni mention), et Floh annonce la mise à jour dans #wins-free avec @everyone.
 
 Le classement est toujours affiché dans #ranking-stats, même avant la première mise à jour.
@@ -111,7 +111,7 @@ Le classement est toujours affiché dans #ranking-stats, même avant la premièr
 Ce que tu approuves après 18 h passe le lendemain.
 
 **Un gros win publié**, c'est :
-1. un seul message compact : l'accroche (l'argent passe toujours en premier : « @Lucas vient de faire **250 $** pour **400 000 vues** et **800 abonnés** ! » ; sans argent, les vues ; sinon les abonnés ; les abonnés s'ajoutent dès 500), une phrase selon le niveau du membre, puis l'appel à l'action suivi de @everyone : « 👉 Tu veux des résultats pareils ? Rejoins l'accompagnement. @everyone » (membre Elite) ou « … Rejoins la formation. @everyone » (les autres) ;
+1. un seul message compact : l'accroche (l'argent passe toujours en premier : « @Lucas vient de faire **250 $** pour **400 000 vues** et **800 abonnés** ! » ; sans argent, les vues ; sinon les abonnés ; les abonnés s'ajoutent dès 500), une phrase selon le niveau du membre, puis l'appel à l'action : « 👉 Tu veux des résultats pareils ? Rejoins l'accompagnement. » (membre Elite) ou « … Rejoins la formation. » (les autres). Pas d'@everyone sur chaque win ;
 2. une seule carte : le texte du membre, copié tel quel, et sa capture. La barre de la carte prend la couleur du rôle du membre (Elite bleu, Space rouge, clubs jaune…) ;
 3. les boutons « Rejoindre l'accompagnement maintenant » ou « Rejoindre la formation maintenant » (vers le salon upgrade), et « Voir le post » ;
 4. les réactions 😱 🔥 🚀 👍.

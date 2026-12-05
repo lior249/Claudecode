@@ -19,7 +19,7 @@ Le bot s'appelle **Floh** (Flohbot). Il remplace tous les anciens bots (Bob, Plu
 ## 2. La validation
 
 1. Chaque résultat rempli arrive **tout de suite** dans ton **salon de notifications** (privé), avec une mention pour la notification sur ton téléphone.
-2. Boutons : **Approuver**, **Refuser**, **Corriger les chiffres**, **Voir le post**. Tu peux annuler ta décision jusqu'à la mise à jour.
+2. Boutons : **Approuver**, **Demander une modification** (ton message est envoyé au membre), **Refuser**, **Corriger** (les chiffres), **Voir le post**. Tu peux annuler ta décision jusqu'à la mise à jour.
 3. À **17 h 50 (GMT)**, s'il reste des résultats sans avis, Floh te le rappelle.
 4. À **18 h (GMT)**, la mise à jour du jour, s'il y a des résultats approuvés : totaux, rôles de club, gros wins, classement, puis l'annonce avec @everyone dans **#wins-free** (« Le classement vient d'être mis à jour, viens voir qui est en tête 👉 #ranking-stats »). #ranking-stats ne contient que le classement, toujours affiché, sans mention.
 5. Ce que tu approuves après 18 h passe le lendemain. `/valider` permet de mettre à jour tout de suite.
@@ -86,7 +86,7 @@ Les images (la capture du post et celles ajoutées dans la fenêtre, 4 au plus) 
    - l'accroche (5 formulations par cas, tirées au hasard) ;
    - une phrase selon le niveau (5 par niveau) ;
    - l'appel à l'action : « 👉 Tu veux des résultats pareils ? Rejoins l'accompagnement. » pour un membre Elite, « … Rejoins la formation. » pour les autres ;
-   - @everyone juste après, sur la même ligne, sans espace vide ;
+   - pas d'@everyone sur chaque win : à 18 h, une fois tous les wins envoyés, **un seul @everyone** par salon win (« Les résultats viennent d'être mis à jour ! Venez voir ceux qui ont fait les meilleures stats du serveur ces dernières 24 h 👆 ») ;
 2. une seule carte : le texte du membre, copié tel quel, et sa capture. Pas de tableau de chiffres. La barre de la carte prend la couleur du rôle le plus haut du membre (Elite bleu, Space rouge, $5k et $10k Club jaune…) ;
 3. les boutons **Rejoindre l'accompagnement maintenant** ou **Rejoindre la formation maintenant** (vers le salon upgrade), et **Voir le post** ;
 4. les réactions 😱 🔥 🚀 👍.

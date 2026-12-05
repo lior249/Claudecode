@@ -252,7 +252,7 @@ test('commandes et réponses Discord', () => {
   // La carte de notification du coach.
   const r = { ...base, pseudo: 'Germa', description: 'Ma vidéo', salon_id: 's', message_id: 'm', applique: 0 };
   const n = carteNotif({ ...r, statut: 'complet' }, { guildId: 'g', image: null, heureMaj: '18 h' });
-  assert.deepEqual(n.components[0].toJSON().components.map((b) => b.custom_id || b.url), ['floh:ok:7', 'floh:non:7', 'floh:corr:7', 'https://discord.com/channels/g/s/m']);
+  assert.deepEqual(n.components[0].toJSON().components.map((b) => b.custom_id || b.url), ['floh:ok:7', 'floh:modif:7', 'floh:non:7', 'floh:corr:7', 'https://discord.com/channels/g/s/m']);
   assert.match(n.embeds[0].description, /Gros win.*l'argent/);
   const ok = carteNotif({ ...r, statut: 'approuve' }, { guildId: 'g', image: null, heureMaj: '18 h' });
   assert.match(ok.embeds[0].title, /Approuvé · ajouté à 18 h/);

@@ -95,7 +95,7 @@ function carteNotif(r, { guildId, images = [], heureMaj }) {
     supprime: ['🗑️ Post supprimé par le membre', 0x5c5f66],
   }[r.statut] || ['⏳ En cours', 0xf0b232];
   const boutons = r.statut === 'complet'
-    ? [bouton(`floh:ok:${r.id}`, 'Approuver', ButtonStyle.Success), bouton(`floh:non:${r.id}`, 'Refuser', ButtonStyle.Danger), bouton(`floh:corr:${r.id}`, 'Corriger les chiffres')]
+    ? [bouton(`floh:ok:${r.id}`, 'Approuver', ButtonStyle.Success), bouton(`floh:modif:${r.id}`, 'Demander une modification', ButtonStyle.Primary), bouton(`floh:non:${r.id}`, 'Refuser', ButtonStyle.Danger), bouton(`floh:corr:${r.id}`, 'Corriger')]
     : (['approuve', 'refuse'].includes(r.statut) && !r.applique ? [bouton(`floh:annuler:${r.id}`, 'Annuler ma décision')] : []);
   return {
     embeds: galerie({
@@ -204,11 +204,11 @@ function demarrerBot({ floh: f, config, journal = console }) {
     const images = await imagesDe(r);
     const upgrade = R('salon_upgrade');
     const enTete = test
-      ? `🧪 **Aperçu (test)** · en vrai, publié dans ${R(n.salon) ? `<#${R(n.salon)}>` : `le salon ${n.salon.replace('salon_', '')} (non réglé)`}, avec @everyone. Ici, personne n'est mentionné.\n${grosWin(r) ? '' : `ℹ️ Ce résultat n'atteint aucun palier (${groupes(PALIERS.vues)} vues, ${PALIERS.abonnes} abonnés ou ${PALIERS.dollars} $) : en vrai, il compterait dans le classement mais ne serait pas publié.\n`}\n`
+      ? `🧪 **Aperçu (test)** · en vrai, publié dans ${R(n.salon) ? `<#${R(n.salon)}>` : `le salon ${n.salon.replace('salon_', '')} (non réglé)`}. Ici, personne n'est mentionné.\n${grosWin(r) ? '' : `ℹ️ Ce résultat n'atteint aucun palier (${groupes(PALIERS.vues)} vues, ${PALIERS.abonnes} abonnés ou ${PALIERS.dollars} $) : en vrai, il compterait dans le classement mais ne serait pas publié.\n`}\n`
       : '';
     const offre = OFFRES[niveau] || OFFRES.gratuit;
     const m = await s.send({
-      content: `${enTete}${messageWin(niveau, `<@${r.auteur_id}>`, r)}\n${offre.cta} @everyone`,
+      content: `${enTete}${messageWin(niveau, `<@${r.auteur_id}>`, r)}\n${offre.cta}`,
       // Une seule carte : le texte du membre et sa capture, dans la couleur de son rôle.
       embeds: galerie({
         color: membre?.displayColor || n.couleur,
@@ -216,7 +216,8 @@ function demarrerBot({ floh: f, config, journal = console }) {
         description: r.description.slice(0, 2000) || '—',
       }, images, lienPost(config.guildId, r)),
       components: [rangee(upgrade && lien(`https://discord.com/channels/${config.guildId}/${upgrade}`, offre.bouton), lien(lienPost(config.guildId, r), 'Voir le post'))],
-      allowedMentions: test ? { parse: [] } : { parse: ['everyone'], users: [r.auteur_id] },
+      // Pas d'@everyone sur chaque win : un seul, à la fin de la mise à jour.
+      allowedMentions: test ? { parse: [] } : { users: [r.auteur_id] },
     });
     for (const e of REACTIONS) await m.react(e).catch(() => {});
     return m;
@@ -274,10 +275,16 @@ function demarrerBot({ floh: f, config, journal = console }) {
       } catch (e) { soucis.push(`rôle ${c.apres} pour <@${c.id}> : ${e.message} (le rôle de Floh doit être au-dessus des clubs)`); }
     }
 
+    const salonsWins = new Set();
     for (const w of res.wins) {
       const s = await salon(R((NIVEAUX[w.niveau] || NIVEAUX.gratuit).salon));
       if (!s) { soucis.push(`gros win de ${w.resultat.pseudo} non publié : salon win non réglé`); continue; }
-      try { await publierWin(s, w.resultat, w.niveau); } catch (e) { soucis.push(`gros win de ${w.resultat.pseudo} : ${e.message}`); }
+      try { await publierWin(s, w.resultat, w.niveau); salonsWins.add(s); } catch (e) { soucis.push(`gros win de ${w.resultat.pseudo} : ${e.message}`); }
+    }
+    // Une fois tous les wins envoyés : un seul @everyone par salon win.
+    for (const s of salonsWins) {
+      await s.send({ content: '🔥 Les résultats viennent d\'être mis à jour ! Venez voir ceux qui ont fait les meilleures stats du serveur ces dernières 24 h 👆 @everyone', allowedMentions: { parse: ['everyone'] } })
+        .catch((e) => soucis.push(`annonce dans #${s.name} : ${e.message}`));
     }
 
     const erreur = await publierClassement({ ping: true });
@@ -360,7 +367,8 @@ function demarrerBot({ floh: f, config, journal = console }) {
       if (i.isModalSubmit()) return await fiche(i);
     } catch (e) {
       journal.error('Floh : interaction', e);
-      const rep = { content: 'Oups, une erreur est survenue. Réessaie dans un instant.', flags: EPHEMERE };
+      // Au coach, on montre la cause exacte pour pouvoir me l'envoyer.
+      const rep = { content: `Oups, une erreur est survenue. Réessaie dans un instant.${estAdmin(i.user.id) ? `\n\`${String(e?.message || e).slice(0, 300)}\`` : ''}`, flags: EPHEMERE };
       (i.deferred || i.replied ? i.followUp(rep) : i.reply(rep)).catch(() => {});
     }
   });
@@ -458,6 +466,12 @@ function demarrerBot({ floh: f, config, journal = console }) {
       await marquer(res.resultat);
       return majReponse(res.resultat);
     }
+    if (action === 'modif') {
+      const texte = new TextInputBuilder().setCustomId('remarque').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(1000)
+        .setPlaceholder('Ex. : ajoute une capture des statistiques de la vidéo, avec la date.');
+      return i.showModal(new ModalBuilder().setCustomId(`floh:demande:${id}`).setTitle('Demander une modification')
+        .addLabelComponents(new LabelBuilder().setLabel('Ce que le membre doit modifier').setTextInputComponent(texte)));
+    }
     if (action === 'corr') {
       const r = f.resultat(id);
       const champ = (cle, label, v) => new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId(cle).setLabel(label).setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(20).setValue(String(v ?? 0)));
@@ -486,6 +500,21 @@ function demarrerBot({ floh: f, config, journal = console }) {
       await marquer(r);
       if (!r.test) await signalerResultat(r);
       return;
+    }
+    if (action === 'demande') {
+      if (!estAdmin(i.user.id)) return i.reply({ content: 'Réservé au coach.', flags: EPHEMERE });
+      const r = f.resultat(id);
+      if (!r || r.statut !== 'complet') return i.reply({ content: 'Ce résultat ne peut plus être modifié.', flags: EPHEMERE });
+      const remarque = v('remarque').trim();
+      const texteMembre = `✏️ Le coach te demande une modification sur ton résultat 👉 ${lienPost(config.guildId, r)}\n> ${remarque.replace(/\n/g, '\n> ')}\nAppuie sur « Modifier » sous ton post pour le corriger.`;
+      // En message privé ; si ses messages privés sont fermés, sous son post.
+      const u = await client.users.fetch(r.auteur_id).catch(() => null);
+      let envoye = await u?.send(texteMembre).then(() => 'en message privé').catch(() => null);
+      if (!envoye) {
+        const post = await message(r.salon_id, r.message_id);
+        envoye = post ? await post.reply({ content: `<@${r.auteur_id}> ${texteMembre}`, allowedMentions: { users: [r.auteur_id] } }).then(() => 'sous son post').catch(() => null) : null;
+      }
+      return i.reply({ content: envoye ? `Demande envoyée à ${r.pseudo} ${envoye}. ✅ Sa carte se met à jour quand il modifie.` : `Impossible de prévenir ${r.pseudo} (messages privés fermés et post introuvable).`, flags: EPHEMERE });
     }
     if (action === 'corrige') {
       if (!estAdmin(i.user.id)) return i.reply({ content: 'Réservé au coach.', flags: EPHEMERE });
