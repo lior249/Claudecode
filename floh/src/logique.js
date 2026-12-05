@@ -85,43 +85,48 @@ function carteClassement(membres, maintenant = Date.now()) {
   };
 }
 
-// Ce qu'on met en avant dans un gros win. L'argent passe toujours en premier :
-// s'il y a de l'argent, on annonce « X $ pour Y vues » ; sinon les vues ; sinon les abonnés.
+// Ce qu'on met en avant dans un gros win. L'ordre : l'argent, puis les vues, puis les abonnés.
 function casDuWin(r) {
-  if ((Number(r.dollars) || 0) > 0) return (Number(r.vues) || 0) > 0 ? 'argent' : 'argent_seul';
+  if ((Number(r.dollars) || 0) > 0) return 'argent';
   if ((Number(r.vues) || 0) >= PALIERS.vues) return 'vues';
   return 'abonnes';
 }
 
-// 5 accroches par cas, tirées au hasard. {membre}, {vues}, {abonnes} et {dollars} sont remplis par Floh.
+// Les chiffres annoncés : « **250 $** pour **400 000 vues** et **800 abonnés** ».
+// Les abonnés s'ajoutent dès 500 ; les vues accompagnent toujours l'argent.
+function chiffresDuWin(r) {
+  const cas = casDuWin(r);
+  const vues = Number(r.vues) || 0;
+  const abos = Number(r.abonnes) || 0;
+  const gras = (champ, n) => `**${enMots(champ, n)}**`;
+  if (cas === 'abonnes') return gras('abonnes', abos);
+  const parties = cas === 'argent' ? [gras('dollars', Number(r.dollars)), vues > 0 ? ` pour ${gras('vues', vues)}` : ''] : [gras('vues', vues)];
+  if (abos >= PALIERS.abonnes) parties.push(` et ${gras('abonnes', abos)}`);
+  return parties.join('');
+}
+
+// 5 accroches par cas, tirées au hasard. {membre} et {chiffres} sont remplis par Floh.
 const ACCROCHES = {
   argent: [
-    '💰 {membre} vient de faire **{dollars}** pour **{vues}** !',
-    '🤑 **{dollars}** générés avec **{vues}** : bravo {membre} !',
-    '💸 {membre} encaisse **{dollars}** pour **{vues}** sur une seule vidéo.',
-    '🔥 Gros win ! {membre} transforme **{vues}** en **{dollars}**.',
-    '🏆 {membre} vient de générer **{dollars}** avec **{vues}** !',
-  ],
-  argent_seul: [
-    '💰 {membre} vient de générer **{dollars}** en une seule vidéo !',
-    '🤑 **{dollars}** encaissés en une seule vidéo : bravo {membre} !',
-    '💸 {membre} vient de faire **{dollars}** avec une seule vidéo.',
-    '🔥 Gros win ! {membre} décroche **{dollars}** en une seule vidéo.',
-    '🏆 {membre} vient de faire **{dollars}** sur une seule vidéo !',
+    '💰 {membre} vient de faire {chiffres} !',
+    '🤑 {chiffres} en une seule vidéo : bravo {membre} !',
+    '💸 {membre} encaisse {chiffres} sur une seule vidéo.',
+    '🔥 Gros win ! {membre} vient de générer {chiffres}.',
+    '🏆 Énorme : {membre} décroche {chiffres} avec une seule vidéo !',
   ],
   vues: [
-    '🚀 {membre} vient de faire **{vues}** en une seule vidéo !',
-    '🔥 **{vues}** en une seule vidéo pour {membre} !',
-    '👀 Regardez ça : {membre} a fait **{vues}** avec une seule vidéo.',
-    '💥 Nouveau gros win ! {membre} décroche **{vues}** en une seule vidéo.',
-    '🏆 Bravo {membre} : **{vues}** sur une seule vidéo !',
+    '🚀 {membre} vient de faire {chiffres} en une seule vidéo !',
+    '🔥 {chiffres} en une seule vidéo pour {membre} !',
+    '👀 Regardez ça : {membre} a fait {chiffres} avec une seule vidéo.',
+    '💥 Nouveau gros win ! {membre} décroche {chiffres} en une seule vidéo.',
+    '🏆 Bravo {membre} : {chiffres} sur une seule vidéo !',
   ],
   abonnes: [
-    '🚀 {membre} vient de gagner **{abonnes}** en une seule vidéo !',
-    '📈 **{abonnes}** gagnés en une seule vidéo pour {membre} !',
-    '👀 Regardez ça : {membre} a pris **{abonnes}** avec une seule vidéo.',
-    '💥 Nouveau gros win ! {membre} décroche **{abonnes}** en une seule vidéo.',
-    '🏆 Bravo {membre} : **{abonnes}** sur une seule vidéo !',
+    '🚀 {membre} vient de gagner {chiffres} en une seule vidéo !',
+    '📈 {chiffres} gagnés en une seule vidéo pour {membre} !',
+    '👀 Regardez ça : {membre} a pris {chiffres} avec une seule vidéo.',
+    '💥 Nouveau gros win ! {membre} décroche {chiffres} en une seule vidéo.',
+    '🏆 Bravo {membre} : {chiffres} sur une seule vidéo !',
   ],
 };
 
@@ -153,11 +158,7 @@ const PHRASES = {
 const tirer = (liste, hasard) => liste[Math.min(liste.length - 1, Math.floor(hasard() * liste.length))];
 
 function messageWin(niveau, membreMention, r, hasard = Math.random) {
-  const accroche = tirer(ACCROCHES[casDuWin(r)], hasard)
-    .replaceAll('{membre}', membreMention)
-    .replaceAll('{vues}', enMots('vues', Number(r.vues) || 0))
-    .replaceAll('{abonnes}', enMots('abonnes', Number(r.abonnes) || 0))
-    .replaceAll('{dollars}', enMots('dollars', Number(r.dollars) || 0));
+  const accroche = tirer(ACCROCHES[casDuWin(r)], hasard).replaceAll('{membre}', membreMention).replaceAll('{chiffres}', chiffresDuWin(r));
   return `${accroche}\n${tirer(PHRASES[niveau] || PHRASES.gratuit, hasard)}`;
 }
 
@@ -177,7 +178,10 @@ const AIDE_RESULTAT = [
   '> J\'ai posté cette vidéo il y a un mois sans y passer vraiment de temps, ça m\'a pris 30 minutes environ.',
   '> La vidéo n\'a rien de spécial en elle-même, j\'ai juste suivi les méthodes de la formation 👌',
   '',
-  'Ensuite, donne tes chiffres : vues, abonnés gagnés et dollars (0 si rien).',
+  '**Puis choisis le type de ton résultat :**',
+  "• 💵 **Argent** si tu as gagné de l'argent ;",
+  '• sinon 👁️ **Vues** si ta vidéo a fait beaucoup de vues ;',
+  '• sinon 👥 **Abonnés** si tu as gagné beaucoup d\'abonnés.',
 ].join('\n');
 
-module.exports = { PALIERS, CLUBS, NIVEAUX, MAX_CLASSEMENT, ACCROCHES, PHRASES, AIDE_RESULTAT, clubDe, rangClub, grosWin, casDuWin, nomCourt, classement, carteClassement, messageWin };
+module.exports = { PALIERS, CLUBS, NIVEAUX, MAX_CLASSEMENT, ACCROCHES, PHRASES, AIDE_RESULTAT, clubDe, rangClub, grosWin, casDuWin, chiffresDuWin, nomCourt, classement, carteClassement, messageWin };

@@ -53,24 +53,30 @@ test('clubs et gros wins', () => {
   assert.equal(L.grosWin({ vues: 0, abonnes: 0, dollars: 500 }), 'dollars');
 });
 
-test("gros win : l'argent passe en premier, 5 formulations par cas", () => {
-  for (const cas of ['argent', 'argent_seul', 'vues', 'abonnes']) assert.equal(L.ACCROCHES[cas].length, 5);
+test("gros win : l'argent, puis les vues, puis les abonnés ; 5 formulations par cas", () => {
+  for (const cas of ['argent', 'vues', 'abonnes']) assert.equal(L.ACCROCHES[cas].length, 5);
   for (const niveau of ['gratuit', 'community', 'accompagnement']) assert.equal(L.PHRASES[niveau].length, 5);
   assert.equal(L.casDuWin({ vues: 300000, abonnes: 2000, dollars: 60 }), 'argent');
   assert.equal(L.casDuWin({ vues: 300000, abonnes: 2000, dollars: 0 }), 'vues');
   assert.equal(L.casDuWin({ vues: 20000, abonnes: 900, dollars: 0 }), 'abonnes');
-  assert.equal(L.casDuWin({ vues: 0, abonnes: 0, dollars: 80 }), 'argent_seul');
+  // Les abonnés s'ajoutent dès 500.
+  assert.equal(L.chiffresDuWin({ vues: 400000, abonnes: 800, dollars: 250 }), '**250 $** pour **400 000 vues** et **800 abonnés**');
+  assert.equal(L.chiffresDuWin({ vues: 400000, abonnes: 499, dollars: 250 }), '**250 $** pour **400 000 vues**');
+  assert.equal(L.chiffresDuWin({ vues: 0, abonnes: 600, dollars: 80 }), '**80 $** et **600 abonnés**');
+  assert.equal(L.chiffresDuWin({ vues: 2400000, abonnes: 12000, dollars: 0 }), '**2,4 millions de vues** et **12 000 abonnés**');
+  assert.equal(L.chiffresDuWin({ vues: 30000, abonnes: 900, dollars: 0 }), '**900 abonnés**');
   const argent = L.messageWin('gratuit', '<@1>', { vues: 400000, abonnes: 50, dollars: 250 }, () => 0);
   assert.equal(argent.split('\n')[0], '💰 <@1> vient de faire **250 $** pour **400 000 vues** !');
   assert.match(argent.split('\n')[1], /gratuite/);
   assert.match(L.messageWin('community', '<@1>', { vues: 2400000, abonnes: 0, dollars: 0 }, () => 0), /\*\*2,4 millions de vues\*\* en une seule vidéo[\s\S]*communauté/);
   assert.match(L.messageWin('accompagnement', '<@1>', { vues: 1000, abonnes: 800, dollars: 0 }, () => 0.99), /\*\*800 abonnés\*\*[\s\S]*Accompagné/);
-  for (const cas of Object.values(L.ACCROCHES)) for (const a of cas) assert.match(a, /\{membre\}/);
+  for (const cas of Object.values(L.ACCROCHES)) for (const a of cas) assert.match(a, /\{membre\}[\s\S]*|\{chiffres\}/);
 });
 
 test("l'aide avant de remplir : exemple et avertissement sur la niche", () => {
   assert.match(L.AIDE_RESULTAT, /Ne dévoile surtout pas ta niche/);
   assert.match(L.AIDE_RESULTAT, /J'ai fait 10k en une vidéo/);
+  assert.match(L.AIDE_RESULTAT, /Argent[\s\S]*Vues[\s\S]*Abonnés/);
 });
 
 test('pseudo court pour le classement', () => {
@@ -136,6 +142,8 @@ test('parcours complet : poster, compléter, valider le soir, actualiser', () =>
   assert.match(f.completer(r.id, 'u2', { vues: '1', abonnes: '1', dollars: '1' }).erreur, /auteur/);
   assert.match(f.completer(r.id, 'u1', { vues: 'plein', abonnes: '0', dollars: '0' }).erreur, /vues est illisible/);
   assert.match(f.completer(r.id, 'u1', { vues: '1', abonnes: '0', dollars: '0', description: '  ' }).erreur, /description/);
+  // Un champ laissé vide vaut 0.
+  assert.equal(f.completer(r.id, 'u1', { vues: '1,2M', abonnes: '', dollars: '' }).resultat.abonnes, 0);
   assert.equal(f.completer(r.id, 'u1', { vues: '1,2M', abonnes: '800', dollars: '40' }).resultat.statut, 'complet');
   // Il peut modifier tant que ce n'est pas vérifié.
   assert.equal(f.completer(r.id, 'u1', { vues: '1,3M', abonnes: '800', dollars: '1200' }).resultat.dollars, 1200);
@@ -242,7 +250,7 @@ test('commandes et réponses Discord', () => {
   const r = { ...base, pseudo: 'Germa', description: 'Ma vidéo', salon_id: 's', message_id: 'm', applique: 0 };
   const n = carteNotif({ ...r, statut: 'complet' }, { guildId: 'g', image: null, heureMaj: '18 h' });
   assert.deepEqual(n.components[0].toJSON().components.map((b) => b.custom_id || b.url), ['floh:ok:7', 'floh:non:7', 'floh:corr:7', 'https://discord.com/channels/g/s/m']);
-  assert.match(n.embeds[0].description, /Gros win.*l'argent et les vues/);
+  assert.match(n.embeds[0].description, /Gros win.*l'argent/);
   const ok = carteNotif({ ...r, statut: 'approuve' }, { guildId: 'g', image: null, heureMaj: '18 h' });
   assert.match(ok.embeds[0].title, /Approuvé · ajouté à 18 h/);
   assert.equal(ok.components[0].toJSON().components[0].custom_id, 'floh:annuler:7');

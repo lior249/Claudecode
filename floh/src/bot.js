@@ -5,7 +5,7 @@ const {
   Client, GatewayIntentBits, Partials, Events, ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder,
   TextInputBuilder, TextInputStyle, ChannelType, PermissionFlagsBits, SlashCommandBuilder, MessageFlags,
 } = require('discord.js');
-const { groupes, dollars } = require('./nombres');
+const { groupes, dollars, lireNombre } = require('./nombres');
 const { NIVEAUX, CLUBS, PALIERS, AIDE_RESULTAT, grosWin, casDuWin, carteClassement, classement, messageWin } = require('./logique');
 
 const EPHEMERE = MessageFlags.Ephemeral;
@@ -53,7 +53,13 @@ const lien = (url, label) => new ButtonBuilder().setURL(url).setLabel(label).set
 const rangee = (...b) => new ActionRowBuilder().addComponents(...b.filter(Boolean));
 const lienPost = (guildId, r) => `https://discord.com/channels/${guildId}/${r.salon_id}/${r.message_id}`;
 const chiffres = (r) => `👁️ **Vues** ${groupes(r.vues)}\n👥 **Abonnés** ${groupes(r.abonnes)}\n💵 **Dollars** ${dollars(r.dollars)}`;
-const NOM_CAS = { argent: "l'argent et les vues", argent_seul: "l'argent", vues: 'les vues', abonnes: 'les abonnés' };
+const NOM_CAS = { argent: "l'argent", vues: 'les vues', abonnes: 'les abonnés' };
+// Les 3 types de résultat, au choix du membre avant de remplir : le champ du type passe en premier et devient obligatoire.
+const TYPES = {
+  argent: { label: 'Argent', emoji: '💵', champ: 'dollars' },
+  vues: { label: 'Vues', emoji: '👁️', champ: 'vues' },
+  abonnes: { label: 'Abonnés', emoji: '👥', champ: 'abonnes' },
+};
 
 // La réponse de Floh sous un résultat.
 function reponseResultat(r) {
@@ -184,7 +190,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
       : '';
     const offre = OFFRES[niveau] || OFFRES.gratuit;
     const m = await s.send({
-      content: `${enTete}${messageWin(niveau, `<@${r.auteur_id}>`, r)}\n${offre.cta}\n\n@everyone`,
+      content: `${enTete}${messageWin(niveau, `<@${r.auteur_id}>`, r)}\n${offre.cta} @everyone`,
       // Une seule carte : le texte du membre et sa capture, dans la couleur de son rôle.
       embeds: [{
         color: membre?.displayColor || n.couleur,
@@ -375,21 +381,27 @@ function demarrerBot({ floh: f, config, journal = console }) {
     }
   }
 
-  function modaleResultat(r) {
+  function modaleResultat(r, type) {
+    const t = TYPES[type] || TYPES.vues;
     const p = f.prerempli(r);
-    const champ = (cle, label, valeur, style = TextInputStyle.Short, exemple = 'ex. 120000, 120k ou 1,2M (0 si rien)') => {
-      const t = new TextInputBuilder().setCustomId(cle).setLabel(label).setStyle(style).setRequired(true);
-      if (style === TextInputStyle.Short) t.setPlaceholder(exemple).setMaxLength(20);
-      else t.setPlaceholder('Temps passé, depuis quand c\'est posté, ton ressenti, un conseil… (jamais ta niche)').setMaxLength(1500);
-      if (valeur !== null && valeur !== undefined && String(valeur) !== '') t.setValue(String(valeur).slice(0, style === TextInputStyle.Short ? 20 : 1500));
-      return new ActionRowBuilder().addComponents(t);
+    const champs = {
+      vues: ['Nombre de vues', 'ex. 120000, 120k ou 1,2M'],
+      abonnes: ["Nombre d'abonnés gagnés", 'ex. 800 ou 1,2k'],
+      dollars: ['Dollars gagnés ($)', 'ex. 50'],
     };
-    return new ModalBuilder().setCustomId(`floh:fiche:${r.id}`).setTitle('Ton résultat').addComponents(
-      champ('description', 'Raconte ton résultat (sans ta niche)', p.description, TextInputStyle.Paragraph),
-      champ('vues', 'Nombre de vues', p.vues),
-      champ('abonnes', "Nombre d'abonnés gagnés", p.abonnes),
-      champ('dollars', 'Dollars gagnés ($)', p.dollars, TextInputStyle.Short, 'ex. 50 (0 si rien)'),
-    );
+    const nombre = (cle) => {
+      const oblige = cle === t.champ;
+      const x = new TextInputBuilder().setCustomId(cle).setStyle(TextInputStyle.Short).setRequired(oblige).setMaxLength(20)
+        .setLabel(champs[cle][0]).setPlaceholder(oblige ? champs[cle][1] : `${champs[cle][1]} (laisse vide si rien)`);
+      if (p[cle] !== null && p[cle] !== undefined) x.setValue(String(p[cle]));
+      return new ActionRowBuilder().addComponents(x);
+    };
+    const texte = new TextInputBuilder().setCustomId('description').setLabel('Raconte ton résultat (sans ta niche)').setStyle(TextInputStyle.Paragraph)
+      .setRequired(true).setMaxLength(1500).setPlaceholder('Temps passé, depuis quand c\'est posté, ton ressenti, un conseil… (jamais ta niche)');
+    if (p.description) texte.setValue(p.description.slice(0, 1500));
+    const ordre = [t.champ, ...['dollars', 'vues', 'abonnes'].filter((c) => c !== t.champ)];
+    return new ModalBuilder().setCustomId(`floh:fiche:${r.id}:${type in TYPES ? type : 'vues'}`).setTitle(`Ton résultat : ${t.label}`)
+      .addComponents(new ActionRowBuilder().addComponents(texte), ...ordre.map(nombre));
   }
 
   async function clic(i) {
@@ -402,8 +414,14 @@ function demarrerBot({ floh: f, config, journal = console }) {
       if (r.auteur_id !== i.user.id) return i.reply({ content: "Seul l'auteur du résultat peut faire ça.", flags: EPHEMERE });
       if (r.statut === 'approuve' || r.statut === 'refuse') return i.reply({ content: 'Ce résultat a déjà été vérifié : il ne se modifie plus.', flags: EPHEMERE });
       // D'abord les conseils et l'exemple, puis la fenêtre à remplir.
-      if (action === 'completer') return i.reply({ content: AIDE_RESULTAT, components: [rangee(bouton(`floh:remplir:${r.id}`, 'Remplir mon résultat', ButtonStyle.Primary))], flags: EPHEMERE });
-      if (action === 'remplir') return i.showModal(modaleResultat(r));
+      if (action === 'completer') {
+        return i.reply({
+          content: AIDE_RESULTAT,
+          components: [rangee(...Object.entries(TYPES).map(([code, t]) => bouton(`floh:remplir:${r.id}:${code}`, t.label, ButtonStyle.Primary).setEmoji(t.emoji)))],
+          flags: EPHEMERE,
+        });
+      }
+      if (action === 'remplir') return i.showModal(modaleResultat(r, i.customId.split(':')[3]));
       // Test : l'aperçu du gros win, dans le salon de test, sans mention.
       await i.deferUpdate();
       const g = await serveur();
@@ -439,7 +457,10 @@ function demarrerBot({ floh: f, config, journal = console }) {
     const [, action, id] = i.customId.split(':');
     const v = (c) => i.fields.getTextInputValue(c);
     if (action === 'fiche') {
-      const res = f.completer(id, i.user.id, { description: v('description'), vues: v('vues'), abonnes: v('abonnes'), dollars: v('dollars') });
+      const type = TYPES[i.customId.split(':')[3]];
+      const res = type && !(lireNombre(v(type.champ)) > 0)
+        ? { erreur: `Tu as choisi le type ${type.label} : indique un nombre plus grand que 0.` }
+        : f.completer(id, i.user.id, { description: v('description'), vues: v('vues'), abonnes: v('abonnes'), dollars: v('dollars') });
       if (res.erreur) return i.reply({ content: `${res.erreur}\nAppuie de nouveau sur « Compléter mon résultat » pour corriger.`, flags: EPHEMERE });
       const r = res.resultat;
       await i.update({ content: r.test ? '🧪 C\'est noté ! Appuie sur « Confirmer et voir l\'aperçu » sous ton post.' : "C'est noté ! ✅ Le coach vérifie ton résultat, puis il entre dans le classement à la prochaine mise à jour.", components: [] });

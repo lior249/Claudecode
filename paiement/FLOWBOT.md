@@ -12,7 +12,7 @@ Le bot s'appelle **Floh** (Flohbot). Il remplace tous les anciens bots (Bob, Plu
    - le temps que la vidéo a pris, depuis quand elle est postée, son ressenti, un conseil pour ceux qui se lancent ;
    - ⚠️ « Ne dévoile surtout pas ta niche » ;
    - l'exemple : « 🚀 J'ai fait 10k en une vidéo 🚀 J'ai posté cette vidéo il y a un mois sans y passer vraiment de temps, ça m'a pris 30 minutes environ. La vidéo n'a rien de spécial en elle-même, j'ai juste suivi les méthodes de la formation 👌 ».
-4. Puis « Remplir mon résultat » : description, **vues**, **abonnés gagnés**, **dollars gagnés** (0 si rien). Floh pré-remplit ce qu'il a lu dans le message.
+4. Puis le membre choisit le **type** de son résultat : 💵 Argent (s'il a gagné de l'argent), sinon 👁️ Vues, sinon 👥 Abonnés. La fenêtre s'ouvre avec ce champ en premier (obligatoire, plus grand que 0), puis la description et les autres chiffres (facultatifs : vide = 0). Floh pré-remplit ce qu'il a lu dans le message.
 5. Sur le post du membre : rien tant qu'il n'a pas rempli, ❗ une fois rempli (en attente de ton avis), ✅ dès que tu approuves.
 6. Le membre peut modifier tant que tu n'as pas décidé. Sans réponse au bout de 24 h : un rappel en message privé.
 
@@ -73,17 +73,18 @@ Un résultat approuvé est un gros win s'il atteint **au moins un palier** : **1
 - membre gratuit ou Community (rôle Space) : **#wins-ovm** ;
 - accompagnement (rôle Elite) : **#wins-elite**.
 
-**Ce qui est mis en avant : l'argent passe toujours en premier.**
+**Ce qui est mis en avant : l'argent, puis les vues, puis les abonnés.**
 - S'il y a de l'argent : « @membre vient de faire **250 $** pour **400 000 vues** ! »
 - Sinon, les vues : « @membre vient de faire **400 000 vues** en une seule vidéo ! »
 - Sinon, les abonnés : « @membre vient de gagner **800 abonnés** en une seule vidéo ! »
+- Dès 500 abonnés, ils s'ajoutent : « **250 $** pour **400 000 vues** et **800 abonnés** ».
 
 **La publication :**
 1. un message :
    - l'accroche (5 formulations par cas, tirées au hasard) ;
    - une phrase selon le niveau (5 par niveau) ;
    - l'appel à l'action : « 👉 Tu veux des résultats pareils ? Rejoins l'accompagnement. » pour un membre Elite, « … Rejoins la formation. » pour les autres ;
-   - @everyone tout en bas ;
+   - @everyone juste après, sur la même ligne, sans espace vide ;
 2. une seule carte : le texte du membre, copié tel quel, et sa capture. Pas de tableau de chiffres. La barre de la carte prend la couleur du rôle le plus haut du membre (Elite bleu, Space rouge, $5k et $10k Club jaune…) ;
 3. les boutons **Rejoindre l'accompagnement maintenant** ou **Rejoindre la formation maintenant** (vers le salon upgrade), et **Voir le post** ;
 4. les réactions 😱 🔥 🚀 👍.

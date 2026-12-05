@@ -91,7 +91,7 @@ Floh doit pouvoir écrire et ajouter des réactions dans tous ces salons, et men
 **Les membres** postent une capture (ou un lien) dans #wins-free.
 1. Floh répond « Compléter mon résultat ».
 2. Le bouton affiche d'abord, au membre seul, des conseils et un exemple (le temps passé, depuis quand c'est posté, le ressenti, un conseil), avec l'avertissement « Ne dévoile surtout pas ta niche ».
-3. Le membre appuie sur « Remplir mon résultat » : sa description, ses vues, ses abonnés gagnés et ses dollars.
+3. Le membre choisit le type de son résultat : 💵 **Argent** (s'il a gagné de l'argent), sinon 👁️ **Vues**, sinon 👥 **Abonnés**. La fenêtre s'ouvre avec ce champ en premier (obligatoire), puis sa description et les autres chiffres (vides = 0).
 4. Sur son post, Floh ajoute ❗ (rempli, en attente de ton avis), puis ✅ dès que tu approuves.
 5. Il peut modifier tant que tu n'as pas décidé. Sans réponse au bout de 24 h, Floh lui envoie un rappel en privé.
 
@@ -109,7 +109,7 @@ Floh doit pouvoir écrire et ajouter des réactions dans tous ces salons, et men
 Ce que tu approuves après 18 h passe le lendemain.
 
 **Un gros win publié**, c'est :
-1. un message : l'accroche (l'argent passe toujours en premier : « @Lucas vient de faire **250 $** pour **400 000 vues** ! » ; sans argent, les vues ; sinon les abonnés), une phrase selon le niveau du membre, puis l'appel à l'action : « Tu veux des résultats pareils ? Rejoins l'accompagnement » (membre Elite) ou « … Rejoins la formation » (les autres). @everyone tout en bas ;
+1. un seul message compact : l'accroche (l'argent passe toujours en premier : « @Lucas vient de faire **250 $** pour **400 000 vues** et **800 abonnés** ! » ; sans argent, les vues ; sinon les abonnés ; les abonnés s'ajoutent dès 500), une phrase selon le niveau du membre, puis l'appel à l'action suivi de @everyone : « 👉 Tu veux des résultats pareils ? Rejoins l'accompagnement. @everyone » (membre Elite) ou « … Rejoins la formation. @everyone » (les autres) ;
 2. une seule carte : le texte du membre, copié tel quel, et sa capture. La barre de la carte prend la couleur du rôle du membre (Elite bleu, Space rouge, clubs jaune…) ;
 3. les boutons « Rejoindre l'accompagnement maintenant » ou « Rejoindre la formation maintenant » (vers le salon upgrade), et « Voir le post » ;
 4. les réactions 😱 🔥 🚀 👍.

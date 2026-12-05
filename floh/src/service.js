@@ -94,7 +94,8 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
     if (r.statut === 'approuve' || r.statut === 'refuse') return { erreur: 'Ce résultat a déjà été vérifié : il ne se modifie plus.' };
     const chiffres = {};
     for (const [c, nom] of [['vues', 'vues'], ['abonnes', 'abonnés'], ['dollars', 'dollars']]) {
-      const n = lireNombre(champs[c]);
+      // Un champ laissé vide vaut 0.
+      const n = String(champs[c] ?? '').trim() === '' ? 0 : lireNombre(champs[c]);
       if (n === null) return { erreur: `Le nombre de ${nom} est illisible. Écris un nombre, par exemple 12000, 12k ou 1,2M (0 si rien).` };
       chiffres[c] = n;
     }
