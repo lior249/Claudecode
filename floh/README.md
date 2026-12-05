@@ -97,18 +97,17 @@ Floh doit pouvoir écrire et ajouter des réactions dans tous ces salons, et men
 
 **Toi, à tout moment, directement sous chaque post de #wins-free** : sous la réponse de Floh, tes boutons de coach (les autres membres qui appuient dessus sont refusés).
 - **Valider**, **Demander une modification** (tu écris ce qu'il doit changer : Floh le lui envoie en privé, ou sous son post si ses messages privés sont fermés), **Corriger les chiffres** toi-même, ou **Refuser**.
-- Tu peux **annuler ta décision** jusqu'à la mise à jour.
+- Tu peux **annuler ta décision** jusqu'à la publication de 18 h.
 - À **17 h 30**, s'il reste des résultats pas encore validés, Floh t'envoie un rappel dans ton salon de notifications, avec un lien vers chaque post.
 
-**À 18 h (GMT), la mise à jour du jour**, s'il y a des résultats approuvés :
-- les chiffres s'ajoutent aux totaux et aux records ;
-- les nouveaux rôles de club sont donnés ;
-- les gros wins (100 000 vues, 500 abonnés ou 50 $ en une vidéo) sont publiés à la suite dans #wins-ovm ou #wins-elite, sans @everyone ; une fois tout envoyé, **un seul @everyone** par salon win : « Les résultats viennent d'être mis à jour ! Venez voir ceux qui ont fait les meilleures stats du serveur ces dernières 24 h » ;
-- le classement Overmaxx 30 est mis à jour dans #ranking-stats (sans aucun message ni mention), et Floh annonce la mise à jour dans #wins-free avec @everyone.
+**Dès que tu valides** (ou annules, ou corriges) un résultat :
+- les totaux et les records du membre sont recalculés ;
+- son rôle de club est mis à jour (GOAT, 5K club, 10K club) ;
+- le classement Overmaxx 30 se met à jour tout seul dans #ranking-stats, sans aucun message ni mention.
 
-Le classement est toujours affiché dans #ranking-stats, même avant la première mise à jour.
+**À 18 h (GMT), la mise à jour du jour** : les gros wins (100 000 vues, 500 abonnés ou 50 $ en une vidéo) validés depuis la veille sont publiés à la suite dans #wins-ovm ou #wins-elite, sans @everyone. Une fois tout envoyé, **un seul @everyone** par salon win : « Les résultats viennent d'être mis à jour ! Venez voir ceux qui ont fait les meilleures stats du serveur ces dernières 24 h ». C'est la seule mention de la journée.
 
-Ce que tu approuves après 18 h passe le lendemain.
+Le classement est toujours affiché dans #ranking-stats, même avant le premier résultat. Ce que tu valides après 18 h part avec les gros wins du lendemain.
 
 **Un gros win publié**, c'est :
 1. un seul message compact : l'accroche (l'argent passe toujours en premier : « @Lucas vient de faire **250 $** pour **400 000 vues** et **800 abonnés** ! » ; sans argent, les vues ; sinon les abonnés ; les abonnés s'ajoutent dès 500), une phrase selon le niveau du membre, puis l'appel à l'action : « 👉 Tu veux des résultats pareils ? Rejoins l'accompagnement. » (membre Elite) ou « … Rejoins la formation. » (les autres). Pas d'@everyone sur chaque win ;
@@ -119,7 +118,7 @@ Ce que tu approuves après 18 h passe le lendemain.
 **Le salon de test** : poste un résultat dans ton salon de test, remplis-le, puis appuie sur « Confirmer et voir l'aperçu ». Floh publie dans le salon de test le gros win exactement comme il serait publié, sans mentionner personne. Rien n'est compté, et il n'apparaît pas dans le rappel.
 
 **Commandes (réservées à toi)** :
-- `/valider` : la liste des résultats en attente, et un bouton pour mettre à jour le classement tout de suite sans attendre 18 h ;
+- `/valider` : la liste des résultats à valider, et un bouton pour publier les gros wins tout de suite sans attendre 18 h ;
 - `/classement` : republier le classement sans rien ajouter (par exemple après avoir changé un rôle) ;
 - `/configurer` : changer un salon ou un rôle.
 

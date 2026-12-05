@@ -21,8 +21,8 @@ Le bot s'appelle **Floh** (Flohbot). Il remplace tous les anciens bots (Bob, Plu
 1. Tu valides **directement sous chaque post de #wins-free** : sous la réponse de Floh, tes boutons **Valider**, **Demander une modification** (ton message est envoyé au membre), **Corriger les chiffres** et **Refuser**. Les autres membres qui appuient dessus sont refusés. Tu peux annuler ta décision jusqu'à la mise à jour.
 2. Sur le post : ❗ en attente, ✅ une fois validé.
 3. À **17 h 30 (GMT)**, s'il reste des résultats pas encore validés, Floh t'envoie un rappel dans ton **salon de notifications** (privé), avec un lien vers chaque post.
-4. À **18 h (GMT)**, la mise à jour du jour, s'il y a des résultats approuvés : totaux, rôles de club, gros wins, classement, puis l'annonce avec @everyone dans **#wins-free** (« Le classement vient d'être mis à jour, viens voir qui est en tête 👉 #ranking-stats »). #ranking-stats ne contient que le classement, toujours affiché, sans mention.
-5. Ce que tu approuves après 18 h passe le lendemain. `/valider` permet de mettre à jour tout de suite.
+4. **Dès que tu valides** (ou annules, ou corriges) : totaux, rôle de club et classement #ranking-stats à jour tout de suite, sans aucune mention.
+5. À **18 h (GMT)** : les gros wins validés depuis la veille sont publiés, puis **un seul @everyone** par salon win. C'est la seule mention de la journée. `/valider` permet de les publier tout de suite.
 
 ## 2 bis. Le salon de test
 

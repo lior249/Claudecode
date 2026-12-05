@@ -41,7 +41,7 @@ function commandes() {
   for (const [nom, , desc] of ROLES) configurer.addRoleOption((o) => o.setName(nom).setDescription(desc));
   return [
     configurer,
-    new SlashCommandBuilder().setName('valider').setDescription('Voir les résultats en attente et mettre à jour le classement maintenant')
+    new SlashCommandBuilder().setName('valider').setDescription('Voir les résultats à valider et publier les gros wins maintenant')
       .setDefaultMemberPermissions(PermissionFlagsBits.Administrator).setDMPermission(false),
     new SlashCommandBuilder().setName('classement').setDescription('Republier le classement Overmaxx 30 (sans rien ajouter)')
       .setDefaultMemberPermissions(PermissionFlagsBits.Administrator).setDMPermission(false),
@@ -199,7 +199,8 @@ function demarrerBot({ floh: f, config, journal = console }) {
   }
 
   // ---------- Le classement ----------
-  async function publierClassement({ ping }) {
+  // Le classement : un seul message dans #ranking-stats, modifié à chaque changement, sans aucune mention.
+  async function publierClassement() {
     const s = await salon(R('salon_stats'));
     if (!s) return 'Le salon du classement n\'est pas réglé (/configurer stats).';
     try {
@@ -213,18 +214,28 @@ function demarrerBot({ floh: f, config, journal = console }) {
     const ancien = await message(s.id, R('classement_message_id'));
     if (ancien) await ancien.edit({ embeds: [carte] });
     else f.regler('classement_message_id', (await s.send({ embeds: [carte] })).id);
-    // L'annonce de la mise à jour : dans le salon où les membres postent leurs résultats, avec @everyone.
-    // Le salon du classement, lui, reste sans aucun message à part le classement.
-    const annonce = ping && (await salon(R('salon_resultats')));
-    if (annonce) {
-      await (await message(annonce.id, R('ping_message_id')))?.delete().catch(() => {});
-      const p = await annonce.send({ content: `🏆 Le classement **Overmaxx 30** vient d'être mis à jour ! Viens voir qui est en tête 👉 <#${s.id}> @everyone`, allowedMentions: { parse: ['everyone'] } });
-      f.regler('ping_message_id', p.id);
-    }
     return null;
   }
 
   // ---------- La mise à jour : totaux, clubs, gros wins, classement ----------
+  // Après une validation, une annulation, une correction ou un post supprimé : rôle de club et classement à jour tout de suite.
+  async function apresChangement(club) {
+    if (!club) return;
+    try {
+      const g = await serveur();
+      const membre = await g.members.fetch(club.id).catch(() => null);
+      if (membre) f.majNiveau(club.id, niveauDuMembre(membre), membre.displayName);
+      if (membre && club.avant !== club.apres) {
+        const cible = club.apres ? R(`role_${club.apres}`) : null;
+        for (const autre of CLUBS.map((x) => R(`role_${x.code}`)).filter((x) => x && x !== cible)) {
+          if (membre.roles.cache.has(autre)) await membre.roles.remove(autre);
+        }
+        if (cible && !membre.roles.cache.has(cible)) await membre.roles.add(cible);
+      }
+    } catch (e) { journal.error('Floh : rôle de club (le rôle de Floh doit être au-dessus des clubs)', e.message); }
+    await publierClassement().catch((e) => journal.error('Floh : classement', e.message));
+  }
+
   async function actualiser() {
     const g = await serveur();
     const enCours = f.db.prepare("SELECT DISTINCT auteur_id FROM resultats WHERE statut = 'approuve' AND applique = 0").all().map((x) => x.auteur_id);
@@ -235,18 +246,6 @@ function demarrerBot({ floh: f, config, journal = console }) {
 
     for (const r of res.decides) {
       await majReponse(r);
-    }
-
-    for (const c of res.clubs) {
-      const role = R(`role_${c.apres}`);
-      const membre = membres.get(c.id);
-      if (!role || !membre) { soucis.push(`rôle ${c.apres} non donné à <@${c.id}> (rôle non réglé ou membre parti)`); continue; }
-      try {
-        await membre.roles.add(role);
-        for (const autre of CLUBS.map((x) => R(`role_${x.code}`)).filter((x) => x && x !== role)) {
-          if (membre.roles.cache.has(autre)) await membre.roles.remove(autre);
-        }
-      } catch (e) { soucis.push(`rôle ${c.apres} pour <@${c.id}> : ${e.message} (le rôle de Floh doit être au-dessus des clubs)`); }
     }
 
     const salonsWins = new Set();
@@ -261,7 +260,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
         .catch((e) => soucis.push(`annonce dans #${s.name} : ${e.message}`));
     }
 
-    const erreur = await publierClassement({ ping: true });
+    const erreur = await publierClassement();
     if (erreur) soucis.push(erreur);
     return { res, soucis };
   }
@@ -269,11 +268,10 @@ function demarrerBot({ floh: f, config, journal = console }) {
   const resume = ({ res, soucis }) => ({
     embeds: [{
       color: 0x2f9e5b,
-      title: '🏆 Classement mis à jour',
+      title: '🏆 Mise à jour du jour',
       description: [
-        `**${res.approuves}** résultat(s) ajouté(s), **${res.refuses}** refusé(s).`,
+        `**${res.approuves}** résultat(s) validé(s), **${res.refuses}** refusé(s) depuis la dernière mise à jour.`,
         `**${res.wins.length}** gros win(s) publié(s).`,
-        res.clubs.length ? `Nouveaux clubs : ${res.clubs.map((c) => `<@${c.id}> → ${CLUBS.find((x) => x.code === c.apres).nom}`).join(', ')}` : null,
         soucis.length ? `\n⚠️ ${soucis.join('\n⚠️ ')}` : null,
       ].filter(Boolean).join('\n'),
     }],
@@ -309,7 +307,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
       await g.commands.set(commandes());
     } catch (e) { journal.error('Floh : serveur introuvable ou commandes refusées', e.message); }
     // Le classement est toujours affiché, même avant la première mise à jour.
-    if (R('salon_stats')) await publierClassement({ ping: false }).catch((e) => journal.error('Floh : classement', e.message));
+    if (R('salon_stats')) await publierClassement().catch((e) => journal.error('Floh : classement', e.message));
     setInterval(tic, 60 * 1000);
     tic();
   });
@@ -333,6 +331,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
       const r = f.supprimerMessage(msg.id);
       if (!r) return;
       if (r.reponse_id) await (await message(r.salon_id, r.reponse_id))?.delete().catch(() => {});
+      await apresChangement(r.club);
     } catch (e) { journal.error('Floh : message supprimé', e.message); }
   });
 
@@ -359,15 +358,15 @@ function demarrerBot({ floh: f, config, journal = console }) {
         content: [
           `**${liste.length}** résultat(s) à vérifier${liste.length ? ' (valide-les sous chaque post) :' : '.'}`,
           ...lignes,
-          `\n**${a.approuves}** approuvé(s) et **${a.refuses}** refusé(s) attendent la mise à jour de ${heureMaj}.`,
+          `\n**${a.approuves}** approuvé(s) et **${a.refuses}** refusé(s) validé(s) depuis la dernière mise à jour (déjà dans le classement). Les gros wins partent à ${heureMaj}.`,
         ].join('\n'),
-        components: a.approuves + a.refuses ? [rangee(bouton('floh:maintenant', 'Mettre à jour le classement maintenant', ButtonStyle.Success))] : [],
+        components: a.approuves + a.refuses ? [rangee(bouton('floh:maintenant', 'Publier les gros wins maintenant', ButtonStyle.Success))] : [],
         flags: EPHEMERE,
       });
     }
     if (i.commandName === 'classement') {
       await i.deferReply({ flags: EPHEMERE });
-      return i.editReply((await publierClassement({ ping: false })) || 'Classement republié. ✅');
+      return i.editReply((await publierClassement()) || 'Classement republié. ✅');
     }
     if (i.commandName === 'configurer') {
       for (const [nom, cle] of SALONS) { const c = i.options.getChannel(nom); if (c) f.regler(cle, c.id); }
@@ -386,7 +385,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
       // Nouveau salon du classement : le classement y apparaît tout de suite.
       if (i.options.getChannel('stats')) {
         f.regler('classement_message_id', null);
-        await publierClassement({ ping: false }).catch((e) => journal.error('Floh : classement', e.message));
+        await publierClassement().catch((e) => journal.error('Floh : classement', e.message));
       }
       return;
     }
@@ -438,7 +437,8 @@ function demarrerBot({ floh: f, config, journal = console }) {
       const res = f.decider(id, { ok: 'approuve', non: 'refuse', annuler: 'complet' }[action]);
       if (res.erreur) return i.reply({ content: res.erreur, flags: EPHEMERE });
       await i.update(reponseResultat(res.resultat));
-      return marquer(res.resultat);
+      await marquer(res.resultat);
+      return apresChangement(res.club);
     }
     if (action === 'modif') {
       const texte = new TextInputBuilder().setCustomId('remarque').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(1000)
@@ -493,7 +493,8 @@ function demarrerBot({ floh: f, config, journal = console }) {
       if (!estAdmin(i.user.id)) return i.reply({ content: 'Réservé au coach.', flags: EPHEMERE });
       const res = f.corriger(id, { vues: v('vues'), abonnes: v('abonnes'), dollars: v('dollars') });
       if (res.erreur) return i.reply({ content: res.erreur, flags: EPHEMERE });
-      return i.update(reponseResultat(res.resultat));
+      await i.update(reponseResultat(res.resultat));
+      return apresChangement(res.club);
     }
   }
 

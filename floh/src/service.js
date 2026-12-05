@@ -1,7 +1,7 @@
 'use strict';
 // Le cœur de Floh, sans Discord : résultats, validation du soir, totaux, clubs, gros wins.
 const { lireNombre, extraire } = require('./nombres');
-const { clubDe, rangClub, grosWin } = require('./logique');
+const { clubDe, grosWin } = require('./logique');
 
 function ouvrirBase(fichier) {
   const avant = process.emitWarning;
@@ -112,7 +112,25 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
     const r = parMessage(messageId);
     if (!r || r.applique) return null;
     db.prepare("UPDATE resultats SET statut = 'supprime' WHERE id = ?").run(r.id);
-    return resultat(r.id);
+    const club = r.statut === 'approuve' ? recalculer(r.auteur_id) : null;
+    return { ...resultat(r.id), club };
+  }
+
+  // Les totaux et records d'un membre, recalculés à partir de ses résultats validés.
+  // Renvoie son club avant et après.
+  function recalculer(auteurId, pseudo) {
+    const id = String(auteurId);
+    let m = membre(id);
+    const avant = clubDe(m?.total_dollars || 0);
+    const t = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(dollars), 0) AS d, COALESCE(SUM(vues), 0) AS v, COALESCE(SUM(abonnes), 0) AS a,
+      COALESCE(MAX(vues), 0) AS rv, COALESCE(MAX(abonnes), 0) AS ra, MAX(pseudo) AS p FROM resultats WHERE auteur_id = ? AND statut = 'approuve' AND test = 0`).get(id);
+    if (!m) {
+      db.prepare('INSERT INTO membres (id, pseudo) VALUES (?, ?)').run(id, pseudo || t.p || 'Membre');
+      m = membre(id);
+    }
+    db.prepare('UPDATE membres SET total_dollars = ?, total_vues = ?, total_abonnes = ?, record_vues = ?, record_abonnes = ?, nb_resultats = ? WHERE id = ?')
+      .run(t.d, t.v, t.a, t.rv, t.ra, t.n, id);
+    return { id, avant, apres: clubDe(t.d) };
   }
 
   const aDecider = () => db.prepare("SELECT * FROM resultats WHERE statut = 'complet' AND test = 0 ORDER BY complete_le, id").all();
@@ -129,10 +147,12 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
     const r = resultat(id);
     if (!r || r.test) return { erreur: 'Résultat introuvable.' };
     if (!['approuve', 'refuse', 'complet'].includes(decision)) return { erreur: 'Décision inconnue.' };
-    if (r.applique) return { erreur: 'Ce résultat est déjà dans le classement.' };
+    if (r.applique) return { erreur: 'Ce résultat a déjà été publié à la mise à jour : il ne se modifie plus.' };
     if (!['complet', 'approuve', 'refuse'].includes(r.statut)) return { erreur: 'Ce résultat n\'est pas prêt.' };
     db.prepare('UPDATE resultats SET statut = ?, decide_le = ? WHERE id = ?').run(decision, maintenant(), r.id);
-    return { resultat: resultat(r.id) };
+    // Le classement compte les résultats validés tout de suite.
+    const club = recalculer(r.auteur_id, r.pseudo);
+    return { resultat: resultat(r.id), club };
   }
 
   // Tu corriges les chiffres d'un membre avant d'approuver.
@@ -146,55 +166,30 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
       chiffres[c] = n;
     }
     db.prepare('UPDATE resultats SET vues = ?, abonnes = ?, dollars = ? WHERE id = ?').run(chiffres.vues, chiffres.abonnes, chiffres.dollars, r.id);
-    return { resultat: resultat(r.id) };
+    const club = r.statut === 'approuve' ? recalculer(r.auteur_id, r.pseudo) : null;
+    return { resultat: resultat(r.id), club };
   }
 
-  // « C'est bon, actualise » : les résultats approuvés entrent dans les totaux.
+  // La mise à jour de 18 h : les gros wins des résultats validés depuis la dernière fois.
+  // (Les totaux, les clubs et le classement, eux, sont à jour dès la validation.)
   // niveauDe(id) donne l'appartenance actuelle du membre (accompagnement, community ou gratuit).
   function actualiser({ niveauDe = () => null, pseudoDe = () => null } = {}) {
     const decides = decidesNonAppliques();
     const approuves = decides.filter((r) => r.statut === 'approuve');
-    const clubsAvant = new Map();
+    for (const id of new Set(approuves.map((r) => r.auteur_id))) {
+      const niveau = niveauDe(id);
+      const pseudo = pseudoDe(id);
+      if (niveau) db.prepare('UPDATE membres SET niveau = ? WHERE id = ?').run(niveau, id);
+      if (pseudo) db.prepare('UPDATE membres SET pseudo = ? WHERE id = ?').run(pseudo, id);
+    }
     const wins = [];
-    db.exec('BEGIN');
-    try {
-      for (const r of approuves) {
-        let m = db.prepare('SELECT * FROM membres WHERE id = ?').get(r.auteur_id);
-        if (!m) {
-          db.prepare('INSERT INTO membres (id, pseudo) VALUES (?, ?)').run(r.auteur_id, r.pseudo);
-          m = db.prepare('SELECT * FROM membres WHERE id = ?').get(r.auteur_id);
-        }
-        if (!clubsAvant.has(m.id)) clubsAvant.set(m.id, clubDe(m.total_dollars));
-        db.prepare(`UPDATE membres SET total_dollars = total_dollars + ?, total_vues = total_vues + ?, total_abonnes = total_abonnes + ?,
-          record_vues = MAX(record_vues, ?), record_abonnes = MAX(record_abonnes, ?), nb_resultats = nb_resultats + 1 WHERE id = ?`)
-          .run(r.dollars, r.vues, r.abonnes, r.vues, r.abonnes, m.id);
-      }
-      for (const id of clubsAvant.keys()) {
-        const niveau = niveauDe(id);
-        const pseudo = pseudoDe(id);
-        if (niveau) db.prepare('UPDATE membres SET niveau = ? WHERE id = ?').run(niveau, id);
-        if (pseudo) db.prepare('UPDATE membres SET pseudo = ? WHERE id = ?').run(pseudo, id);
-      }
-      for (const r of approuves) {
-        const champ = grosWin(r);
-        if (champ) {
-          const niveau = db.prepare('SELECT niveau FROM membres WHERE id = ?').get(r.auteur_id).niveau;
-          wins.push({ resultat: r, champ, valeur: r[champ], niveau });
-        }
-      }
-      if (decides.length) db.prepare(`UPDATE resultats SET applique = 1 WHERE id IN (${decides.map(() => '?').join(',')})`).run(...decides.map((r) => r.id));
-      db.exec('COMMIT');
-    } catch (e) {
-      db.exec('ROLLBACK');
-      throw e;
+    for (const r of approuves) {
+      const champ = grosWin(r);
+      if (champ) wins.push({ resultat: r, champ, valeur: r[champ], niveau: membre(r.auteur_id)?.niveau || 'gratuit' });
     }
-    const clubs = [];
-    for (const [id, avant] of clubsAvant) {
-      const apres = clubDe(db.prepare('SELECT total_dollars FROM membres WHERE id = ?').get(id).total_dollars);
-      if (rangClub(apres) > rangClub(avant)) clubs.push({ id, avant, apres });
-    }
+    if (decides.length) db.prepare(`UPDATE resultats SET applique = 1 WHERE id IN (${decides.map(() => '?').join(',')})`).run(...decides.map((r) => r.id));
     regler('derniere_actualisation', maintenant());
-    return { approuves: approuves.length, refuses: decides.length - approuves.length, decides: decides.map((r) => resultat(r.id)), wins, clubs };
+    return { approuves: approuves.length, refuses: decides.length - approuves.length, decides: decides.map((r) => resultat(r.id)), wins };
   }
 
   const membresClasses = () => db.prepare('SELECT * FROM membres WHERE nb_resultats > 0').all();
@@ -232,7 +227,7 @@ function creerFloh({ base, maintenant = () => Date.now(), fuseau = 'Africa/Abidj
 
   return {
     db, reglage, regler, resultat, parMessage, nouveauResultat, prerempli, completer, supprimerMessage,
-    aDecider, enAttente, decider, corriger, actualiser, membresClasses, membre, doitRappeler, doitActualiser, aRelancer, noterReponse, noterNotif, majNiveau,
+    aDecider, enAttente, decider, corriger, recalculer, actualiser, membresClasses, membre, doitRappeler, doitActualiser, aRelancer, noterReponse, noterNotif, majNiveau,
   };
 }
 

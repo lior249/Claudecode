@@ -166,14 +166,23 @@ test('parcours complet : poster, compléter, valider le soir, actualiser', () =>
   assert.deepEqual(f.enAttente(), { aDecider: 3, approuves: 0, refuses: 0 });
   assert.deepEqual(f.aDecider().map((x) => x.id), [r.id, r2.id, r3.id]);
 
-  assert.ok(f.decider(r.id, 'approuve').resultat);
+  // Validé : le classement et le club sont à jour tout de suite.
+  const v1 = f.decider(r.id, 'approuve');
+  assert.deepEqual(v1.club, { id: 'u1', avant: null, apres: 'goat' });
+  assert.equal(f.membre('u1').total_dollars, 1200);
   assert.ok(f.decider(r2.id, 'approuve').resultat);
   assert.ok(f.decider(r3.id, 'refuse').resultat);
+  assert.equal(f.membre('u3').nb_resultats, 0);
   assert.match(f.decider(r4.id, 'approuve').erreur, /pas prêt/);
   // Le membre ne peut plus modifier un résultat vérifié.
   assert.match(f.completer(r.id, 'u1', { vues: '1', abonnes: '1', dollars: '1' }).erreur, /déjà été vérifié/);
   // Tu corriges un chiffre avant d'actualiser.
   assert.equal(f.corriger(r.id, { vues: '1,3M', abonnes: '800', dollars: '1100' }).resultat.dollars, 1100);
+  assert.equal(f.membre('u1').total_dollars, 1100);
+  // Annuler retire le résultat du classement (et du club) ; revalider le remet.
+  assert.deepEqual(f.decider(r.id, 'complet').club, { id: 'u1', avant: 'goat', apres: null });
+  assert.equal(f.membre('u1').total_dollars, 0);
+  assert.deepEqual(f.decider(r.id, 'approuve').club, { id: 'u1', avant: null, apres: 'goat' });
   assert.deepEqual(f.enAttente(), { aDecider: 0, approuves: 2, refuses: 1 });
 
   // Tu peux annuler une décision avant la mise à jour.
@@ -191,25 +200,23 @@ test('parcours complet : poster, compléter, valider le soir, actualiser', () =>
   assert.equal(a.approuves, 2);
   assert.equal(a.refuses, 1);
   assert.deepEqual(a.wins.map((w) => [w.resultat.pseudo, w.champ, w.valeur, w.niveau]), [['Germa', 'dollars', 1100, 'accompagnement']]);
-  assert.deepEqual(a.clubs, [{ id: 'u1', avant: null, apres: 'goat' }]);
   assert.equal(f.membre('u1').total_dollars, 1100);
+  assert.equal(f.membre('u1').niveau, 'accompagnement');
   assert.equal(f.membre('u1').record_vues, 1300000);
-  assert.equal(f.membre('u3'), null);
   assert.deepEqual(f.membresClasses().map((x) => x.pseudo).sort(), ['Germa', 'Zero']);
   // Le lendemain à 18 h, sans rien de nouveau approuvé : pas de mise à jour.
   t = Date.UTC(2026, 11, 6, 18, 0);
   assert.equal(f.doitActualiser(), false);
   assert.equal(f.doitRappeler(), false);
-  assert.match(f.decider(r.id, 'refuse').erreur, /déjà dans le classement/);
+  assert.match(f.decider(r.id, 'refuse').erreur, /déjà été publié/);
 
   // Un 2e résultat le lendemain : le total s'additionne, le record reste le plus haut.
   const r5 = f.nouveauResultat({ messageId: 'm5', salonId: 's', auteurId: 'u1', pseudo: 'Germa', description: 'encore' });
   f.completer(r5.id, 'u1', { vues: '200k', abonnes: '100', dollars: '4000' });
-  f.decider(r5.id, 'approuve');
-  const b = f.actualiser({ niveauDe: () => 'accompagnement' });
+  assert.deepEqual(f.decider(r5.id, 'approuve').club, { id: 'u1', avant: 'goat', apres: '5k' });
   assert.equal(f.membre('u1').total_dollars, 5100);
   assert.equal(f.membre('u1').record_vues, 1300000);
-  assert.deepEqual(b.clubs, [{ id: 'u1', avant: 'goat', apres: '5k' }]);
+  const b = f.actualiser({ niveauDe: () => 'accompagnement' });
   assert.deepEqual(b.wins.map((w) => w.champ), ['dollars']);
 
   // Le résultat oublié : un rappel au bout de 24 h, une seule fois.
@@ -222,6 +229,13 @@ test('parcours complet : poster, compléter, valider le soir, actualiser', () =>
   assert.deepEqual(f.aRelancer(), []);
   // Message supprimé : le résultat ne compte plus ; déjà classé : il reste.
   assert.equal(f.supprimerMessage('m4').statut, 'supprime');
+  // Un résultat validé mais pas encore publié, supprimé par le membre : il sort du classement.
+  const r6 = f.nouveauResultat({ messageId: 'm6', salonId: 's', auteurId: 'u2', pseudo: 'Zero', description: 'x' });
+  f.completer(r6.id, 'u2', { vues: '1000', abonnes: '0', dollars: '300' });
+  f.decider(r6.id, 'approuve');
+  assert.equal(f.membre('u2').total_dollars, 300);
+  assert.deepEqual(f.supprimerMessage('m6').club, { id: 'u2', avant: null, apres: null });
+  assert.equal(f.membre('u2').total_dollars, 0);
   assert.equal(f.supprimerMessage('m1'), null);
 });
 
