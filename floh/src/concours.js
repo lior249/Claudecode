@@ -12,6 +12,12 @@ const SUIVIS = {
   abonnes: { nom: 'le cumul des abonnés de tous tes résultats', unite: 'abonnés' },
 };
 const MEDAILLES = ['🥇', '🥈', '🥉'];
+const PUBLICS = {
+  tous: 'à tous les membres du serveur',
+  gratuit: 'aux membres gratuits du serveur',
+  community: 'aux membres de la formation',
+  accompagnement: 'aux membres de l\'accompagnement',
+};
 
 // « 100/75/50 » et « 6/3/1 » → un lot par place ; une place sans valeur prend la dernière.
 function lireLots(reductions, mois, gagnants) {
@@ -52,14 +58,19 @@ function creerConcours(db, maintenant) {
       PRIMARY KEY (concours_id, rang)
     );`);
   // Message du concours supprimé (3 jours après la fin) : il ne reste que l'annonce des gagnants.
-  if (!db.prepare('PRAGMA table_info(concours)').all().some((x) => x.name === 'retire_le')) db.exec('ALTER TABLE concours ADD COLUMN retire_le INTEGER');
+  const cols = db.prepare('PRAGMA table_info(concours)').all().map((x) => x.name);
+  if (!cols.includes('retire_le')) db.exec('ALTER TABLE concours ADD COLUMN retire_le INTEGER');
+  // Qui peut participer : tous, ou seulement les membres gratuits, de la formation, de l'accompagnement ; ou un rôle précis.
+  if (!cols.includes('public')) db.exec("ALTER TABLE concours ADD COLUMN public TEXT NOT NULL DEFAULT 'tous'");
+  if (!cols.includes('role_id')) db.exec('ALTER TABLE concours ADD COLUMN role_id TEXT');
   const lire = (c) => (c ? { ...c, lots: JSON.parse(c.lots) } : null);
   const un = (id) => lire(db.prepare('SELECT * FROM concours WHERE id = ?').get(Number(id)));
 
   return {
     SUIVIS,
     un,
-    creer({ titre, description = '', criteres = '', suivi, seuil = null, gagnants, lots, jours, image = null }) {
+    creer({ titre, description = '', criteres = '', suivi, seuil = null, gagnants, lots, jours, image = null, public: pour = 'tous', roleId = null }) {
+      if (!PUBLICS[pour]) return { erreur: 'Choisis qui peut participer.' };
       if (!SUIVIS[suivi]) return { erreur: 'Choisis ce que le concours suit.' };
       if (!String(titre || '').trim()) return { erreur: 'Donne un titre au concours.' };
       const n = Math.round(Number(gagnants));
@@ -70,6 +81,7 @@ function creerConcours(db, maintenant) {
       const r = db.prepare('INSERT INTO concours (titre, description, criteres, suivi, seuil, gagnants, lots, image, debut, fin, cree_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
         .run(String(titre).trim().slice(0, 200), String(description).trim().slice(0, 1500), String(criteres).trim().slice(0, 1500), suivi,
           suivi === 'gros' ? Math.max(1, Math.round(Number(seuil) || 100000)) : null, n, JSON.stringify(lots), image, debut, debut + Math.round(j * 86400000), debut);
+      db.prepare('UPDATE concours SET public = ?, role_id = ? WHERE id = ?').run(pour, roleId ? String(roleId) : null, r.lastInsertRowid);
       return { concours: un(r.lastInsertRowid) };
     },
     noterMessage(id, salonId, messageId) {
@@ -124,6 +136,7 @@ function carteConcours(c, { classement = [], gagnants = null } = {}) {
   const lignes = [
     c.description ? `${c.description}\n` : null,
     '**🎯 Pour participer**',
+    c.public !== 'tous' || c.role_id ? `👥 Réservé ${c.role_id ? `à <@&${c.role_id}>` : PUBLICS[c.public]}${c.role_id && c.public !== 'tous' ? ` (${PUBLICS[c.public]})` : ''}.` : null,
     ...criteres.map((x, k) => `${k + 1}. ${x}`),
     `${criteres.length + 1}. Tu es d'accord avec tout ça et tu veux participer ? **Clique sur 🚀 juste en dessous** : tu fais partie des participants.`,
     '',
@@ -170,4 +183,4 @@ function messageGain(c, g) {
   ].join('\n');
 }
 
-module.exports = { creerConcours, carteConcours, messageGain, annonceFin, lireLots, SUIVIS, place, texteLot };
+module.exports = { PUBLICS, creerConcours, carteConcours, messageGain, annonceFin, lireLots, SUIVIS, place, texteLot };

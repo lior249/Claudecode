@@ -63,6 +63,10 @@ function commandes() {
       .addNumberOption((o) => o.setName('jours').setDescription('Durée du concours, en jours (ex. 7 ; 0.5 = 12 h)').setRequired(true).setMinValue(0.04).setMaxValue(90))
       .addStringOption((o) => o.setName('reduction').setDescription('Réduction sur la formation, en % : 50, ou une par place : 100/75/50').setRequired(true).setMaxLength(40))
       .addStringOption((o) => o.setName('mois').setDescription('Durée de la réduction, en mois : 3, ou une par place : 6/3/1').setRequired(true).setMaxLength(40))
+      .addStringOption((o) => o.setName('participants').setDescription('Qui peut participer (tout le monde par défaut)').addChoices(
+        { name: 'Tout le monde', value: 'tous' }, { name: 'Les membres gratuits seulement', value: 'gratuit' },
+        { name: 'Les membres de la formation (Space)', value: 'community' }, { name: 'Les membres de l\'accompagnement', value: 'accompagnement' }))
+      .addRoleOption((o) => o.setName('role').setDescription('Ou seulement les membres qui ont ce rôle'))
       .addAttachmentOption((o) => o.setName('banniere').setDescription('Ta bannière, à la place de « Challenge » (au-dessus du message)'))
       .addAttachmentOption((o) => o.setName('image').setDescription('Une image du concours (affichée dans le message)')),
     new SlashCommandBuilder().setName('trophees-anciens').setDescription('Annoncer les trophées gagnés sur les résultats déjà validés (résultat + carte du trophée)')
@@ -278,7 +282,16 @@ function demarrerBot({ floh: f, config, journal = console }) {
       apres = lot.lastKey();
       if (lot.size < 100) break;
     }
-    return ids;
+    if (c.public === 'tous' && !c.role_id) return ids;
+    // Concours réservé : ceux qui n'y ont pas droit ne comptent pas, et leur 🚀 est retirée.
+    const g = await serveur();
+    const ok = new Set();
+    for (const id of ids) {
+      const membre = await g.members.fetch(id).catch(() => null);
+      const droit = membre && (c.public === 'tous' || niveauDuMembre(membre) === c.public) && (!c.role_id || membre.roles.cache.has(c.role_id));
+      if (droit) ok.add(id); else await r.users.remove(id).catch(() => {});
+    }
+    return ok;
   }
   async function publierConcours(c, image, banniere) {
     const s = await salon(R('salon_concours'));
@@ -684,6 +697,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
       if ([image, banniere].some((a) => a && !(a.contentType || '').startsWith('image/'))) return i.reply({ content: 'La bannière et l\'image doivent être des images (PNG, JPG…).', flags: EPHEMERE });
       const cle = i.id;
       concoursEnPreparation.set(cle, { suivi: i.options.getString('suivi'), gagnants, jours: i.options.getNumber('jours'), lots: l.lots,
+        public: i.options.getString('participants') || 'tous', roleId: i.options.getRole('role')?.id || null,
         image: image ? { url: image.url, nom: image.name } : null, banniere: banniere ? { url: banniere.url } : null, t: Date.now() });
       for (const [k, v] of concoursEnPreparation) if (Date.now() - v.t > 15 * 60000) concoursEnPreparation.delete(k);
       const texte = (id, label, style, requis, max, exemple) => new LabelBuilder().setLabel(label).setTextInputComponent(
@@ -928,7 +942,7 @@ function demarrerBot({ floh: f, config, journal = console }) {
       concoursEnPreparation.delete(id);
       const ext = o.image ? (o.image.nom.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') : '';
       const res = f.concours.creer({ titre: v('titre'), description: v('description'), criteres: v('criteres'), suivi: o.suivi,
-        gagnants: o.gagnants, lots: o.lots, jours: o.jours, image: o.image ? `attachment://concours.${ext || 'png'}` : null });
+        gagnants: o.gagnants, lots: o.lots, jours: o.jours, public: o.public, roleId: o.roleId, image: o.image ? `attachment://concours.${ext || 'png'}` : null });
       if (res.erreur) return i.reply({ content: res.erreur, flags: EPHEMERE });
       await i.deferReply({ flags: EPHEMERE });
       const m = await publierConcours(res.concours, o.image, o.banniere);
