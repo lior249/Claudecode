@@ -136,7 +136,7 @@ function carteReconnexion(appareil, retour) {
   <p class="doux petit centre" style="margin:16px 0 0"><a href="/connexion/oublier?retour=${encodeURIComponent(retour)}">Ce n'est pas toi ? Utiliser un autre compte</a></p>`;
 }
 
-function pageConnexionRequise(config, { retour = '/', message, erreur, pseudo, introuvable, appareil } = {}) {
+function pageConnexionRequise(config, { retour = '/space', message, erreur, pseudo, introuvable, appareil } = {}) {
   // Depuis la page d'accueil (ou l'application) : « Se connecter à Overmaxx », puis son espace s'ouvre.
   const accueil = retour === '/app';
   if (appareil) {
@@ -180,7 +180,7 @@ const SCRIPT_CODE = `(function () {
     c.form.dataset.parti = '1'; c.form.dataset.envoye = '1';
   });
 })();`;
-function pageConnexionEnvoyee(config, { url, retour = '/', demande, erreur }) {
+function pageConnexionEnvoyee(config, { url, retour = '/space', demande, erreur }) {
   const formulaire = demande ? `<form class="carte" method="post" action="/connexion/code" style="display:grid;gap:12px">
     <p style="margin:0">Floh vient de t'envoyer un <b>code à 6 chiffres</b>, en message privé ou dans ton fil <b>Floh</b> du serveur. Tape-le ici :</p>
     <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="••••••" aria-label="Code de Floh"

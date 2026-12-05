@@ -83,11 +83,11 @@ test('application installable : manifeste, service worker, ouverture déjà conn
     const ouverture = await m.get(perso.start_url, { cookie: '' });
     assert.strictEqual(ouverture.headers.get('location'), '/bienvenue', 'premier passage : l\'accueil des nouveaux');
     assert.match(ouverture.headers.get('set-cookie') || '', /ovx_session=/);
-    assert.strictEqual((await m.get('/app?t=faux', { cookie: '' })).headers.get('location'), '/');
+    assert.strictEqual((await m.get('/app?t=faux', { cookie: '' })).headers.get('location'), '/space');
     assert.strictEqual((await m.get('/app', { cookie: cookieSession(ADMIN, 'coach') })).headers.get('location'), '/admin/a-traiter');
 
     // Page d'accueil connecté : « Ouvrir mon espace ». Bouton de Bob après « Se connecter » : son espace s'ouvre.
-    assert.match(await (await m.get('/', { cookie: membre })).text(), /Bon retour, awa_27[\s\S]*href="\/bienvenue">Ouvrir mon espace/);
+    assert.match(await (await m.get('/space', { cookie: membre })).text(), /Bon retour, awa_27[\s\S]*href="\/bienvenue">Ouvrir mon espace/);
     const { lienMagique } = require('../src/liens');
     const bouton = await m.get(new URL(lienMagique(m.config, { id: E1, pseudo: 'awa_27' }, '/app')).pathname + new URL(lienMagique(m.config, { id: E1, pseudo: 'awa_27' }, '/app')).search, { cookie: '' });
     assert.strictEqual(bouton.headers.get('location'), '/app');
@@ -110,7 +110,7 @@ test('application installable : manifeste, service worker, ouverture déjà conn
     assert.strictEqual((await m.get('/app', { cookie: membre })).headers.get('location'), '/profil');
     assert.doesNotMatch(await (await m.get('/parcours', { cookie: membre })).text(), /Termine ton accueil/);
     // Le réglage Discord pour que Bob puisse écrire : sur la page d'accueil, avec les 4 captures.
-    const visiteur = await (await m.get('/', { cookie: '' })).text();
+    const visiteur = await (await m.get('/space', { cookie: '' })).text();
     assert.match(visiteur, /data-tuto-bob>Rejoindre le Discord/);
     assert.match(visiteur, /Avant de rejoindre le Discord[\s\S]*Contenu et social[\s\S]*Messages privés et demandes d'ami/);
     for (let i = 1; i <= 4; i++) assert.strictEqual((await m.get(`/static/aide/bob-${i}.jpg`)).status, 200);

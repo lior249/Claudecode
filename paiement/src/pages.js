@@ -302,7 +302,7 @@ function gabarit(titre, contenu, { script, entete = true, brut = false, jetonApp
 <script type="speculationrules">{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/deconnexion*","/connexion*","/autre-compte*","/fichiers/*","/a/*","/static/*","/api/*"]}}]},"eagerness":"conservative"}]}</script>
 <style>${STYLE}</style>
 </head>
-<body${brut ? ' class="espace-body"' : ''}>${(brut ? contenu : `<main>${entete ? `<header class="entete"><a href="/" style="text-decoration:none">${logo()}</a></header>` : ''}${contenu}</main>`).replace(/<img (?![^>]*\bloading=)/g, '<img loading="lazy" decoding="async" ')}${script ? `<script>${script}</script>` : ''}<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});${SCRIPT_NOTIF_APP}${SCRIPT_CELEBRATIONS}${SCRIPT_TRANSITIONS}</script></body>
+<body${brut ? ' class="espace-body"' : ''}>${(brut ? contenu : `<main>${entete ? `<header class="entete"><a href="/space" style="text-decoration:none">${logo()}</a></header>` : ''}${contenu}</main>`).replace(/<img (?![^>]*\bloading=)/g, '<img loading="lazy" decoding="async" ')}${script ? `<script>${script}</script>` : ''}<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});${SCRIPT_NOTIF_APP}${SCRIPT_CELEBRATIONS}${SCRIPT_TRANSITIONS}</script></body>
 </html>`;
 }
 
@@ -728,6 +728,51 @@ function pagePresentation(config, cle) {
   })();</script>` : ''}</div>`, { entete: false });
 }
 
+// overmaxx.online : la page de vente. La VSL, puis « Rejoindre » vers le formulaire (/form).
+function pageVente(config) {
+  return gabarit(config.nomFormation || 'Overmaxx', `<style>${STYLE_PAY}</style><div class="pay">
+  <div class="bienvenue">
+    <div class="hero" style="height:130px"><div class="globe"></div>${logo('anime')}</div>
+    ${blocVideo(config.wistiaAccueil, 'Présentation Overmaxx')}
+    <p class="etiquette">Overmaxx</p>
+    <h1 style="font-size:clamp(22px,6.5vw,30px)">Génère tes premiers revenus avec TikTok</h1>
+    <p class="doux">Regarde la vidéo, puis rejoins-nous : la communauté Space ou l'accompagnement Elite.</p>
+    <a class="bouton" href="/form">Rejoindre</a>
+    <p class="doux petit" style="margin:16px 0 0">Déjà membre ? <a href="/space">Accéder à mon espace</a></p>
+  </div></div>`, { entete: false });
+}
+
+// /form : quelques questions, puis Space (paiement) ou l'Elite (candidature).
+const FORM_ENTREE = {
+  niveau: [['debut', 'Je débute sur TikTok'], ['compte', 'J\'ai un compte, mais pas encore de revenus'], ['revenus', 'Je génère déjà des revenus']],
+  objectif: [['500', '500 € par mois'], ['1500', '1 500 € par mois'], ['5000', '5 000 € par mois et plus']],
+  choix: [['space', 'Overmaxx Space', 'J\'avance seul avec la formation et la communauté · 30 €/mois'],
+    ['elite', 'Overmaxx Elite', 'Je veux être accompagné en one-on-one · 497 € pour 2 mois']],
+};
+function pageForm(config, { erreur, valeurs = {} } = {}) {
+  const radios = (nom, liste) => liste.map(([k, titre, sous]) => `<label class="moyen choix-form"><input type="radio" name="${nom}" value="${k}" required${valeurs[nom] === k ? ' checked' : ''}>
+    <span><b>${echapper(titre)}</b>${sous ? `<small>${echapper(sous)}</small>` : ''}</span></label>`).join('');
+  return gabarit('Rejoindre Overmaxx', `<style>${STYLE_PAY}
+  .pay .choix-form { cursor:pointer; margin:0; } .pay .choix-form input { width:18px; height:18px; margin:0; flex:none; accent-color:#c8f23a; }
+  .pay .choix-form:has(input:checked) { border-color:#c8f23a; box-shadow:0 0 0 1px rgba(200,242,58,.25); }
+  .pay fieldset { border:0; padding:0; margin:18px 0 0; } .pay legend { font-weight:700; font-size:13.5px; margin:0 0 8px; padding:0; }
+</style><div class="pay">
+  <p class="etiquette">Rejoindre Overmaxx</p>
+  <h1>Parle-nous de toi</h1>
+  <p class="doux">4 questions, puis on t'ouvre la bonne porte.</p>
+  <form method="post" action="/form">
+    ${erreur ? `<p class="erreur-form">${echapper(erreur)}</p>` : ''}
+    <label for="prenom">Ton prénom</label>
+    <input id="prenom" name="prenom" required maxlength="60" autocomplete="given-name" value="${echapper(valeurs.prenom)}">
+    <fieldset><legend>Où en es-tu ?</legend><div class="moyens" style="margin:0">${radios('niveau', FORM_ENTREE.niveau)}</div></fieldset>
+    <fieldset><legend>Ton objectif</legend><div class="moyens" style="margin:0">${radios('objectif', FORM_ENTREE.objectif)}</div></fieldset>
+    <fieldset><legend>Comment veux-tu avancer ?</legend><div class="moyens" style="margin:0">${radios('choix', FORM_ENTREE.choix)}</div></fieldset>
+    <button class="bouton" type="submit">Continuer</button>
+  </form>
+  <a class="bouton secondaire" href="/">Retour</a>
+  </div>`, { entete: false });
+}
+
 // overmaxx.online : la seule page ouverte à tous. Son seul but : faire entrer sur le Discord (étape En Attente).
 // Fenêtre « Autorise Bob à t'écrire » : le réglage Discord qui permet à Bob d'envoyer ses messages privés,
 // en 4 captures annotées. Ouverte par tout bouton portant data-tuto-bob (ex. « Rejoindre le Discord »).
@@ -1138,7 +1183,7 @@ function pageEmailWhop(config, { membres = [], erreur, valeur, fait } = {}) {
   ${blocSupport(config)}`);
 }
 
-function pageMessage(config, titre, message, { lien = '/', texteLien = 'Retour' } = {}) {
+function pageMessage(config, titre, message, { lien = '/space', texteLien = 'Retour' } = {}) {
   return gabarit(titre, `
   <h1>${echapper(titre)}</h1>
   <div class="carte"><p style="margin:0">${echapper(message)}</p></div>
@@ -1148,5 +1193,5 @@ function pageMessage(config, titre, message, { lien = '/', texteLien = 'Retour' 
 
 module.exports = { VERSION_ICONES, pagePresentation, decompte, SCRIPT_DECOMPTE, banniereEvenements,
   CONTENU, ICONE, echapper, gabarit, gabaritEspace, logo, formatPrix, formatDate, blocSupport, blocVideo,
-  pageBienvenue, pageAccueil, fenetreTutoBob, pageEmailWhop, pageFormulaire, pageReduction, STYLE_PAY, blocMoyens, pageConfirmation, pageGuide, pageRenouvele, pageMessage,
+  pageBienvenue, pageVente, pageForm, FORM_ENTREE, pageAccueil, fenetreTutoBob, pageEmailWhop, pageFormulaire, pageReduction, STYLE_PAY, blocMoyens, pageConfirmation, pageGuide, pageRenouvele, pageMessage,
 };

@@ -29,7 +29,21 @@ test('Community : accueil → connexion Discord → formulaire → SasPay → st
   const paiements = [];
   const m = await monter({ surPaiement: async (membre, cmd) => paiements.push([membre, cmd]) });
   try {
-    const accueil = await (await m.get('/', { cookie: '' })).text();
+    // overmaxx.online : la page de vente (VSL + Rejoindre → /form), même connecté ; /form → Space ou Elite.
+    for (const cookie of ['', undefined]) {
+      const vente = await (await m.get('/', cookie === undefined ? {} : { cookie })).text();
+      assert.match(vente, /video-vide[\s\S]*href="\/form"[^>]*>Rejoindre<[\s\S]*href="\/space"/);
+      assert.doesNotMatch(vente, /Bienvenue, visiteur|Ouvrir mon espace/);
+    }
+    assert.match(await (await m.get('/form', { cookie: '' })).text(), /Parle-nous de toi[\s\S]*name="choix" value="space"[\s\S]*name="choix" value="elite"/);
+    assert.strictEqual((await m.poster('/form', { prenom: 'Awa', niveau: 'debut', objectif: '1500' }, { cookie: '' })).status, 400);
+    const versSpace = await m.poster('/form', { prenom: 'Awa', niveau: 'debut', objectif: '1500', choix: 'space' }, { cookie: '' });
+    assert.strictEqual(versSpace.headers.get('location'), '/community');
+    const versElite = await m.poster('/form', { prenom: 'Koffi', niveau: 'revenus', objectif: '5000', choix: 'elite' }, { cookie: '' });
+    assert.strictEqual(versElite.headers.get('location'), '/coaching/elite');
+    assert.strictEqual(m.db.prepare('SELECT COUNT(*) n FROM formulaires_entree').get().n, 2);
+    // /space : l'entrée des membres (connexion, puis leur espace).
+    const accueil = await (await m.get('/space', { cookie: '' })).text();
     assert.match(accueil, /Bienvenue sur Overmaxx/);
     assert.ok(accueil.includes('href="/connexion?retour=%2Fapp"'), 'Se connecter, puis son espace');
     assert.ok(accueil.indexOf('video-vide') < accueil.indexOf('Rejoindre le Discord'), 'la vidéo au-dessus des boutons');
@@ -39,10 +53,10 @@ test('Community : accueil → connexion Discord → formulaire → SasPay → st
     assert.match(accueil, /Rejoindre le Discord/);
     assert.match(await (await m.get('/connexion?retour=%2Fapp', { cookie: '' })).text(), /<h1>Se connecter à Overmaxx<\/h1>/);
     assert.strictEqual((await m.get('/connexion?retour=%2Fapp')).headers.get('location'), '/app', 'déjà connecté');
-    const sansProgramme = await (await m.get('/')).text();
+    const sansProgramme = await (await m.get('/space')).text();
     assert.match(sansProgramme, /Bienvenue, visiteur/);
     assert.match(sansProgramme, /Rejoindre Overmaxx Space[\s\S]*Postuler à l'Elite/);
-    assert.strictEqual((await m.get('/app')).headers.get('location'), '/', 'pas encore de programme : la page d\'accueil');
+    assert.strictEqual((await m.get('/app')).headers.get('location'), '/space', 'pas encore de programme : l\'entrée des membres');
     assert.ok(accueil.includes('href="https://discord.gg/test"'));
     assert.match(accueil, /video-vide/, 'emplacement vidéo réservé tant que WISTIA_ACCUEIL est vide');
     // Toutes les pages sauf l'accueil demandent le compte Discord.

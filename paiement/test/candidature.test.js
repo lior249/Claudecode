@@ -450,7 +450,7 @@ test('connexion par pseudo : Bob envoie « C\'est bien moi, continuer » ; le cl
     // Anti-abus : 3 boutons par demi-heure pour un même compte ; retour vers un autre site refusé.
     await demander('awa_27'); await demander('awa_27');
     assert.strictEqual((await demander('awa_27')).status, 429);
-    assert.match(await (await m.poster('/connexion/pseudo', { pseudo: 'x', retour: '/\\evil.com' })).text(), /name="retour" value="\/"/);
+    assert.match(await (await m.poster('/connexion/pseudo', { pseudo: 'x', retour: '/\\evil.com' })).text(), /name="retour" value="\/space"/);
     assert.strictEqual((await m.get('/connexion/bob?t=faux&retour=//evil.com')).status, 400);
   } finally { await m.fermer(); }
 });
@@ -515,7 +515,7 @@ test('connexion par code (application installée) et appareil reconnu : « Me re
     const appareil = `ovx_appareil=${c1.ovx_appareil}`;
     const sortie = await m.get('/deconnexion', { cookie: `ovx_session=${c1.ovx_session}; ${appareil}` });
     assert.ok(!sortie.headers.getSetCookie().some((c) => c.startsWith('ovx_appareil=;')), 'appareil gardé');
-    const accueil = await (await m.get('/', { cookie: appareil })).text();
+    const accueil = await (await m.get('/space', { cookie: appareil })).text();
     assert.match(accueil, /Content de te revoir, <b>awa_27<\/b>[\s\S]*action="\/connexion\/appareil"[\s\S]*Me reconnecter/);
     assert.match(await (await m.get('/connexion?retour=%2Fapp', { cookie: appareil })).text(), /Bon retour[\s\S]*Cet appareil est reconnu[\s\S]*Me reconnecter/);
     const avant = d.dms.length;

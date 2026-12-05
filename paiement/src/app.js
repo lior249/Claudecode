@@ -251,7 +251,7 @@ function creerApp({ config, commandes, whop, coaching, oauth, bob, candidatures,
     const j = verifier(String(req.query.t || ''), config.secretApp);
     let session = lireSession(req, config.secretApp);
     if (j && j.but === 'app' && j.id) { ouvrirSession(res, { id: j.id, pseudo: j.pseudo }, config); session = { id: j.id, pseudo: j.pseudo }; }
-    return res.redirect(302, (session && accueilDe(session)) || '/');
+    return res.redirect(302, (session && accueilDe(session)) || '/space');
   });
   // Profil du membre (prénom, pays, fuseau) et accueil des nouveaux.
   const qProfils = {
@@ -688,7 +688,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     if (!session) return;
     if (session.id === config.discord.adminId) { res.redirect(302, '/admin/a-traiter'); return; }
     res.send(A.pageAccueilMembre(config, { espace: espaceDe(session), session, profil: qProfils.get.get(session.id), clePublique: push.clePublique(),
-      canal: push.canal(session.id), suite: accueilDe(session, { avecAccueil: false }) || '/' }));
+      canal: push.canal(session.id), suite: accueilDe(session, { avecAccueil: false }) || '/space' }));
   });
   apiNotif('/api/bienvenue/infos', async (session, b) => {
     const prenom = String(b.prenom || '').trim().slice(0, 40);
@@ -708,7 +708,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
   function connecte(req, res, retour, message) {
     const session = lireSession(req, config.secretApp);
     if (session) return session;
-    res.send(E.pageConnexionRequise(config, { retour: retourSur(retour || req.originalUrl, '/'), message, appareil: reconnexion(req) }));
+    res.send(E.pageConnexionRequise(config, { retour: retourSur(retour || req.originalUrl, '/space'), message, appareil: reconnexion(req) }));
     return null;
   }
   // Abonnement de cette offre déjà relié au compte Discord connecté.
@@ -774,16 +774,39 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
       const montant = commandes.montantPour(offre.id, 'renouvellement', m ? m.email : '', session.id);
       if (Number(montant) <= 0) {
         return res.send(P.pageMessage(config, 'Rien à payer', 'Ta réduction 10K Club couvre tout le mois : ton accès se prolonge tout seul.',
-          { lien: espaceDe_(session) || '/', texteLien: 'Mon espace' }));
+          { lien: espaceDe_(session) || '/space', texteLien: 'Mon espace' }));
       }
       res.send(pageMensuelle(offre, session, { valeurs, emailVerrouille: Boolean(m), montant }));
     };
   }
 
+  // ---- Formulaire d'entrée (/form) ----
+  const qForm = { inserer: commandes.db.prepare('INSERT INTO formulaires_entree (prenom, niveau, objectif, choix, discord_id, cree_le) VALUES (?, ?, ?, ?, ?, ?)') };
+  function lireForm(body = {}) {
+    const t = (k, n) => String(body[k] || '').trim().slice(0, n);
+    const valeurs = { prenom: t('prenom', 60), niveau: t('niveau', 40), objectif: t('objectif', 40), choix: t('choix', 20) };
+    if (valeurs.prenom.length < 2) return { ok: false, erreur: 'Écris ton prénom.', valeurs };
+    if (!P.FORM_ENTREE.niveau.some(([k]) => k === valeurs.niveau)) return { ok: false, erreur: 'Dis-nous où tu en es.', valeurs };
+    if (!P.FORM_ENTREE.objectif.some(([k]) => k === valeurs.objectif)) return { ok: false, erreur: 'Choisis ton objectif.', valeurs };
+    if (!['space', 'elite'].includes(valeurs.choix)) return { ok: false, erreur: 'Choisis comment tu veux avancer.', valeurs };
+    return { ok: true, valeurs };
+  }
+
   // ---- Community ----
   const community = config.offres.community;
   // Accueil : la seule page ouverte à tous. Son but : faire entrer sur le Discord.
-  app.get('/', (req, res) => {
+  // overmaxx.online : la page de vente (la VSL et « Rejoindre »), pour tout le monde, connecté ou non.
+  app.get('/', (req, res) => res.send(P.pageVente(config)));
+  // « Rejoindre » : le formulaire, puis Space (paiement) ou l'Elite (candidature) selon le choix.
+  app.get('/form', (req, res) => res.send(P.pageForm(config)));
+  app.post('/form', formulaire, (req, res) => {
+    const v = lireForm(req.body);
+    if (!v.ok) return res.status(400).send(P.pageForm(config, { erreur: v.erreur, valeurs: v.valeurs }));
+    qForm.inserer.run(v.valeurs.prenom, v.valeurs.niveau, v.valeurs.objectif, v.valeurs.choix, (lireSession(req, config.secretApp) || {}).id || null, new Date().toISOString());
+    return res.redirect(303, v.valeurs.choix === 'elite' ? config.offres.elite.base : config.offres.community.base);
+  });
+  // Les membres : leur entrée sur la plateforme (connexion, puis leur espace).
+  app.get('/space', (req, res) => {
     const session = lireSession(req, config.secretApp);
     res.send(P.pageBienvenue(config, session ? { pseudo: session.pseudo || 'toi', espace: accueilDe(session) } : { appareil: reconnexion(req) }));
   });
@@ -1065,7 +1088,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
     return false;
   }
   app.post('/connexion/pseudo', formulaire, async (req, res) => {
-    const retour = retourSur(String(req.body.retour || ''), '/');
+    const retour = retourSur(String(req.body.retour || ''), '/space');
     const pseudo = String(req.body.pseudo || '').trim().replace(/^@/, '').slice(0, 40);
     const page = (o, statut = 400) => res.status(statut).send(E.pageConnexionRequise(config, { retour, pseudo, ...o }));
     if (pseudo.length < 2) return page({ erreur: 'Écris ton pseudo Discord.' });
@@ -1133,7 +1156,7 @@ Pour participer, il te faut : ${manque}. Obtiens-les avant la fin des inscriptio
   // Se déconnecter : l'appareil reste reconnu (« Me reconnecter »). Changer de compte (?autre=1) : il est oublié.
   app.get('/deconnexion', (req, res) => {
     fermerSession(res);
-    if (!req.query.autre) return res.redirect(302, '/');
+    if (!req.query.autre) return res.redirect(302, '/space');
     oublierAppareil(res);
     return res.redirect(302, '/connexion?retour=%2Fapp');
   });

@@ -850,6 +850,22 @@ function migrerV40(db) {
   PRAGMA user_version = 40;`);
 }
 
+// v41 : réponses du formulaire d'entrée (/form) : prénom, niveau, objectif, Space ou Elite.
+function migrerV41(db) {
+  if (db.prepare('PRAGMA user_version').get().user_version >= 41) return;
+  db.exec(`
+  CREATE TABLE IF NOT EXISTS formulaires_entree (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    prenom     TEXT NOT NULL,
+    niveau     TEXT NOT NULL,
+    objectif   TEXT NOT NULL,
+    choix      TEXT NOT NULL,
+    discord_id TEXT,
+    cree_le    TEXT NOT NULL
+  );
+  PRAGMA user_version = 41;`);
+}
+
 function ouvrirBase(fichier) {
   // Masque l'avertissement « expérimental » de node:sqlite, sans toucher aux autres avertissements.
   const emettre = process.emitWarning;
@@ -899,6 +915,7 @@ function ouvrirBase(fichier) {
   migrerV38(db);
   migrerV39(db);
   migrerV40(db);
+  migrerV41(db);
   return db;
 }
 
