@@ -4,115 +4,133 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chrono de tâches</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #ffffff; --fg: #37352f; --muted: #787774; --line: #e9e9e7;
-    --hover: #f1f1ef; --accent: #2383e2; --danger: #e03e3e; --ok: #0f7b6c;
-    --card: #f7f7f5;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #191919; --fg: #e6e6e5; --muted: #9b9b9b; --line: #2f2f2f;
-      --hover: #262626; --card: #202020; --accent: #529cca;
-    }
-  }
-  :root[data-theme="dark"] {
-    --bg: #191919; --fg: #e6e6e5; --muted: #9b9b9b; --line: #2f2f2f;
-    --hover: #262626; --card: #202020; --accent: #529cca;
+    --lime: #b2f20f; --olive: #55721a; --grey: #8a8a8a;
+    --track: #262922; --line: #2c2e29; --text: #f4f4f2; --muted: #8d8f88;
+    --card: #050505;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--bg); color: var(--fg);
-    font: 14px/1.4 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
-  .app { display: grid; grid-template-columns: minmax(180px, 240px) 1fr; min-height: 100vh; }
-  @media (max-width: 560px) { .app { grid-template-columns: 1fr; } .tasks { border-right: none !important; border-bottom: 1px solid var(--line); } }
+  html, body { margin: 0; min-height: 100%; background: #000; color: var(--text);
+    font: 15px/1.35 "Outfit", ui-sans-serif, -apple-system, "Segoe UI", sans-serif; }
+  body { display: flex; justify-content: center; padding: 12px; }
 
-  /* Liste des tâches */
-  .tasks { border-right: 1px solid var(--line); padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; }
-  .tasks h2 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 8px 6px; text-transform: uppercase; letter-spacing: .04em; }
-  .task { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; user-select: none; }
-  .task:hover { background: var(--hover); }
-  .task.active { background: var(--hover); font-weight: 600; }
-  .task .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-  .task .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .task .meta { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-  .task .live { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); animation: pulse 1.2s infinite; }
-  @keyframes pulse { 50% { opacity: .2; } }
-  .add { margin-top: 6px; color: var(--muted); }
-  .add:hover { color: var(--fg); }
+  .card { width: 100%; max-width: 400px; border-radius: 44px; padding: 26px 26px 24px;
+    background: radial-gradient(120% 60% at 50% 18%, rgba(178,242,15,.16), rgba(178,242,15,0) 60%), var(--card);
+    box-shadow: inset 0 0 0 1px #151515; }
 
-  /* Panneau principal */
-  .main { padding: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
-  .title { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
-  .mode { font-size: 12px; color: var(--muted); }
-  .display { font-size: clamp(44px, 12vw, 84px); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1; }
-  .display.done { color: var(--danger); animation: blink 1s steps(2) infinite; }
-  @keyframes blink { 50% { opacity: .35; } }
-  .bar { width: min(360px, 90%); height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
-  .bar > div { height: 100%; background: var(--accent); width: 0; transition: width .25s linear; }
-  .controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-  button { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
-  button:hover { background: var(--hover); }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; min-width: 110px; }
-  button.primary:hover { filter: brightness(.95); }
-  button.danger { color: var(--danger); }
-  button.ghost { border-color: transparent; background: transparent; }
-  .stats { font-size: 12px; color: var(--muted); text-align: center; }
-  .empty { color: var(--muted); text-align: center; }
+  /* Jauge */
+  .gauge { width: 100%; display: block; }
+  .gauge text { font-family: inherit; }
+  .g-num { fill: var(--text); font-weight: 600; letter-spacing: -1px; }
+  .g-end { fill: var(--muted); font-size: 22px; font-weight: 400; }
+  .g-lbl { fill: var(--muted); font-size: 13px; letter-spacing: 2px; font-weight: 500; }
+  .ringing .g-num { fill: var(--lime); animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .3; } }
+
+  /* Pilule de statut */
+  .pill { margin: 8px auto 0; text-align: center; padding: 12px 16px; border-radius: 999px;
+    background: linear-gradient(#1a1a1a, #111); box-shadow: inset 0 0 0 1px #2f2f2f;
+    color: #cfcfcb; font-size: 15px; }
+  .pill b { font-weight: 500; color: var(--text); }
+  .pill .sep { margin: 0 8px; color: #666; }
+
+  /* Boutons */
+  .controls { display: flex; justify-content: center; align-items: center; gap: 18px; margin: 18px 0 20px; }
+  .btn { width: 46px; height: 46px; border-radius: 50%; border: none; cursor: pointer;
+    background: #161616; color: #d8d8d4; box-shadow: inset 0 0 0 1px #2c2c2c;
+    display: grid; place-items: center; font: 600 13px "Outfit", sans-serif; }
+  .btn:hover { background: #1f1f1f; }
+  .btn svg { width: 20px; height: 20px; }
+  .btn.play { width: 66px; height: 66px; background: var(--lime); color: #0a0d02; box-shadow: 0 0 24px rgba(178,242,15,.35); }
+  .btn.play:hover { filter: brightness(1.06); }
+  .btn.play svg { width: 26px; height: 26px; }
+
+  /* Tâches */
+  .rows { display: flex; flex-direction: column; gap: 4px; }
+  .row { display: grid; grid-template-columns: 34px 1fr 64px; align-items: center; gap: 14px;
+    padding: 8px 6px; border-radius: 14px; cursor: pointer; user-select: none; }
+  .row:hover { background: rgba(255,255,255,.035); }
+  .row .ic { color: #b9b9b5; display: grid; place-items: center; }
+  .row .ic svg { width: 28px; height: 28px; }
+  .row .mid { min-width: 0; }
+  .row .nm { font-size: 12px; color: var(--muted); margin: 0 0 5px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .3px; }
+  .row .bar { height: 14px; border-radius: 999px; background: #1b1c1a; box-shadow: inset 0 0 0 1px #2a2b28; overflow: hidden; }
+  .row .bar i { display: block; height: 100%; border-radius: 999px; min-width: 14px; transition: width .3s; }
+  .row .val { text-align: right; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.5px; }
+  .row.sel .nm { color: var(--text); }
+  .row.sel .ic { color: var(--text); }
+  .row .live { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--lime); margin-left: 6px; vertical-align: middle; animation: blink 1.2s infinite; }
+  .add { text-align: center; color: var(--muted); padding: 10px; border-radius: 14px; border: 1px dashed #2c2c2c; margin-top: 8px; cursor: pointer; }
+  .add:hover { color: var(--text); border-color: #444; }
+  .hint { text-align: center; font-size: 11px; color: #5d5f58; margin-top: 10px; }
 
   /* Formulaire */
-  dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); padding: 18px; width: min(340px, 92vw); box-shadow: 0 10px 30px rgba(0,0,0,.15); }
-  dialog::backdrop { background: rgba(0,0,0,.25); }
-  dialog h3 { margin: 0 0 12px; font-size: 15px; }
-  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
-  input, select { font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; width: 100%; }
-  .row { display: flex; gap: 6px; align-items: center; }
-  .row input { text-align: center; }
-  .row span { color: var(--muted); font-size: 12px; }
-  .colors { display: flex; gap: 6px; flex-wrap: wrap; }
-  .colors button { width: 22px; height: 22px; border-radius: 50%; padding: 0; border: 2px solid transparent; }
-  .colors button.sel { border-color: var(--fg); }
-  .actions { display: flex; justify-content: space-between; margin-top: 16px; gap: 6px; }
-  .check { display: flex; gap: 6px; align-items: center; color: var(--fg); font-size: 13px; }
-  .check input { width: auto; }
+  dialog { border: none; border-radius: 26px; background: #0d0d0d; color: var(--text); padding: 22px;
+    width: min(360px, 92vw); box-shadow: inset 0 0 0 1px #2a2a2a, 0 20px 60px rgba(0,0,0,.6); }
+  dialog::backdrop { background: rgba(0,0,0,.65); }
+  dialog h3 { margin: 0 0 6px; font-size: 18px; font-weight: 600; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 14px 0 6px; letter-spacing: .5px; text-transform: uppercase; }
+  input, select { font: inherit; color: var(--text); background: #171717; border: 1px solid #2c2c2c; border-radius: 12px; padding: 9px 12px; width: 100%; outline: none; }
+  input:focus, select:focus { border-color: var(--lime); }
+  .dur { display: flex; gap: 6px; align-items: center; }
+  .dur input { text-align: center; }
+  .dur span { color: var(--muted); font-size: 13px; }
+  .icons { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .icons button { aspect-ratio: 1; border-radius: 12px; border: 1px solid #2a2a2a; background: #151515; color: #bdbdb9; cursor: pointer; display: grid; place-items: center; padding: 0; }
+  .icons button svg { width: 22px; height: 22px; }
+  .icons button.sel { border-color: var(--lime); color: var(--lime); }
+  .check { display: flex; gap: 8px; align-items: center; color: var(--text); text-transform: none; letter-spacing: 0; font-size: 14px; margin-top: 12px; }
+  .check input { width: auto; accent-color: var(--lime); }
+  .actions { display: flex; justify-content: space-between; margin-top: 20px; gap: 8px; }
+  .tbtn { font: inherit; border: none; border-radius: 999px; padding: 9px 16px; cursor: pointer; background: #1b1b1b; color: var(--text); }
+  .tbtn.ok { background: var(--lime); color: #0a0d02; font-weight: 600; }
+  .tbtn.del { background: transparent; color: #ff6b5f; padding-left: 4px; }
 </style>
 </head>
 <body>
-<div class="app">
-  <aside class="tasks">
-    <h2>Tâches</h2>
-    <div id="list"></div>
-    <div class="task add" id="addBtn">＋ Nouvelle tâche</div>
-  </aside>
-
-  <section class="main" id="main"></section>
+<div class="card" id="card">
+  <svg class="gauge" id="gauge" viewBox="0 0 300 206" aria-label="Progression"></svg>
+  <div class="pill" id="pill"></div>
+  <div class="controls">
+    <button class="btn" id="bReset" title="Réinitialiser"></button>
+    <button class="btn play" id="bGo"></button>
+    <button class="btn" id="bPlus" title="Ajouter 1 minute">+1</button>
+  </div>
+  <div class="rows" id="rows"></div>
+  <div class="add" id="addBtn">＋ Nouvelle tâche</div>
+  <div class="hint">Clic : choisir · Double-clic : modifier · Espace : start / pause</div>
 </div>
 
 <dialog id="dlg">
   <form method="dialog" id="form">
     <h3 id="dlgTitle">Nouvelle tâche</h3>
     <label for="fName">Nom</label>
-    <input id="fName" required maxlength="60" placeholder="Ex. Montage vidéo">
+    <input id="fName" required maxlength="40" placeholder="Ex. Montage vidéo">
     <label for="fMode">Type</label>
     <select id="fMode">
-      <option value="timer">Minuteur (compte à rebours + alarme)</option>
-      <option value="stopwatch">Chronomètre (compte vers le haut)</option>
+      <option value="timer">Minuteur — compte à rebours + alarme</option>
+      <option value="stopwatch">Chronomètre — compte vers le haut</option>
     </select>
     <div id="durWrap">
       <label>Durée</label>
-      <div class="row">
+      <div class="dur">
         <input id="fH" type="number" min="0" max="23" value="0"><span>h</span>
         <input id="fM" type="number" min="0" max="59" value="25"><span>min</span>
         <input id="fS" type="number" min="0" max="59" value="0"><span>s</span>
       </div>
       <label class="check"><input type="checkbox" id="fRepeat"> Relancer automatiquement à la fin</label>
     </div>
-    <label>Couleur</label>
-    <div class="colors" id="fColors"></div>
+    <label>Icône</label>
+    <div class="icons" id="fIcons"></div>
     <div class="actions">
-      <button type="button" class="danger ghost" id="delBtn">Supprimer</button>
-      <div style="display:flex;gap:6px">
-        <button type="button" id="cancelBtn">Annuler</button>
-        <button type="submit" class="primary" style="min-width:0">Enregistrer</button>
+      <button type="button" class="tbtn del" id="delBtn">Supprimer</button>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="tbtn" id="cancelBtn">Annuler</button>
+        <button type="submit" class="tbtn ok">Enregistrer</button>
       </div>
     </div>
   </form>
@@ -120,50 +138,70 @@
 
 <script>
 (() => {
-  // Thème forcé possible via l'URL : ?theme=dark ou ?theme=light
-  const theme = new URLSearchParams(location.search).get('theme');
-  if (theme) document.documentElement.dataset.theme = theme;
-
   const KEY = 'notion-chrono-v1';
-  const COLORS = ['#2383e2', '#0f7b6c', '#dfab01', '#d9730d', '#e03e3e', '#ad1a72', '#6940a5', '#787774'];
   const uid = () => Math.random().toString(36).slice(2, 10);
 
-  // Chaque tâche : { id, name, mode, duration (ms), color, repeat,
-  //   elapsed (ms accumulés avant le dernier départ), startedAt (timestamp ou null),
-  //   total (ms passés au total), sessions (nb de fins de minuteur) }
+  // Icônes au trait (même esprit que les pictos de la maquette)
+  const S = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+  const ICONS = {
+    focus:  `<svg viewBox="0 0 24 24" ${S}><circle cx="12" cy="12" r="9.5"/><path d="M6.5 12c1.4-3.2 3-3.2 4.2 0s2.8 3.2 4.2 0 2-2.2 2.6-1.2"/></svg>`,
+    gym:    `<svg viewBox="0 0 24 24" ${S}><path d="M2 9v6M5 6.5v11M19 6.5v11M22 9v6M5 12h14M9.5 8v8M14.5 8v8"/></svg>`,
+    timer:  `<svg viewBox="0 0 24 24" ${S}><circle cx="12" cy="13.5" r="8"/><path d="M12 13.5V9.5M9.5 2.5h5M19 6l-1.5 1.5"/></svg>`,
+    mail:   `<svg viewBox="0 0 24 24" ${S}><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg>`,
+    code:   `<svg viewBox="0 0 24 24" ${S}><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4.5l-3 15"/></svg>`,
+    video:  `<svg viewBox="0 0 24 24" ${S}><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5l6-3.5v10l-6-3.5"/></svg>`,
+    book:   `<svg viewBox="0 0 24 24" ${S}><path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5v13"/></svg>`,
+    pen:    `<svg viewBox="0 0 24 24" ${S}><path d="M4 20l1-4.5L16 4.5a2.1 2.1 0 013 3L8 18.5 4 20zM14 6.5l3 3"/></svg>`,
+    run:    `<svg viewBox="0 0 24 24" ${S}><path d="M13 3l-3 9h5l-3 9 8-11h-5l3-7z"/></svg>`,
+    coffee: `<svg viewBox="0 0 24 24" ${S}><path d="M4 9h12v5a5 5 0 01-5 5H9a5 5 0 01-5-5V9zM16 10.5h1.5a2.5 2.5 0 010 5H16M8 3.5v2.5M12 3.5v2.5"/></svg>`,
+    music:  `<svg viewBox="0 0 24 24" ${S}><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>`,
+    moon:   `<svg viewBox="0 0 24 24" ${S}><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg>`,
+  };
+  const SVG_PLAY = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 001.5.86l12.5-7.5a1 1 0 000-1.72L8.5 3.64A1 1 0 007 4.5z"/></svg>`;
+  const SVG_PAUSE = `<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5.5" y="4" width="4.5" height="16" rx="1.5"/><rect x="14" y="4" width="4.5" height="16" rx="1.5"/></svg>`;
+  const SVG_STOP = `<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="3"/></svg>`;
+  const SVG_RESET = `<svg viewBox="0 0 24 24" ${S}><path d="M4 12a8 8 0 108-8 8.5 8.5 0 00-6 2.5L4 8.5M4 3.5v5h5"/></svg>`;
+
+  // Tâche : { id, name, icon, mode, duration (ms), repeat, elapsed, startedAt, total, sessions }
   let state = load();
   function load() {
-    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.tasks)) return s; } catch {}
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (s && Array.isArray(s.tasks)) { s.tasks.forEach(t => t.icon = ICONS[t.icon] ? t.icon : 'timer'); return s; }
+    } catch {}
     return { selected: null, tasks: [
-      task('Focus profond', 'timer', 25 * 60e3, COLORS[0]),
-      task('Pause', 'timer', 5 * 60e3, COLORS[1]),
-      task('Emails', 'stopwatch', 0, COLORS[3]),
+      task('Focus profond', 'focus', 'timer', 25 * 60e3),
+      task('Sport', 'gym', 'timer', 45 * 60e3),
+      task('Emails', 'mail', 'stopwatch', 0),
     ]};
   }
-  function task(name, mode, duration, color) {
-    return { id: uid(), name, mode, duration, color, repeat: false, elapsed: 0, startedAt: null, total: 0, sessions: 0 };
+  function task(name, icon, mode, duration) {
+    return { id: uid(), name, icon, mode, duration, repeat: false, elapsed: 0, startedAt: null, total: 0, sessions: 0 };
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} }
   if (!state.selected && state.tasks[0]) state.selected = state.tasks[0].id;
 
   const $ = id => document.getElementById(id);
   const get = id => state.tasks.find(t => t.id === id);
+  const sel = () => get(state.selected);
   const elapsedOf = t => t.elapsed + (t.startedAt ? Date.now() - t.startedAt : 0);
   const remainingOf = t => Math.max(0, t.duration - elapsedOf(t));
-  const ringing = new Set(); // tâches dont l'alarme sonne
+  const liveRun = t => !t.startedAt ? 0 : t.mode === 'timer' ? Math.max(0, Math.min(Date.now() - t.startedAt, t.duration - t.elapsed)) : Date.now() - t.startedAt;
+  const totalOf = t => t.total + liveRun(t);
+  const ringing = new Set();
 
+  const p2 = n => String(n).padStart(2, '0');
   function fmt(ms, ceil) {
     const s = ceil ? Math.ceil(ms / 1000) : Math.floor(ms / 1000);
-    const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
-    const p = n => String(n).padStart(2, '0');
-    return h ? `${h}:${p(m)}:${p(sec)}` : `${p(m)}:${p(sec)}`;
+    const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+    return h ? `${h}:${p2(m)}:${p2(s % 60)}` : `${p2(m)}:${p2(s % 60)}`;
   }
-  function fmtLong(ms) {
-    const m = Math.round(ms / 60e3);
-    return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
+  function short(ms) { // valeur à droite des barres
+    const m = Math.floor(ms / 60e3);
+    return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${p2(m % 60)}`;
   }
 
-  // ---------- Son de l'alarme (Web Audio, pas de fichier externe) ----------
+  // ---------- Son ----------
   let ctx, alarmLoop;
   function audio() {
     if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }
@@ -180,145 +218,184 @@
     o.connect(g).connect(a.destination);
     o.start(a.currentTime + at); o.stop(a.currentTime + at + len + .05);
   }
-  function startAlarm() {
-    if (alarmLoop) return;
-    const ring = () => { beep(880, 0); beep(880, .25); beep(1175, .5, .3); };
-    ring(); alarmLoop = setInterval(ring, 1500);
+  function updateAlarm() {
+    if (ringing.size && !alarmLoop) {
+      const ring = () => { beep(880, 0); beep(880, .25); beep(1175, .5, .3); };
+      ring(); alarmLoop = setInterval(ring, 1500);
+    } else if (!ringing.size) { clearInterval(alarmLoop); alarmLoop = null; }
   }
-  function stopAlarm() { clearInterval(alarmLoop); alarmLoop = null; }
-  function updateAlarm() { ringing.size ? startAlarm() : stopAlarm(); }
 
   // ---------- Actions ----------
   function start(t) {
-    audio(); // débloque le son grâce au clic
+    audio();
     if (t.mode === 'timer' && remainingOf(t) <= 0) t.elapsed = 0;
     if (!t.startedAt) t.startedAt = Date.now();
     if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
     save(); render();
   }
   function pause(t) {
-    if (t.startedAt) {
-      const run = Date.now() - t.startedAt;
-      t.total += t.mode === 'timer' ? Math.min(run, t.duration - t.elapsed) : run;
-      t.elapsed += run; t.startedAt = null;
-    }
+    if (t.startedAt) { t.total += liveRun(t); t.elapsed += Date.now() - t.startedAt; t.startedAt = null; }
     save(); render();
   }
+  function stopRing(t) { ringing.delete(t.id); updateAlarm(); t.elapsed = 0; save(); render(); }
   function reset(t) {
     if (t.startedAt) pause(t);
     t.elapsed = 0; ringing.delete(t.id); updateAlarm(); save(); render();
   }
   function addMinute(t) {
     if (t.mode !== 'timer') return;
-    if (remainingOf(t) <= 0) { t.elapsed = t.duration; } // prolonge depuis zéro
+    if (remainingOf(t) <= 0) t.elapsed = t.duration;
     t.duration += 60e3; ringing.delete(t.id); updateAlarm(); save(); render();
   }
   function finish(t) {
-    const run = Date.now() - t.startedAt;
-    t.total += Math.max(0, Math.min(run, t.duration - t.elapsed));
+    t.total += liveRun(t);
     t.elapsed = t.duration; t.startedAt = null; t.sessions++;
     if (t.repeat) { t.elapsed = 0; t.startedAt = Date.now(); beep(880, 0); beep(1175, .25, .3); }
     else { ringing.add(t.id); updateAlarm(); }
-    notify(t); save(); render();
-  }
-  function notify(t) {
-    try {
-      if ('Notification' in window && Notification.permission === 'granted')
-        new Notification('⏰ ' + t.name, { body: 'Temps écoulé !' });
-    } catch {}
+    try { if ('Notification' in window && Notification.permission === 'granted') new Notification('⏰ ' + t.name, { body: 'Temps écoulé !' }); } catch {}
+    save(); render();
   }
 
-  // ---------- Affichage ----------
-  function renderList() {
-    $('list').innerHTML = '';
-    for (const t of state.tasks) {
-      const el = document.createElement('div');
-      el.className = 'task' + (t.id === state.selected ? ' active' : '');
-      el.innerHTML = `<span class="dot"></span><span class="name"></span>${t.startedAt ? '<span class="live"></span>' : ''}<span class="meta"></span>`;
-      el.querySelector('.dot').style.background = t.color;
-      el.querySelector('.name').textContent = t.name;
-      el.querySelector('.meta').textContent = t.mode === 'timer' ? fmt(t.duration) : '⏱';
-      el.title = 'Clic : sélectionner · Double-clic : modifier';
-      el.onclick = () => { state.selected = t.id; save(); render(); };
-      el.ondblclick = () => openForm(t);
-      $('list').appendChild(el);
+  // ---------- Jauge ----------
+  const CX = 150, CY = 150, R = 104, RD = 134, A0 = -96, A1 = 96, NDOTS = 27;
+  const pt = (a, r) => [CX + r * Math.sin(a * Math.PI / 180), CY - r * Math.cos(a * Math.PI / 180)];
+  function arc(a0, a1, r) {
+    const [x0, y0] = pt(a0, r), [x1, y1] = pt(a1, r);
+    return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+  }
+  const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function drawGauge(t) {
+    let frac = 0, big = '--:--', lbl = 'AUCUNE TÂCHE', right = '';
+    if (t) {
+      if (t.mode === 'timer') {
+        const r = remainingOf(t);
+        frac = t.duration ? 1 - r / t.duration : 0;
+        big = fmt(r, true); right = short(t.duration);
+      } else {
+        const e = elapsedOf(t);
+        frac = (e % 3600e3) / 3600e3; // un tour = 1 heure
+        big = fmt(e); right = '60m';
+      }
+      lbl = t.name.toUpperCase();
+      if (lbl.length > 14) lbl = lbl.slice(0, 13) + '…';
     }
+    frac = Math.min(1, Math.max(0, frac));
+    const aEnd = A0 + (A1 - A0) * frac;
+    let dots = '';
+    for (let i = 0; i < NDOTS; i++) {
+      const a = A0 + (A1 - A0) * i / (NDOTS - 1), [x, y] = pt(a, RD), on = a <= aEnd + .01 && frac > 0;
+      dots += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.6" fill="${on ? 'var(--lime)' : '#3a3c36'}" opacity="${on ? .9 : 1}"/>`;
+    }
+    const [ex, ey] = pt(aEnd, R);
+    const prog = frac > 0.004 ? `<path d="${arc(A0, aEnd, R)}" stroke="var(--lime)" stroke-width="26" stroke-linecap="round" fill="none" filter="url(#glow)"/>
+      <circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="4.5" fill="#1d2a05"/>` : '';
+    const size = big.length > 5 ? 50 : 66;
+    const [lx] = pt(A0, R), [rx] = pt(A1, R);
+    $('gauge').innerHTML = `
+      <defs><filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5" result="b"/>
+        <feColorMatrix in="b" values="0 0 0 0 .7  0 0 0 0 .95  0 0 0 0 .06  0 0 0 .45 0"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+      ${dots}
+      <path d="${arc(A0, A1, R)}" stroke="var(--track)" stroke-width="26" stroke-linecap="round" fill="none"/>
+      ${prog}
+      <text class="g-num" x="${CX}" y="${CY + size * .12}" text-anchor="middle" font-size="${size}">${big}</text>
+      <text class="g-end" x="${lx}" y="196" text-anchor="middle">0</text>
+      <text class="g-lbl" x="${CX}" y="194" text-anchor="middle">${esc(lbl)}</text>
+      <text class="g-end" x="${rx}" y="196" text-anchor="middle">${right}</text>`;
+    $('card').classList.toggle('ringing', !!(t && ringing.has(t.id)));
   }
 
-  function renderMain() {
-    const t = get(state.selected), m = $('main');
-    if (!t) { m.innerHTML = '<p class="empty">Crée une tâche pour commencer.</p>'; return; }
-    const running = !!t.startedAt, isTimer = t.mode === 'timer';
-    const started = t.elapsed > 0 || running;
-    m.innerHTML = `
-      <div><div class="title"><span class="dot" style="width:10px;height:10px;border-radius:50%;background:${t.color}"></span><span id="tName"></span></div>
-      <div class="mode" style="text-align:center">${isTimer ? 'Minuteur · ' + fmt(t.duration) + (t.repeat ? ' · en boucle' : '') : 'Chronomètre'}</div></div>
-      <div class="display" id="disp"></div>
-      ${isTimer ? '<div class="bar"><div id="prog"></div></div>' : ''}
-      <div class="controls">
-        ${ringing.has(t.id)
-          ? '<button class="primary" id="bStop">Arrêter l’alarme</button>'
-          : `<button class="primary" id="bGo">${running ? 'Pause' : started ? 'Reprendre' : 'Démarrer'}</button>`}
-        ${started || ringing.has(t.id) ? '<button id="bReset">Réinitialiser</button>' : ''}
-        ${isTimer ? '<button id="bPlus">+1 min</button>' : ''}
-        <button class="ghost" id="bEdit" title="Modifier la tâche">✎</button>
-      </div>
-      <div class="stats" id="stats"></div>`;
-    $('tName').textContent = t.name;
-    const on = (id, fn) => $(id) && ($(id).onclick = fn);
-    on('bGo', () => running ? pause(t) : start(t));
-    on('bStop', () => { ringing.delete(t.id); updateAlarm(); t.elapsed = 0; save(); render(); });
-    on('bReset', () => reset(t));
-    on('bPlus', () => addMinute(t));
-    on('bEdit', () => openForm(t));
-    tick();
+  function drawPill(t) {
+    let a = 'Prêt', b = 'Ajoute une tâche';
+    if (t) {
+      const pct = t.mode === 'timer' && t.duration ? Math.round((1 - remainingOf(t) / t.duration) * 100) : null;
+      if (ringing.has(t.id)) { a = 'Temps écoulé'; b = 'Appuie sur stop'; }
+      else if (t.startedAt) { a = 'En cours'; b = pct !== null ? `${pct} % écoulé` : `total ${short(totalOf(t))}`; }
+      else if (t.elapsed > 0) { a = 'En pause'; b = pct !== null ? `${pct} % écoulé` : `total ${short(totalOf(t))}`; }
+      else { a = t.mode === 'timer' ? 'Minuteur' : 'Chronomètre'; b = t.mode === 'timer' ? fmt(t.duration) + (t.repeat ? ' · en boucle' : '') : 'prêt à démarrer'; }
+      if (t.mode === 'timer' && t.sessions) b += ` · ${t.sessions} session${t.sessions > 1 ? 's' : ''}`;
+    }
+    $('pill').innerHTML = `<b>${a}</b><span class="sep">·</span>${esc(b)}`;
   }
 
-  function render() { renderList(); renderMain(); }
-
-  function tick() {
-    // Vérifie la fin de tous les minuteurs, même ceux qui ne sont pas affichés
-    for (const t of state.tasks)
-      if (t.mode === 'timer' && t.startedAt && remainingOf(t) <= 0) finish(t);
-    const t = get(state.selected), d = $('disp');
-    if (!t || !d) return;
-    if (t.mode === 'timer') {
-      const r = remainingOf(t);
-      d.textContent = fmt(r, true);
-      d.classList.toggle('done', ringing.has(t.id));
-      $('prog').style.width = (t.duration ? (1 - r / t.duration) * 100 : 0) + '%';
-    } else d.textContent = fmt(elapsedOf(t));
-    const live = t.startedAt ? (t.mode === 'timer' ? Math.min(Date.now() - t.startedAt, t.duration - t.elapsed) : Date.now() - t.startedAt) : 0;
-    $('stats').textContent = `Temps total passé : ${fmtLong(t.total + live)}` + (t.mode === 'timer' ? ` · ${t.sessions} session${t.sessions > 1 ? 's' : ''} terminée${t.sessions > 1 ? 's' : ''}` : '');
-    const anyRunning = state.tasks.find(x => x.startedAt);
-    document.title = ringing.size ? '⏰ Temps écoulé !' : anyRunning ? `${anyRunning.mode === 'timer' ? fmt(remainingOf(anyRunning), true) : fmt(elapsedOf(anyRunning))} · ${anyRunning.name}` : 'Chrono de tâches';
+  function drawControls(t) {
+    const go = $('bGo');
+    if (t && ringing.has(t.id)) { go.innerHTML = SVG_STOP; go.title = 'Arrêter l’alarme'; }
+    else if (t && t.startedAt) { go.innerHTML = SVG_PAUSE; go.title = 'Pause'; }
+    else { go.innerHTML = SVG_PLAY; go.title = 'Démarrer'; }
+    $('bPlus').style.visibility = t && t.mode === 'timer' ? 'visible' : 'hidden';
+    $('bReset').style.visibility = t ? 'visible' : 'hidden';
   }
-  setInterval(tick, 250);
+
+  function drawRows() {
+    const max = Math.max(60e3, ...state.tasks.map(totalOf));
+    const others = ['var(--olive)', 'var(--grey)'];
+    let k = 0;
+    $('rows').innerHTML = state.tasks.map(t => {
+      const isSel = t.id === state.selected;
+      const color = isSel ? 'var(--lime)' : others[k++ % 2];
+      const w = Math.max(0, totalOf(t) / max * 100);
+      return `<div class="row${isSel ? ' sel' : ''}" data-id="${t.id}">
+        <div class="ic">${ICONS[t.icon]}</div>
+        <div class="mid"><div class="nm">${esc(t.name)}${t.startedAt ? '<span class="live"></span>' : ''}</div>
+          <div class="bar"><i style="width:${w}%;background:${color}"></i></div></div>
+        <div class="val">${short(totalOf(t))}</div></div>`;
+    }).join('');
+  }
+
+  function render() { const t = sel(); drawGauge(t); drawPill(t); drawControls(t); drawRows(); updateTitle(); }
+
+  function updateTitle() {
+    const r = state.tasks.find(x => x.startedAt);
+    document.title = ringing.size ? '⏰ Temps écoulé !' : r ? `${r.mode === 'timer' ? fmt(remainingOf(r), true) : fmt(elapsedOf(r))} · ${r.name}` : 'Chrono de tâches';
+  }
+
+  let lastRows = 0;
+  setInterval(() => {
+    for (const t of state.tasks) if (t.mode === 'timer' && t.startedAt && remainingOf(t) <= 0) finish(t);
+    const t = sel(); drawGauge(t); updateTitle();
+    if (Date.now() - lastRows > 1000) { lastRows = Date.now(); drawPill(t); if (state.tasks.some(x => x.startedAt)) drawRows(); }
+  }, 250);
+
+  // ---------- Interactions ----------
+  // Clic = choisir, double-clic = modifier (géré à la main car la liste se redessine entre deux clics)
+  let lastClick = { id: null, at: 0 };
+  $('rows').addEventListener('click', e => {
+    const r = e.target.closest('.row'); if (!r) return;
+    const id = r.dataset.id, dbl = lastClick.id === id && Date.now() - lastClick.at < 400;
+    lastClick = { id, at: Date.now() };
+    if (dbl) return openForm(get(id));
+    if (state.selected !== id) { state.selected = id; save(); render(); }
+  });
+  $('bGo').onclick = () => { const t = sel(); if (!t) return openForm(null); ringing.has(t.id) ? stopRing(t) : t.startedAt ? pause(t) : start(t); };
+  $('bReset').innerHTML = SVG_RESET;
+  $('bReset').onclick = () => sel() && reset(sel());
+  $('bPlus').onclick = () => sel() && addMinute(sel());
+  document.addEventListener('keydown', e => {
+    if (e.code !== 'Space' || $('dlg').open || /INPUT|SELECT|BUTTON/.test(e.target.tagName)) return;
+    e.preventDefault(); $('bGo').click();
+  });
+  window.addEventListener('storage', e => { if (e.key === KEY) { state = load(); render(); } });
 
   // ---------- Formulaire ----------
-  let editing = null, pickedColor = COLORS[0];
+  let editing = null, pickedIcon = 'timer';
   function openForm(t) {
     editing = t || null;
     $('dlgTitle').textContent = t ? 'Modifier la tâche' : 'Nouvelle tâche';
     $('fName').value = t ? t.name : '';
     $('fMode').value = t ? t.mode : 'timer';
-    const d = Math.round((t ? t.duration : 25 * 60e3) / 1000) || 25 * 60;
+    const d = Math.round((t && t.duration ? t.duration : 25 * 60e3) / 1000);
     $('fH').value = Math.floor(d / 3600); $('fM').value = Math.floor(d % 3600 / 60); $('fS').value = d % 60;
     $('fRepeat').checked = !!(t && t.repeat);
-    pickedColor = t ? t.color : COLORS[state.tasks.length % COLORS.length];
+    pickedIcon = t ? t.icon : 'timer';
     $('delBtn').style.visibility = t ? 'visible' : 'hidden';
-    drawColors(); toggleDur();
+    drawIcons(); toggleDur();
     $('dlg').showModal(); $('fName').focus();
   }
-  function drawColors() {
-    $('fColors').innerHTML = '';
-    for (const c of COLORS) {
-      const b = document.createElement('button'); b.type = 'button'; b.style.background = c;
-      if (c === pickedColor) b.className = 'sel';
-      b.onclick = () => { pickedColor = c; drawColors(); };
-      $('fColors').appendChild(b);
-    }
+  function drawIcons() {
+    $('fIcons').innerHTML = Object.keys(ICONS).map(k => `<button type="button" data-k="${k}" class="${k === pickedIcon ? 'sel' : ''}">${ICONS[k]}</button>`).join('');
   }
+  $('fIcons').onclick = e => { const b = e.target.closest('button'); if (b) { pickedIcon = b.dataset.k; drawIcons(); } };
   const toggleDur = () => $('durWrap').style.display = $('fMode').value === 'timer' ? '' : 'none';
   $('fMode').onchange = toggleDur;
   $('addBtn').onclick = () => openForm(null);
@@ -338,27 +415,16 @@
     if (mode === 'timer' && dur <= 0) { alert('Indique une durée.'); return; }
     if (editing) {
       if (editing.startedAt) pause(editing);
-      const changed = editing.mode !== mode || editing.duration !== dur;
-      Object.assign(editing, { name, mode, duration: mode === 'timer' ? dur : 0, color: pickedColor, repeat: $('fRepeat').checked });
+      const changed = editing.mode !== mode || editing.duration !== (mode === 'timer' ? dur : 0);
+      Object.assign(editing, { name, icon: pickedIcon, mode, duration: mode === 'timer' ? dur : 0, repeat: $('fRepeat').checked });
       if (changed) { editing.elapsed = 0; ringing.delete(editing.id); updateAlarm(); }
     } else {
-      const t = task(name, mode, mode === 'timer' ? dur : 0, pickedColor);
+      const t = task(name, pickedIcon, mode, mode === 'timer' ? dur : 0);
       t.repeat = $('fRepeat').checked;
       state.tasks.push(t); state.selected = t.id;
     }
     save(); $('dlg').close(); render();
   };
-
-  // Raccourci clavier : espace = démarrer / pause
-  document.addEventListener('keydown', e => {
-    if (e.code !== 'Space' || $('dlg').open || /INPUT|SELECT|BUTTON/.test(e.target.tagName)) return;
-    e.preventDefault(); const t = get(state.selected); if (!t) return;
-    if (ringing.has(t.id)) { ringing.delete(t.id); updateAlarm(); t.elapsed = 0; save(); render(); }
-    else t.startedAt ? pause(t) : start(t);
-  });
-
-  // Synchronise si le widget est ouvert dans plusieurs pages Notion
-  window.addEventListener('storage', e => { if (e.key === KEY) { state = load(); render(); } });
 
   render();
 })();
