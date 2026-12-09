@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chrono de tâches</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #37352f; --muted: #787774; --line: #e9e9e7;
+    --hover: #f1f1ef; --accent: #2383e2; --danger: #e03e3e; --ok: #0f7b6c;
+    --card: #f7f7f5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #191919; --fg: #e6e6e5; --muted: #9b9b9b; --line: #2f2f2f;
+      --hover: #262626; --card: #202020; --accent: #529cca;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #191919; --fg: #e6e6e5; --muted: #9b9b9b; --line: #2f2f2f;
+    --hover: #262626; --card: #202020; --accent: #529cca;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg);
+    font: 14px/1.4 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  .app { display: grid; grid-template-columns: minmax(180px, 240px) 1fr; min-height: 100vh; }
+  @media (max-width: 560px) { .app { grid-template-columns: 1fr; } .tasks { border-right: none !important; border-bottom: 1px solid var(--line); } }
+
+  /* Liste des tâches */
+  .tasks { border-right: 1px solid var(--line); padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+  .tasks h2 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 8px 6px; text-transform: uppercase; letter-spacing: .04em; }
+  .task { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; user-select: none; }
+  .task:hover { background: var(--hover); }
+  .task.active { background: var(--hover); font-weight: 600; }
+  .task .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .task .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .task .meta { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .task .live { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity: .2; } }
+  .add { margin-top: 6px; color: var(--muted); }
+  .add:hover { color: var(--fg); }
+
+  /* Panneau principal */
+  .main { padding: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+  .title { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .mode { font-size: 12px; color: var(--muted); }
+  .display { font-size: clamp(44px, 12vw, 84px); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1; }
+  .display.done { color: var(--danger); animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .35; } }
+  .bar { width: min(360px, 90%); height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--accent); width: 0; transition: width .25s linear; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  button { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  button:hover { background: var(--hover); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; min-width: 110px; }
+  button.primary:hover { filter: brightness(.95); }
+  button.danger { color: var(--danger); }
+  button.ghost { border-color: transparent; background: transparent; }
+  .stats { font-size: 12px; color: var(--muted); text-align: center; }
+  .empty { color: var(--muted); text-align: center; }
+
+  /* Formulaire */
+  dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); padding: 18px; width: min(340px, 92vw); box-shadow: 0 10px 30px rgba(0,0,0,.15); }
+  dialog::backdrop { background: rgba(0,0,0,.25); }
+  dialog h3 { margin: 0 0 12px; font-size: 15px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  input, select { font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; width: 100%; }
+  .row { display: flex; gap: 6px; align-items: center; }
+  .row input { text-align: center; }
+  .row span { color: var(--muted); font-size: 12px; }
+  .colors { display: flex; gap: 6px; flex-wrap: wrap; }
+  .colors button { width: 22px; height: 22px; border-radius: 50%; padding: 0; border: 2px solid transparent; }
+  .colors button.sel { border-color: var(--fg); }
+  .actions { display: flex; justify-content: space-between; margin-top: 16px; gap: 6px; }
+  .check { display: flex; gap: 6px; align-items: center; color: var(--fg); font-size: 13px; }
+  .check input { width: auto; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="tasks">
+    <h2>Tâches</h2>
+    <div id="list"></div>
+    <div class="task add" id="addBtn">＋ Nouvelle tâche</div>
+  </aside>
+
+  <section class="main" id="main"></section>
+</div>
+
+<dialog id="dlg">
+  <form method="dialog" id="form">
+    <h3 id="dlgTitle">Nouvelle tâche</h3>
+    <label for="fName">Nom</label>
+    <input id="fName" required maxlength="60" placeholder="Ex. Montage vidéo">
+    <label for="fMode">Type</label>
+    <select id="fMode">
+      <option value="timer">Minuteur (compte à rebours + alarme)</option>
+      <option value="stopwatch">Chronomètre (compte vers le haut)</option>
+    </select>
+    <div id="durWrap">
+      <label>Durée</label>
+      <div class="row">
+        <input id="fH" type="number" min="0" max="23" value="0"><span>h</span>
+        <input id="fM" type="number" min="0" max="59" value="25"><span>min</span>
+        <input id="fS" type="number" min="0" max="59" value="0"><span>s</span>
+      </div>
+      <label class="check"><input type="checkbox" id="fRepeat"> Relancer automatiquement à la fin</label>
+    </div>
+    <label>Couleur</label>
+    <div class="colors" id="fColors"></div>
+    <div class="actions">
+      <button type="button" class="danger ghost" id="delBtn">Supprimer</button>
+      <div style="display:flex;gap:6px">
+        <button type="button" id="cancelBtn">Annuler</button>
+        <button type="submit" class="primary" style="min-width:0">Enregistrer</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(() => {
+  // Thème forcé possible via l'URL : ?theme=dark ou ?theme=light
+  const theme = new URLSearchParams(location.search).get('theme');
+  if (theme) document.documentElement.dataset.theme = theme;
+
+  const KEY = 'notion-chrono-v1';
+  const COLORS = ['#2383e2', '#0f7b6c', '#dfab01', '#d9730d', '#e03e3e', '#ad1a72', '#6940a5', '#787774'];
+  const uid = () => Math.random().toString(36).slice(2, 10);
+
+  // Chaque tâche : { id, name, mode, duration (ms), color, repeat,
+  //   elapsed (ms accumulés avant le dernier départ), startedAt (timestamp ou null),
+  //   total (ms passés au total), sessions (nb de fins de minuteur) }
+  let state = load();
+  function load() {
+    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.tasks)) return s; } catch {}
+    return { selected: null, tasks: [
+      task('Focus profond', 'timer', 25 * 60e3, COLORS[0]),
+      task('Pause', 'timer', 5 * 60e3, COLORS[1]),
+      task('Emails', 'stopwatch', 0, COLORS[3]),
+    ]};
+  }
+  function task(name, mode, duration, color) {
+    return { id: uid(), name, mode, duration, color, repeat: false, elapsed: 0, startedAt: null, total: 0, sessions: 0 };
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} }
+  if (!state.selected && state.tasks[0]) state.selected = state.tasks[0].id;
+
+  const $ = id => document.getElementById(id);
+  const get = id => state.tasks.find(t => t.id === id);
+  const elapsedOf = t => t.elapsed + (t.startedAt ? Date.now() - t.startedAt : 0);
+  const remainingOf = t => Math.max(0, t.duration - elapsedOf(t));
+  const ringing = new Set(); // tâches dont l'alarme sonne
+
+  function fmt(ms, ceil) {
+    const s = ceil ? Math.ceil(ms / 1000) : Math.floor(ms / 1000);
+    const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+    const p = n => String(n).padStart(2, '0');
+    return h ? `${h}:${p(m)}:${p(sec)}` : `${p(m)}:${p(sec)}`;
+  }
+  function fmtLong(ms) {
+    const m = Math.round(ms / 60e3);
+    return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
+  }
+
+  // ---------- Son de l'alarme (Web Audio, pas de fichier externe) ----------
+  let ctx, alarmLoop;
+  function audio() {
+    if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }
+    if (ctx && ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+  function beep(freq, at, len = .18) {
+    const a = audio(); if (!a) return;
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0, a.currentTime + at);
+    g.gain.linearRampToValueAtTime(.35, a.currentTime + at + .02);
+    g.gain.exponentialRampToValueAtTime(.001, a.currentTime + at + len);
+    o.connect(g).connect(a.destination);
+    o.start(a.currentTime + at); o.stop(a.currentTime + at + len + .05);
+  }
+  function startAlarm() {
+    if (alarmLoop) return;
+    const ring = () => { beep(880, 0); beep(880, .25); beep(1175, .5, .3); };
+    ring(); alarmLoop = setInterval(ring, 1500);
+  }
+  function stopAlarm() { clearInterval(alarmLoop); alarmLoop = null; }
+  function updateAlarm() { ringing.size ? startAlarm() : stopAlarm(); }
+
+  // ---------- Actions ----------
+  function start(t) {
+    audio(); // débloque le son grâce au clic
+    if (t.mode === 'timer' && remainingOf(t) <= 0) t.elapsed = 0;
+    if (!t.startedAt) t.startedAt = Date.now();
+    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+    save(); render();
+  }
+  function pause(t) {
+    if (t.startedAt) {
+      const run = Date.now() - t.startedAt;
+      t.total += t.mode === 'timer' ? Math.min(run, t.duration - t.elapsed) : run;
+      t.elapsed += run; t.startedAt = null;
+    }
+    save(); render();
+  }
+  function reset(t) {
+    if (t.startedAt) pause(t);
+    t.elapsed = 0; ringing.delete(t.id); updateAlarm(); save(); render();
+  }
+  function addMinute(t) {
+    if (t.mode !== 'timer') return;
+    if (remainingOf(t) <= 0) { t.elapsed = t.duration; } // prolonge depuis zéro
+    t.duration += 60e3; ringing.delete(t.id); updateAlarm(); save(); render();
+  }
+  function finish(t) {
+    const run = Date.now() - t.startedAt;
+    t.total += Math.max(0, Math.min(run, t.duration - t.elapsed));
+    t.elapsed = t.duration; t.startedAt = null; t.sessions++;
+    if (t.repeat) { t.elapsed = 0; t.startedAt = Date.now(); beep(880, 0); beep(1175, .25, .3); }
+    else { ringing.add(t.id); updateAlarm(); }
+    notify(t); save(); render();
+  }
+  function notify(t) {
+    try {
+      if ('Notification' in window && Notification.permission === 'granted')
+        new Notification('⏰ ' + t.name, { body: 'Temps écoulé !' });
+    } catch {}
+  }
+
+  // ---------- Affichage ----------
+  function renderList() {
+    $('list').innerHTML = '';
+    for (const t of state.tasks) {
+      const el = document.createElement('div');
+      el.className = 'task' + (t.id === state.selected ? ' active' : '');
+      el.innerHTML = `<span class="dot"></span><span class="name"></span>${t.startedAt ? '<span class="live"></span>' : ''}<span class="meta"></span>`;
+      el.querySelector('.dot').style.background = t.color;
+      el.querySelector('.name').textContent = t.name;
+      el.querySelector('.meta').textContent = t.mode === 'timer' ? fmt(t.duration) : '⏱';
+      el.title = 'Clic : sélectionner · Double-clic : modifier';
+      el.onclick = () => { state.selected = t.id; save(); render(); };
+      el.ondblclick = () => openForm(t);
+      $('list').appendChild(el);
+    }
+  }
+
+  function renderMain() {
+    const t = get(state.selected), m = $('main');
+    if (!t) { m.innerHTML = '<p class="empty">Crée une tâche pour commencer.</p>'; return; }
+    const running = !!t.startedAt, isTimer = t.mode === 'timer';
+    const started = t.elapsed > 0 || running;
+    m.innerHTML = `
+      <div><div class="title"><span class="dot" style="width:10px;height:10px;border-radius:50%;background:${t.color}"></span><span id="tName"></span></div>
+      <div class="mode" style="text-align:center">${isTimer ? 'Minuteur · ' + fmt(t.duration) + (t.repeat ? ' · en boucle' : '') : 'Chronomètre'}</div></div>
+      <div class="display" id="disp"></div>
+      ${isTimer ? '<div class="bar"><div id="prog"></div></div>' : ''}
+      <div class="controls">
+        ${ringing.has(t.id)
+          ? '<button class="primary" id="bStop">Arrêter l’alarme</button>'
+          : `<button class="primary" id="bGo">${running ? 'Pause' : started ? 'Reprendre' : 'Démarrer'}</button>`}
+        ${started || ringing.has(t.id) ? '<button id="bReset">Réinitialiser</button>' : ''}
+        ${isTimer ? '<button id="bPlus">+1 min</button>' : ''}
+        <button class="ghost" id="bEdit" title="Modifier la tâche">✎</button>
+      </div>
+      <div class="stats" id="stats"></div>`;
+    $('tName').textContent = t.name;
+    const on = (id, fn) => $(id) && ($(id).onclick = fn);
+    on('bGo', () => running ? pause(t) : start(t));
+    on('bStop', () => { ringing.delete(t.id); updateAlarm(); t.elapsed = 0; save(); render(); });
+    on('bReset', () => reset(t));
+    on('bPlus', () => addMinute(t));
+    on('bEdit', () => openForm(t));
+    tick();
+  }
+
+  function render() { renderList(); renderMain(); }
+
+  function tick() {
+    // Vérifie la fin de tous les minuteurs, même ceux qui ne sont pas affichés
+    for (const t of state.tasks)
+      if (t.mode === 'timer' && t.startedAt && remainingOf(t) <= 0) finish(t);
+    const t = get(state.selected), d = $('disp');
+    if (!t || !d) return;
+    if (t.mode === 'timer') {
+      const r = remainingOf(t);
+      d.textContent = fmt(r, true);
+      d.classList.toggle('done', ringing.has(t.id));
+      $('prog').style.width = (t.duration ? (1 - r / t.duration) * 100 : 0) + '%';
+    } else d.textContent = fmt(elapsedOf(t));
+    const live = t.startedAt ? (t.mode === 'timer' ? Math.min(Date.now() - t.startedAt, t.duration - t.elapsed) : Date.now() - t.startedAt) : 0;
+    $('stats').textContent = `Temps total passé : ${fmtLong(t.total + live)}` + (t.mode === 'timer' ? ` · ${t.sessions} session${t.sessions > 1 ? 's' : ''} terminée${t.sessions > 1 ? 's' : ''}` : '');
+    const anyRunning = state.tasks.find(x => x.startedAt);
+    document.title = ringing.size ? '⏰ Temps écoulé !' : anyRunning ? `${anyRunning.mode === 'timer' ? fmt(remainingOf(anyRunning), true) : fmt(elapsedOf(anyRunning))} · ${anyRunning.name}` : 'Chrono de tâches';
+  }
+  setInterval(tick, 250);
+
+  // ---------- Formulaire ----------
+  let editing = null, pickedColor = COLORS[0];
+  function openForm(t) {
+    editing = t || null;
+    $('dlgTitle').textContent = t ? 'Modifier la tâche' : 'Nouvelle tâche';
+    $('fName').value = t ? t.name : '';
+    $('fMode').value = t ? t.mode : 'timer';
+    const d = Math.round((t ? t.duration : 25 * 60e3) / 1000) || 25 * 60;
+    $('fH').value = Math.floor(d / 3600); $('fM').value = Math.floor(d % 3600 / 60); $('fS').value = d % 60;
+    $('fRepeat').checked = !!(t && t.repeat);
+    pickedColor = t ? t.color : COLORS[state.tasks.length % COLORS.length];
+    $('delBtn').style.visibility = t ? 'visible' : 'hidden';
+    drawColors(); toggleDur();
+    $('dlg').showModal(); $('fName').focus();
+  }
+  function drawColors() {
+    $('fColors').innerHTML = '';
+    for (const c of COLORS) {
+      const b = document.createElement('button'); b.type = 'button'; b.style.background = c;
+      if (c === pickedColor) b.className = 'sel';
+      b.onclick = () => { pickedColor = c; drawColors(); };
+      $('fColors').appendChild(b);
+    }
+  }
+  const toggleDur = () => $('durWrap').style.display = $('fMode').value === 'timer' ? '' : 'none';
+  $('fMode').onchange = toggleDur;
+  $('addBtn').onclick = () => openForm(null);
+  $('cancelBtn').onclick = () => $('dlg').close();
+  $('delBtn').onclick = () => {
+    if (!editing || !confirm(`Supprimer « ${editing.name} » ?`)) return;
+    state.tasks = state.tasks.filter(t => t !== editing);
+    ringing.delete(editing.id); updateAlarm();
+    if (state.selected === editing.id) state.selected = state.tasks[0]?.id || null;
+    save(); $('dlg').close(); render();
+  };
+  $('form').onsubmit = e => {
+    e.preventDefault();
+    const name = $('fName').value.trim(); if (!name) return;
+    const mode = $('fMode').value;
+    const dur = ((+$('fH').value || 0) * 3600 + (+$('fM').value || 0) * 60 + (+$('fS').value || 0)) * 1000;
+    if (mode === 'timer' && dur <= 0) { alert('Indique une durée.'); return; }
+    if (editing) {
+      if (editing.startedAt) pause(editing);
+      const changed = editing.mode !== mode || editing.duration !== dur;
+      Object.assign(editing, { name, mode, duration: mode === 'timer' ? dur : 0, color: pickedColor, repeat: $('fRepeat').checked });
+      if (changed) { editing.elapsed = 0; ringing.delete(editing.id); updateAlarm(); }
+    } else {
+      const t = task(name, mode, mode === 'timer' ? dur : 0, pickedColor);
+      t.repeat = $('fRepeat').checked;
+      state.tasks.push(t); state.selected = t.id;
+    }
+    save(); $('dlg').close(); render();
+  };
+
+  // Raccourci clavier : espace = démarrer / pause
+  document.addEventListener('keydown', e => {
+    if (e.code !== 'Space' || $('dlg').open || /INPUT|SELECT|BUTTON/.test(e.target.tagName)) return;
+    e.preventDefault(); const t = get(state.selected); if (!t) return;
+    if (ringing.has(t.id)) { ringing.delete(t.id); updateAlarm(); t.elapsed = 0; save(); render(); }
+    else t.startedAt ? pause(t) : start(t);
+  });
+
+  // Synchronise si le widget est ouvert dans plusieurs pages Notion
+  window.addEventListener('storage', e => { if (e.key === KEY) { state = load(); render(); } });
+
+  render();
+})();
+</script>
+</body>
+</html>
